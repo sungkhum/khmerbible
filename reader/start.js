@@ -46,9 +46,11 @@ const chapters=Array.from({length:book.catalog[book.book].chapters},(_,i)=>i+1)
 const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសា'+languageName,links:'ខពាក់ព័ន្ធ',source:'ប្រភព',ask:'សួរ'}
 // A verse can fill several screens above the mobile study sheet. Follow
 // just the linked Khmer span, leaving the viewport alone when it fits.
-function revealHebrewLink(){
- if(!isHebrew||tab!=='word'||!openStudy||!ready)return false
- const target=$('v'+current).querySelector('.passage .chosen')
+function revealWordLink(){
+ if(tab!=='word'||!openStudy||!ready)return false
+ if(!isHebrew&&(!mobile.matches||khmerStart===null))return false
+ const line=$('v'+current)
+ const target=tappedPiece(line)||line.querySelector('.passage .chosen')
  if(!target)return false
  const pane=$('reading'),bounds=pane.getBoundingClientRect(),rect=target.getBoundingClientRect()
  const top=bounds.top+(mobile.matches?0:pane.querySelector('nav').offsetHeight)
@@ -59,7 +61,7 @@ function revealHebrewLink(){
  return true
 }
 function reveal(top=false){
- if(!top&&revealHebrewLink())return
+ if(!top&&revealWordLink())return
  let p=$('reading'),n=$('v'+current),a=n.getBoundingClientRect(),b=p.getBoundingClientRect()
  if(!top&&+current.split(':')[1]===1&&!mobile.matches&&p.scrollTop===0)return
  const inset=mobile.matches?12:80
@@ -113,7 +115,7 @@ function drawChapter(c,verses=rows){
 
 // The book arrives in two stages. Make the selected chapter readable while
 // the larger study records are still in transit, including on deep links.
-let rows,current='1:1',wi,tab='notes',chapter=0,parallel=false,openStudy,ready=false
+let rows,current='1:1',wi,khmerStart,tab='notes',chapter=0,parallel=false,openStudy,ready=false
 const savedRefs=prefs(savedKey),marked=new Set(Array.isArray(savedRefs)?savedRefs:[])
 function hasVerse(code,ref){
  const [c,v]=ref.split(':').map(Number)
@@ -125,12 +127,13 @@ function selectionFromHash(){
  current=valid?ref:'1:1'
  tab=valid&&Object.hasOwn(tabLabels,view)?view:'notes'
  wi=Number(position)
- show(!mobile.matches||valid&&view!=='read')
+ khmerStart=null
+ show(valid?view!=='read':!mobile.matches)
  $('address').textContent=addr(current)
  selectTab()
 }
 for(const [key,label] of Object.entries(tabLabels)){
- const button=btn(label,()=>{tab=key;render();route();revealHebrewLink()})
+ const button=btn(label,()=>{tab=key;render();route();revealWordLink()})
  button.dataset.tab=key
  $('tabs').append(button)
 }

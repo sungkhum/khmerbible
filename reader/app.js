@@ -17,9 +17,10 @@ function linkPassage(p,v,r){
     const text=v.km.slice(a,b)
     if((!i&&cls!=='supplied')||!/[ក-ឳ]/u.test(text))return document.createTextNode(text)
     const part=el('span',text,'piece'+(cls?' '+cls:''))
+    if(i)part.dataset.start=a
     part.tabIndex=0;part.setAttribute('role','button')
     part.onclick=()=>{
-     if(i){go(r,'word',i,false);return}
+     if(i){go(r,'word',i,false,{start:a});return}
      go(r,'notes',v.focus,false)
      const note=detail.querySelector('[data-supplied="'+a+'"]')
      note.open=true
@@ -33,7 +34,7 @@ function linkPassage(p,v,r){
     if(a===b)return
     const parent=i?piece(a,b,i):m
     if(i){parent.dataset.word=i;parent.replaceChildren();m.append(parent)}
-    const plain=(x,y)=>i?v.km.slice(x,y):piece(x,y,fallback)
+    const plain=(x,y)=>i?v.km.slice(x,y):piece(x,y,fallback,'context')
     let cursor=a
     for(const [x,y,targets] of markers){
      if(x<a||y>b)continue
@@ -83,20 +84,25 @@ function originalText(parent,r){
  }
  const group=r===current?companions(rows[r],wi):new Set()
  for(let [j,w] of rows[r].g.entries()){
-  let b=btn(w[0]+w[1].replace(/[⸃⸅]/g,''),()=>go(r,'word',j+1,false),'word')
+  let b=btn(w[0]+w[1].replace(/[⸃⸅]/g,''),()=>go(r,'word',j+1,false,{start:null}),'word')
   b.dataset.g=r+'/'+(j+1);b.lang=isHebrew?'he':'grc';b.classList.toggle('active',r===current&&wi===j+1)
   if(wi!==j+1&&group.has(j+1))b.classList.add('companion')
   parent.append(b,' ')
  }
+}
+// A Khmer tap can be more specific than its phrase-level study link.
+function tappedPiece(line){
+ return khmerStart===null?null:line.querySelector('[data-start="'+khmerStart+'"]')
 }
 function light(){
  document.querySelectorAll('.passage .gramChosen,.gline .companion').forEach(n=>n.classList.remove('gramChosen','companion'))
  document.querySelectorAll('.verse.current,.phrase.chosen,.piece.chosen,.gline .active').forEach(n=>n.classList.remove('current','chosen','active'))
  const line=$('v'+current),v=rows[current]
  line.classList.add('current')
- const target=line.querySelector('[data-word="'+wi+'"]')
- if(target)target.classList.add('chosen')
- else line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
+ // Keep direct links and grammar markers distinct from a tapped phrase fragment.
+ const target=line.querySelector('[data-word="'+wi+'"]')||tappedPiece(line)
+ if(!target)line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
+ else if(!target.classList.contains('marker'))target.classList.add('chosen')
  line.querySelectorAll('[data-grammar~="'+wi+'"]').forEach(n=>n.classList.add('gramChosen'))
  const group=companions(v,wi)
  line.querySelectorAll('.word').forEach((b,j)=>{
@@ -129,7 +135,7 @@ function initial(){
    else reveal(true)
   }
  }
- light();render();route();revealHebrewLink()
+ light();render();route();revealWordLink()
 }
 function phrase(v){return study.aligned(v,wi).map(t=>t.replace(/^[«“(]+|[។?!”»៖)]+$/gu,'')).join(' … ')}
 function trans(t){
@@ -366,7 +372,7 @@ function render(){
  $('address').textContent=addr(current)
  selectTab()
  detail.replaceChildren()
- if(trail.length)detail.append(btn(addr(trail.at(-1)[0]),()=>go(...trail.pop(),true,false),'quiet','back'))
+ if(trail.length)detail.append(btn(addr(trail.at(-1)[0]),()=>go(...trail.pop()),'quiet','back'))
  if(v.alternate||v.bracketed)detail.append(el('p','ខនេះមាននៅក្នុងសំណៅក្រិកខ្លះ។ សូមមើលផ្ទាំង «ប្រភព»។','variant'))
  ;({notes,guide:guidePanel,word:words,links,source:sources,ask:askPanel})[tab](v,w)
  let nav=el('div',undefined,'row'),idx=refs.indexOf(current)

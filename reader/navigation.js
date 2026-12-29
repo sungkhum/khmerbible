@@ -20,15 +20,37 @@ for(const tool of drawer.querySelectorAll('[data-action]')){
  tool.onclick=()=>{drawer.close();$(tool.dataset.action).click()}
 }
 
-function choose(step){
+// Keep each list or number grid to one Tab stop. Movement follows the
+// rendered columns, including after a resize or a change of orientation.
+function prepareChoices(list){
+ const buttons=[...list.children]
+ const active=buttons.find(b=>b.getAttribute('aria-pressed')==='true')||buttons[0]
+ for(const b of buttons)b.tabIndex=b===active?0:-1
+ list.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
+  const i=buttons.indexOf(e.target)
+  if(i<0)return
+  const columns=list.classList.contains('books')?1:getComputedStyle(list).gridTemplateColumns.split(' ').length
+  const index={Home:0,End:buttons.length-1,ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-columns,ArrowDown:i+columns}[e.key]
+  if(index===undefined)return
+  e.preventDefault()
+  if(!buttons[index])return
+  e.target.tabIndex=-1
+  buttons[index].tabIndex=0
+  buttons[index].focus()
+ }
+}
+function choose(step,search=false){
  const input=$('lookup'),choices=$('choices'),steps=$('steps'),read=$('readChapter')
  let code=book.book,c=chapter
  const label=(id,r)=>book.catalog[id].title+' '+num(r)
  function navigate(id,ref,whole=false){
   drawer.close()
-  if(id!==book.book){visit(id,ref+(whole?'/read':''));return}
-  if(whole)jump(Number(ref.split(':')[0]))
-  else {go(ref);reveal(true)}
+  if(whole){jump(Number(ref.split(':')[0]),id);return}
+  // On a short screen the study sheet would cover the entire passage.
+  const readOnly=matchMedia('(max-width:820px) and (max-height:590px)').matches
+  if(id!==book.book)visit(id,ref+(readOnly?'/read':''))
+  else {go(ref,readOnly?'read':'notes');reveal(true)}
  }
  function listBooks(matches){
   const list=el('div',undefined,'books')
@@ -40,13 +62,13 @@ function choose(step){
     page(meta.chapters===1?'verse':'chapter')
    }),id===code)
    b.dataset.book=id
-   const name=el('span',meta.title)
-   name.append(el('small',num(meta.chapters)+' ជំពូក'))
-   b.append(name,icon('right'));list.append(b)
+   b.append(el('span',meta.title),el('small',num(meta.chapters)+' ជំពូក'),icon('right'))
+   list.append(b)
   }
+  prepareChoices(list)
   choices.append(list)
  }
- function page(next){
+ function page(next,focusSearch=false){
   step=next
   input.value=''
   steps.replaceChildren()
@@ -81,6 +103,7 @@ function choose(step){
     item.ariaLabel=label(code,isChapter?n:c+':'+n)
     grid.append(item)
    }
+   prepareChoices(grid)
    choices.append(grid)
    if(code===book.book){
     for(const [n,text] of Object.entries(book.headings[c]||{})){
@@ -90,30 +113,57 @@ function choose(step){
   }
   choices.scrollTop=0
   const selected=choices.querySelector('[aria-pressed=true]')
-  if(selected)selected.scrollIntoView({block:'nearest'})
-  if(!document.body.classList.contains('pointer'))(steps.querySelector('[aria-pressed=true]')||$('recent')).focus()
+  if(selected)selected.scrollIntoView({block:'center'})
+  const focus=focusSearch?input:selected||choices.querySelector('button')||$('recent')
+  focus.focus({preventScroll:true})
+ }
+ function lookup(value){
+  const verse=study.target(value)
+  if(verse)return {id:verse.named?verse.code:code,ref:verse.ref}
+  // Reuse the same Khmer/English book aliases and numerals as verse lookup.
+  const chapter=study.target(value+':1')
+  if(!chapter)return
+  if(chapter.named)return {id:chapter.code,ref:chapter.ref,whole:true}
+  if(step==='chapter')return {id:code,ref:chapter.ref,whole:true}
+  if(step==='verse')return {id:code,ref:c+':'+chapter.ref.split(':')[0]}
  }
  input.oninput=()=>{
-  if(!input.value.trim()){page(step);input.focus();return}
+  const value=input.value.trim()
+  if(!value){page(step,true);return}
   choices.replaceChildren();read.hidden=true
-  const target=study.target(input.value)
-  if(target&&hasVerse(target.code,target.ref)){
-   choices.append(btn(label(target.code,target.ref),()=>navigate(target.code,target.ref),'result','right'))
+  const match=lookup(value)
+  if(match){
+   const {id,ref,whole}=match
+   if(hasVerse(id,ref)){
+    const text=label(id,whole?ref.split(':')[0]:ref)
+    choices.append(btn(text,()=>navigate(id,ref,whole),'result','right'))
+   }
   }else{
-   const needle=normalize(input.value)
+   const needle=normalize(value)
    const matches=codes.filter(id=>{
     const meta=book.catalog[id]
     return [id,meta.name,meta.abbr,meta.title].some(s=>normalize(s).includes(needle))
    })
    if(matches.length)listBooks(matches)
-   else choices.append(el('p','រកឃើញ ០ ខ','mini'))
   }
+  if(!choices.childElementCount)choices.append(el('p','រកឃើញ ០ ខ','mini'))
   choices.scrollTop=0
  }
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();choices.querySelector('button')?.click()}}
+ input.onkeydown=e=>{
+  if(e.isComposing)return
+  const first=choices.querySelector('button')
+  if(e.key==='Enter'){
+   e.preventDefault()
+   if(input.value.trim())first?.click()
+  }else if(e.key==='ArrowDown'&&first){
+   e.preventDefault()
+   const active=choices.querySelector('button[tabindex="0"]')||first
+   active.focus()
+  }
+ }
  $('recent').onclick=()=>page('recent')
  drawer.showModal()
- page(step)
+ page(step,search)
 }
 
 function visit(code,r){
@@ -203,11 +253,11 @@ $('home').onclick=()=>jump(1);$('prev').onclick=()=>jump(chapter-1);$('next').on
 
 document.addEventListener('keydown',e=>{if($('modal').open||$('navigator').open||e.metaKey||e.ctrlKey||e.altKey)return
  if(e.isComposing||e.target.isContentEditable||e.target.matches('input,textarea,select'))return
- if(e.key==='g'){e.preventDefault();choose('book')}
+ if(e.key==='g'){e.preventDefault();choose('book',true)}
  if(e.key==='/'){e.preventDefault();find()}
  if(e.key==='Escape'&&openStudy&&ready)$('close').click()
 })
-function go(r,t='notes',i=rows[r]?.focus,scroll=true,remember=true){
+function go(r,t='notes',i=rows[r]?.focus,scroll=true,{remember=true,start=r===current&&i===wi?khmerStart:null}={}){
  if(!Object.hasOwn(rows,r))return
  if(!ready){
   if(r!==current)rememberPlace()
@@ -215,23 +265,28 @@ function go(r,t='notes',i=rows[r]?.focus,scroll=true,remember=true){
   readText(rows)
   return
  }
- if(remember&&r!==current){rememberPlace();trail.push([current,tab,wi]);if(trail.length>60)trail.shift()}
- current=r;tab=t;wi=rows[r].g[i-1]?i:rows[r].focus
+ if(remember&&r!==current){
+  rememberPlace()
+  trail.push([current,tab,wi,true,{remember:false,start:khmerStart}])
+  if(trail.length>60)trail.shift()
+ }
+ khmerStart=start
+ current=r;tab=t==='read'?'notes':t;wi=rows[r].g[i-1]?i:rows[r].focus
  let c=+r.split(':')[0]
  if(chapter!==c)drawChapter(c)
- show(true);light();render();route()
+ show(t!=='read');light();render();route()
  if(scroll||mobile.matches||isHebrew&&tab==='word')reveal()
 }
-function jump(c){
- if(c<1||c>chapters.length){
-  const code=c<1?codes[bookIndex-1]:codes[bookIndex+1]
-  if(code){rememberPlace();location.assign(bookURL(code,(c<1?book.catalog[code].chapters:1)+':1/read'))}
-  return
+function jump(c,code=book.book){
+ if(code===book.book&&(c<1||c>chapters.length)){
+  code=c<1?codes[bookIndex-1]:codes[bookIndex+1]
+  if(!code)return
+  c=c<1?book.catalog[code].chapters:1
  }
- let r=c+':1';if(!rows[r])return
- if(!ready){go(r,'read');return}
- const keep=openStudy&&!mobile.matches
- go(r,'notes',rows[r].focus,false)
- show(keep);route();$('reading').scrollTop=0
+ const r=c+':1',view=openStudy&&!mobile.matches?'notes':'read'
+ if(code!==book.book){visit(code,r+'/'+view);return}
+ if(!rows[r])return
+ go(r,view,rows[r].focus,false)
+ $('reading').scrollTop=0
 }
 function route(){try{history.replaceState(null,'','#'+current+'/'+(openStudy?tab+'/'+wi:'read'))}catch{}}

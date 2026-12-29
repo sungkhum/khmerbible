@@ -147,7 +147,7 @@ code{display:block;font:12px/1.7 ui-monospace,monospace;overflow-wrap:anywhere;c
 .result{display:block;width:100%;text-align:left;border-top:1px solid var(--line);border-radius:0;padding:12px 4px;line-height:1.9}
 .result b{display:block;color:var(--blue);font-size:15px}.result span{display:block;font-size:15px;margin-top:4px}
 .result mark{padding:2px 0}
-.result mark.context{background:color-mix(in srgb,var(--highlight) 45%,transparent);box-shadow:none;border-bottom:2px dotted var(--underline)}
+.open .phrase.chosen,.open .piece.context.chosen,.result mark.context{background:color-mix(in srgb,var(--highlight) 45%,transparent);box-shadow:none;border-bottom:2px dotted var(--underline)}
 .result .scope{margin-inline-start:8px;color:var(--muted);font-weight:500}
 #star[aria-pressed=true] svg,.num.stored svg{fill:currentColor}
 .quiet{padding:4px 0;font-weight:600;color:var(--blue);font-size:15px}
@@ -220,19 +220,21 @@ body[aria-busy] [inert]{cursor:progress}
 #navigator[open]{display:flex}
 .spine{flex:none;padding:calc(12px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom))}
 .browser{display:flex;flex-direction:column;min-width:0;flex:1;padding:env(safe-area-inset-top) 20px calc(12px + env(safe-area-inset-bottom))}
-.navHead{display:flex;align-items:center;justify-content:space-between;min-height:68px}
-.navHead h2{font:650 21px/1.7 N}
-#recent{color:var(--blue)}
+.navHead{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:68px}
+.navHead h2{font:650 21px/1.7 N;min-width:0;overflow-wrap:anywhere}
+#recent{flex:none;min-width:44px;min-height:44px;color:var(--blue)}
 #lookup{margin:0 0 14px;background:var(--tint);padding:8px 12px}
 #steps{background:var(--tint);display:flex;gap:3px;border-radius:12px;padding:4px;margin-bottom:12px}
-#steps button{flex:1;font-weight:600;color:var(--muted)}
+#steps button{flex:1;min-height:44px;font-weight:600;color:var(--muted)}
 #steps button[aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 5px #14285020}
 #choices{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:4px;margin:0 -4px}
-.books button{display:flex;justify-content:space-between;text-align:left;width:100%;padding:11px 14px;color:var(--ink);font:580 17px/1.8 N;border-radius:12px}
+.books button{display:flex;gap:8px;text-align:left;width:100%;padding:11px 10px;color:var(--ink);font:580 17px/1.8 N;border-radius:12px}
 .books button+button{margin-top:2px}
-.books small{display:block;font:450 13px/1.8 K}
+.books span{flex:1;min-width:0;overflow-wrap:anywhere}
+.books small{white-space:nowrap;font:450 13px/1.8 K}
+.books svg{width:16px;height:16px}
 .books svg,.books small{color:var(--muted)}
-.books [aria-pressed=true],.books [aria-pressed=true] svg{color:var(--blue)}
+.books [aria-pressed=true],.books [aria-pressed=true] svg,.books [aria-pressed=true] small{color:var(--blue)}
 #choices .result{display:flex;justify-content:flex-start;padding-block:13px}
 #readChapter{margin-top:12px;min-height:46px;background:var(--button);color:white;font-weight:600;border-radius:13px}
 
@@ -270,7 +272,9 @@ body[aria-busy] [inert]{cursor:progress}
  nav .bar{height:100%}
  .bar{min-height:54px;gap:2px}
  .bar button{padding:5px 8px;min-height:40px}
- .bar .chapternav button{min-height:38px;padding-inline:6px}
+ .bar .chapternav button{min-height:44px;padding-inline:6px}
+ .chapternav #prev,.chapternav #next{min-width:42px}
+ .chapternav{gap:0;padding:1px}
  #choose{font-size:16px;gap:4px}
  #font{margin:0;padding-inline:6px}
  nav #openAsk{font-size:14px;gap:4px;padding-inline:10px}
@@ -298,14 +302,26 @@ body[aria-busy] [inert]{cursor:progress}
  #tabs{gap:2px}
  #panel{padding:16px}
  .browser{padding-inline:15px}
+ .books button{gap:6px;padding-inline:8px}
+ nav{padding-inline:6px}
+ nav .bar{gap:0}
+ nav .bar button{padding-inline:6px}
+ nav #openAsk{padding-inline:7px;margin-left:5px}
+ .chapternav #choose{padding-inline:2px}
+ #choose{font-size:15px}
 }
 @media(max-width:370px){
  :root{--pad:19px;--sidepad:13px}
  #home strong{font-size:15px}#draft{font-size:10px}
  header{padding-inline:8px;gap:3px}
  .actions button,#search{min-width:36px}
- nav{padding-inline:6px}
- .bar button,.bar .chapternav button{padding-inline:4px}
+ nav{padding-inline:4px}
+ .bar button,nav .bar button,.bar .chapternav button{padding-inline:4px}
+ .chapternav #prev,.chapternav #next{min-width:38px}
+ #choose i{display:none}
+ #font{padding-inline:4px}
+ .books button{font-size:16px;gap:4px;padding-inline:6px}
+ .navHead h2{font-size:18px}
  #chName{gap:.12em}
  #choose{font-size:14px}
  .station .bar>i{display:none}
@@ -319,6 +335,8 @@ body[aria-busy] [inert]{cursor:progress}
  .spine,header{gap:2px}
  #navigator .navHead{min-height:48px}
  #steps,#lookup{margin-bottom:4px}
+ #readChapter{margin-top:4px}
+ .browser{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
  .spine{overflow:auto;padding-block:6px}
 }
 @media(min-width:821px) and (max-height:490px){

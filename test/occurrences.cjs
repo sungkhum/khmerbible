@@ -80,9 +80,54 @@ async function check(browser,width,colorScheme){
  await page.close()
  console.log('Occurrence and grammar links passed',width,colorScheme)
 }
+async function selection(browser,width,colorScheme){
+ const touch=width<821
+ const page=await browser.newPage({viewport:{width,height:850},colorScheme,isMobile:touch,hasTouch:touch,reducedMotion:touch?'reduce':'no-preference'})
+ const url=process.argv[2]?process.argv[2]+'/1JN':pathToFileURL('bundle/1JN.html').href
+ if(width===320)await page.addInitScript(()=>localStorage.setItem('jn8.scale','6'))
+ await page.goto(url+'#1:1/word/2')
+ const passage=page.locator('.verse.current .passage')
+ const choose=async el=>touch?el.tap():el.press('Enter')
+ const selected=async text=>assert.deepEqual(await passage.locator('.chosen').allTextContents(),[text])
+ const end=passage.locator('.phrase').last()
+ await choose(end.getByText('ទាំងនេះសុទ្ធតែ',{exact:true}))
+ await selected('ទាំងនេះសុទ្ធតែ')
+ const pane=await page.locator('#reading').boundingBox(),focus=await passage.locator('.chosen').boundingBox()
+ assert.ok(focus.y>=pane.y&&focus.y+focus.height<=pane.y+pane.height)
+ assert.equal(await passage.locator('.chosen').evaluate(n=>getComputedStyle(n).borderBottomStyle),'dotted')
+ assert.equal(await page.locator('#detail .row .tag').first().textContent(),'ទាំងនេះសុទ្ធតែទាក់ទងនឹងព្រះបន្ទូលនៃជីវិត')
+ await choose(end.locator('[data-word="19"]'))
+ await selected('ទាក់ទងនឹង')
+ assert.match(page.url(),/#1:1\/word\/19$/)
+ await choose(end.locator('.marker'))
+ await selected('ជីវិត')
+ assert.equal(await passage.locator('.gramChosen').textContent(),'នៃ')
+ // Two separate pieces lead to the same phrase-only source position.
+ const middle=passage.locator('.phrase').nth(2)
+ for(const text of ['បាន','ផ្ទាល់នឹង']){
+  await choose(middle.getByText(text,{exact:true}))
+  await selected(text)
+  assert.match(page.url(),/#1:1\/word\/9$/)
+ }
+ await choose(page.locator('#parallel'))
+ await selected('ផ្ទាល់នឹង')
+ await choose(page.locator('#detail [data-g="1:1/9"]'))
+ await selected(await middle.textContent())
+ await choose(middle.getByText('បាន',{exact:true}))
+ await choose(page.locator('[id="v1:9"] .marker[data-grammar="5"]'))
+ assert.equal(await passage.locator('.gramChosen').textContent(),'របស់')
+ assert.equal(await passage.locator('.phrase.chosen').count(),0)
+ await choose(page.locator('#detail [data-g="1:9/5"]'))
+ assert.equal(await passage.locator('.phrase.chosen').count(),1)
+ await choose(page.locator('#detail > button.quiet').first())
+ await selected('បាន')
+ await page.close()
+ console.log('Khmer selection passed',width,colorScheme)
+}
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
  try{
+  for(const width of [320,390,1280])for(const scheme of ['dark','light'])await selection(browser,width,scheme)
   await check(browser,1280,'dark')
   await check(browser,390,'light')
  }finally{await browser.close()}
