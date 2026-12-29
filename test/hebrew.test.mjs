@@ -73,6 +73,14 @@ test('MCP routes Ruth references, glosses and citations to the Hebrew book',asyn
   }
   try{
     await client.connect(transport)
+    const method=await client.readResource({uri:'khmerbible://john/method'})
+    const question='Which other translations were consulted for Ruth 3:15?'
+    const prompt=await client.getPrompt({name:'study_with_evidence',arguments:{question}})
+    const response=await client.callTool({name:'ask_translation',arguments:{question}})
+    for(const text of [method.contents[0].text,prompt.messages[0].content.text,response.structuredContent.guidance]){
+      assert.match(text,/We also consult other translations\./)
+      assert.match(text,/យើងក៏ពិនិត្យមើលសេចក្ដីបកប្រែផ្សេងទៀតដែរ។/)
+    }
     const reference='Ruth 1:16'
     const answer=await call('ask_translation',{question:'What does רות mean in Ruth 1:16?'})
     assert.deepEqual(answer.matchedPositions,[2])
