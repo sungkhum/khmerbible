@@ -175,7 +175,7 @@ for(let r of refs)for(let [j,w] of rows[r].g.entries())if(w[2]){
  let l=w[2].normalize('NFC');if(!lemmas.has(l))lemmas.set(l,[])
  lemmas.get(l).push([r,j+1])
 }
-const tabLabels={notes:'ការបកប្រែ',word:'ភាសាក្រិក',links:'ខពាក់ព័ន្ធ',source:'ប្រភព'}
+const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសាក្រិក',links:'ខពាក់ព័ន្ធ',source:'ប្រភព'}
 const detail=$('detail')
 function block(head,ic){let s=el('section');if(head)s.append(title(head,ic));detail.append(s);return s}
 function langs(){
@@ -223,7 +223,7 @@ function notes(v,w){
  card.append(row,line);detail.append(card)
  let s=block(),bar=el('div',undefined,'row')
  bar.append(title('ហេតុអ្វីបានជាប្រែដូច្នេះ?','light'),langs());s.append(bar)
- pair(s,v.note);pair(s,v.review);pair(s,v.why);pair(s,v.flow)
+ pair(s,v.note);s.append(btn(lang==='en'?'Open study guide':'បើកជំនួយសិក្សា',()=>go(current,'guide',wi,false),'guideButton','study'));pair(s,v.review);pair(s,v.why);pair(s,v.flow)
  if(v.supplement){const f=fold('សេចក្ដីបញ្ចប់ខ្លី');pair(f,v.supplement.note);f.append(el('p',v.supplement.km),el('p',v.supplement.g.map(w=>w[0]+w[1]).join(' '),'gr'));s.append(f)}
  if(v.edit)pair(s,v.edit)
  if(v.decision&&v.why.km!==v.decision.km){let more=fold('ការជ្រើសរើសពាក្យ · សំណៅទី៨');pair(more,v.decision);s.append(more)}
@@ -246,7 +246,7 @@ function grammarDetails(parent,links){
   seen.add(key)
   const card=el('div',undefined,'grammarNote')
   const heading=el('div',undefined,'grammarHead')
-  heading.append(el('strong',marker,'gramChosen'),el('span','↔'),el('span',forms.join(' '),'gr'))
+  heading.append(el('strong',marker,'gramChosen'),el('span','↔'),el('span',forms.map((f,j)=>j&&positions[j]!==positions[j-1]+1?'… '+f:f).join(' '),'gr'))
   const [km,en]=grammarLabels[kind]
   card.append(heading,el('small',lang==='en'?en+' · draft':km+' · សេចក្ដីព្រាង'))
   pair(card,explanation)
@@ -269,6 +269,12 @@ function words(v,w){
  const l=w[2].normalize('NFC'),lex=data.lex[l],occ=lemmas.get(l)
  s.append(el('p','ពាក្យដើម · '+l+'  ('+trans(l)+')'),el('p',[pos[w[3]],...w[4].split('').map((c,i)=>grammar[i][c]).filter(Boolean)].join(' · ')),el('code','MorphGNT   '+w[3]+' '+w[4]+'   ·   '+v.id+'.w'+wi))
  if(data.terms[l])s.append(el('div','ន័យទូទៅ · '+data.terms[l],'gloss'))
+ const senses=study.dictionary(current,wi)
+ if(senses.length){
+  const box=block(lang==='en'?'Dictionary':'ន័យពាក្យ','book')
+  box.append(el('small',lang==='en'?'Possible senses and background':'ន័យដែលអាចមាន និងបរិបទ'))
+  for(const item of senses)dictionaryCard(box,item,wi)
+ }
  if(lex){
    let d=fold('វចនានុក្រម · G'+lex[0]);d.open=true
    d.append(el('p',lex[1]),el('div','ន័យទូទៅតាមវចនានុក្រម Dodson។ ន័យក្នុងខនេះអាស្រ័យលើបរិបទ។','mini'),link('Dodson ↗',data.resources.dodson.base));s.append(d)
@@ -300,7 +306,8 @@ function links(v){
  for(const z of v.refs)related(s,z)
  const other=refs.filter(r=>!v.refs.some(z=>z[0]===r)&&rows[r].refs.some(z=>z[0]===current))
  if(other.length){let z=block('ខដែលយោងមកខនេះ');for(const r of other)z.append(reference(r))}
- if(!other.length&&!v.refs.length)s.append(el('p','មិនទាន់មានខយោងសម្រាប់ខនេះទេ។'))
+ parallelSection(study.studyGuide(current).parallels)
+ if(!other.length&&!v.refs.length&&!data.helps.parallels[current]?.length)s.append(el('p','មិនទាន់មានខយោងសម្រាប់ខនេះទេ។'))
  let where=refs.indexOf(current),p=block('ខមុន និងខបន្ទាប់','book')
  for(const r of [refs[where-1],refs[where+1]])if(r)p.append(reference(r))
 }
@@ -328,6 +335,10 @@ function sources(v){
   const ids=v.links.filter(z=>z[0]===k&&!seen.has(k+z[1])).sort((a,b)=>a[2]-b[2])
   if(ids.length){e.append(el('h3',data.resources[k].title));for(let [,id,line] of ids)e.append(link(id.split('=')[1]+' · L'+line+' ↗',data.resources[k].base+'eng/json/'+data.number+'.content.json#L'+line))}
  }
+ const adapted=block(lang==='en'?'Study credits':'ប្រភពជំនួយសិក្សា','study')
+ pair(adapted,data.helps.changes)
+ for(const c of Object.values(data.helps.credits))adapted.append(el('p',c.title+' · '+c.credit,'mini'))
+ adapted.append(link('CC BY-SA 4.0 ↗',data.helps.license))
  let t=fold('កំណត់ត្រានៃការបកប្រែ');t.append(el('code',v.id+'\nSHA-256 · '+v.hash),el('small','លេខសម្គាល់អត្ថបទខ្មែរនៃខនេះ។'))
  if(v.edit)pair(t,v.edit)
  detail.append(t,btn('អំពីសំណៅ និងសិទ្ធិប្រើប្រាស់',about,'quiet','info'))
@@ -339,7 +350,7 @@ function render(){
  detail.replaceChildren()
  if(trail.length)detail.append(btn(addr(trail.at(-1)[0]),()=>go(...trail.pop(),true,false),'quiet','back'))
  if(v.alternate||v.bracketed)detail.append(el('p','ខនេះមាននៅក្នុងសំណៅក្រិកខ្លះ។ សូមមើលផ្ទាំង «ប្រភព»។','variant'))
- ;({notes,word:words,links,source:sources})[tab](v,w)
+ ;({notes,guide:guidePanel,word:words,links,source:sources})[tab](v,w)
  let nav=el('div',undefined,'row'),idx=refs.indexOf(current)
  for(const delta of [-1,1]){
    const b=btn(delta===1?'ខបន្ទាប់':'ខមុន',()=>go(refs[idx+delta],tab),'quiet',delta===1?'right':'left')

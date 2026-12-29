@@ -8,7 +8,7 @@ export async function exercise(url){
   try{
     await c.connect(transport)
     const tools=(await c.listTools()).tools
-    assert.equal(tools.length,6)
+    assert.equal(tools.length,7)
     assert(tools.every(t=>t.annotations.readOnlyHint&&t.outputSchema))
     async function call(name,args){
       const x=await c.callTool({name,arguments:args})
@@ -25,6 +25,11 @@ export async function exercise(url){
     const w=await call('study_word',{reference:'3:8',limit:2})
     assert.equal(w.word.lemma,'πνεῦμα')
     assert.equal(w.occurrences.length,2)
+    const study=await call('study_passage',{reference:'John 1:1'})
+    assert(study.chapter.quiz.answer.km&&study.passage.length&&study.terms.length)
+    assert(study.sections[0].question.km&&study.sections[0].text.en&&study.translationNote.km)
+    assert.equal(study.sections[0].citation.source,'bib')
+    assert.match(study.license,/by-sa/)
     const alt=await call('compare_readings',{reference:'JHN.1.34'})
     assert.match(alt.apparatus[0].reading,/υἱὸς/)
     assert(alt.earlier['6'])
@@ -49,6 +54,6 @@ export async function exercise(url){
     assert.match((await c.readResource({uri:'khmerbible://john/credits'})).contents[0].text,/Wycliffe/)
     assert.equal((await c.listPrompts()).prompts[0].name,'study_with_evidence')
     assert.match((await c.getPrompt({name:'study_with_evidence',arguments:{question:'How?'}})).messages[0].content.text,/ask_translation/)
-    console.log('Six tools, resources and prompt verified',url||'stdio')
+    console.log('Seven tools, resources and prompt verified',url||'stdio')
   }finally{await c.close()}
 }

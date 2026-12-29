@@ -56,6 +56,7 @@ function askPanel(v,w){
      else pair(caution,{km:'នេះជាកំណត់សម្គាល់សម្រាប់ខនេះ។ កំណត់សម្គាល់អាចមិនឆ្លើយតបគ្រប់ចំណុចនៃសំណួររបស់អ្នកទេ។',en:'These are the existing notes for this verse. They may cover only part of your question.'})
      box.append(caution)
    }
+   box.append(btn(lang==='en'?'Study this passage':'សិក្សាអត្ថបទនេះ',()=>go(current,'guide',wi,false),'guideButton','study'))
    pair(box,v.note);pair(box,v.review);pair(box,v.flow)
    if(v.why){
      const more=fold(lang==='en'?'Why this rendering?':'ហេតុអ្វីបានជាប្រែដូច្នេះ?')

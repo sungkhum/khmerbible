@@ -156,3 +156,20 @@ body.open .bookTitle{display:none}body.open .section{margin:10px 0 6px}
 .grammarHead strong{padding:1px 4px;font-size:17px}
 .grammarHead .gr{color:var(--ink)}
 #detail .grammarNote p{margin:4px 0 0;font-size:15px}
+#tabs{gap:3px;overflow-x:auto;scrollbar-width:thin}
+#tabs button{white-space:nowrap;padding-inline:1px}
+.guideButton{display:flex;gap:8px;align-items:center;color:var(--blue);background:var(--wash);padding:8px 14px;margin:12px 0;font-size:15px;font-weight:600}
+.guideButton svg{width:19px;height:19px}
+#detail .provider{padding:0;border:0;background:none;margin:12px 0;font-size:13px;overflow-wrap:anywhere}
+#detail .provider summary{color:var(--muted);font-size:13px;font-weight:500}
+#detail .provider p,#detail .provider small{font-size:13px;line-height:1.75}
+.exercise{margin-top:18px;border-radius:14px;padding:16px 18px;background:var(--wash)}
+.exercise strong{display:block;margin-bottom:5px;color:var(--accent)}
+.exercise details:not(.provider){background:var(--surface);padding:9px 13px}
+#detail .exercise .provider{margin-bottom:0}
+.sense{margin-top:14px;padding:12px 0 2px;border-top:1px solid var(--line)}
+.senseHead{display:flex;align-items:center;color:var(--blue)}
+.senseHead .quiet{font-size:17px;white-space:normal;text-align:left}
+.otherUses{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.otherUses button{min-height:32px;background:var(--wash);color:var(--blue);padding:4px 10px;font-size:14px}
+@media(max-width:420px){#tabs button{font-size:13px}}

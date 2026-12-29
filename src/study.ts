@@ -11,7 +11,20 @@ type Verse = {
   ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
+type Source={source:string,id:string,title:string,version:string,url:string}
+type StudyItem={text:Pair,citation:Source}
+type Helps={
+  passages:Record<string,StudyItem & {range:string,question:Pair}>
+  parallels:Record<string,{code:string,range:string,start:string,title:string,citation:Source}[]>
+  chapters:Record<string,StudyItem & {range:string,quiz:{question:Pair,answer:Pair,range:string,citation:Source}}>
+  extras:{refs:string[],range:string,text:Pair,citations:Source[]}[]
+  words:Record<string,Record<string,string[]>>
+  concepts:Record<string,StudyItem>
+  reading:Record<string,string[]>,pointers:Record<string,Source>
+  credits:Record<string,{title:string,credit:string}>,license:string,changes:Pair
+}
 export type Book = {
+  helps:Helps
   book:string,title:string,xmlName:string,morphFile:string,number:number,
   catalog:Record<string,{title:string,name:string,abbr:string,chapters:number,verses:number}>,
   rows:Record<string,Verse>, terms:Record<string,string>, lex:Record<string,[number,string]>,
@@ -69,16 +82,42 @@ export function createStudy(book:Book) {
     const latin=[...greek].map(ch=>roman[ch]).join('')
     return [greek,latin,latin.replaceAll('ey','eu').replaceAll('ay','au').replaceAll('oy','ou')]
   }
+  const h=book.helps
+  function dictionary(ref:string,i:number){
+    return (h.words[ref]?.[i]||[]).map(key=>h.concepts[key])
+  }
+  function studyGuide(ref:string){
+    const chapter=h.chapters[ref.split(':')[0]]
+    const entries=new Map<string,StudyItem & {positions:number[]}>()
+    for(const [pos,ids] of Object.entries(h.words[ref]||{}))for(const id of ids){
+      const item=entries.get(id)||{...h.concepts[id],positions:[] as number[]}
+      item.positions.push(Number(pos))
+      entries.set(id,item)
+    }
+    const sections=(h.reading[ref]||[]).flatMap(id=>h.passages[id]?[h.passages[id]]:[])
+    const passage=h.extras.filter(a=>a.refs.includes(ref)).sort((a,b)=>a.refs.length-b.refs.length)
+    return {translationNote:rows[ref].note,chapter,sections,parallels:h.parallels[ref]||[],passage,terms:[...entries.values()],
+      reading:(h.reading[ref]||[]).map(id=>h.pointers[id])}
+  }
   const positions=new Map<string,[string,number][]>()
   const index=keys.map(ref=>{
     const v=rows[ref]
     const notes=[v.note,v.why,v.edit,v.decision,v.review,questions[ref]].filter(Boolean) as Pair[]
+    // Prefer a verse's recorded explanation over a match in broader study material.
+    const directEn=' '+norm(notes.map(p=>p.en).join(' '))+' '
+    const directKm=compact(notes.map(p=>p.km).join(' '))
+    const guide=studyGuide(ref)
+    const {chapter,passage,terms,sections}=guide
+    for(const item of sections)if(item.range.split('-')[0]===ref)notes.push(item.text,item.question)
+    if(chapter.range.split('-')[0]===ref)notes.push(chapter.text)
+    if(chapter.quiz.range.split('-')[0]===ref)notes.push(chapter.quiz.question,chapter.quiz.answer)
+    notes.push(...passage.map(item=>item.text),...terms.map(item=>item.text))
     for(const [j,w] of v.g.entries())if(w[2]){
       const l=w[2].normalize('NFC')
       if(!positions.has(l))positions.set(l,[])
       positions.get(l)!.push([ref,j+1])
     }
-    return {ref,text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
+    return {ref,directEn,directKm,text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
       en:norm(notes.map(p=>p.en).join(' ')),
       mentioned:new Set(notes.flatMap(p=>(p.en.match(/[\u0370-\u03ff\u1f00-\u1fff]+/gu)||[]).flatMap(aliases))),
       greek:new Set(v.g.flatMap(w=>[...aliases(w[0]),...aliases(w[2]||'')]))}
@@ -97,13 +136,13 @@ export function createStudy(book:Book) {
       if(exact)score=a.ref===exact?100:0
       else if(flat){
         if(a.text.includes(flat))score+=40
-        if(a.notes.includes(flat))score+=34
-        if(a.en.includes(q)&&!stop.has(q))score+=30
+        if(a.notes.includes(flat))score+=a.directKm.includes(flat)?34:22
+        if(a.en.includes(q)&&!stop.has(q))score+=a.directEn.includes(q)?30:20
         if(a.greek.has(q))score+=60
         for(const t of tokens){
           if(a.greek.has(t)&&(!/^[a-z]+$/.test(t)||t.length>=4))score+=14
           if(a.mentioned.has(t))score+=18
-          if(/^[a-z]+$/.test(t)&&(' '+a.en+' ').includes(' '+t+' '))score+=5
+          if(/^[a-z]+$/.test(t)&&(' '+a.en+' ').includes(' '+t+' '))score+=a.directEn.includes(' '+t+' ')?5:2
         }
         if(grams.size){
           let n=0
@@ -184,7 +223,7 @@ export function createStudy(book:Book) {
   function studyWord(ref:string,position?:number,offset=0,limit=6){
     const v=rows[ref],t=token(ref,position??v.focus)
     const all=t.lemma?positions.get(t.lemma)!:[]
-    return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
+    return {citation:cite(ref),word:t,dictionary:dictionary(ref,t.position),verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
       positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1),grammar:grammarLinks(v,j+1),alignment:wordLink(v,j+1)?'word-or-compound':'phrase'})),
       scope:book.catalog[book.book].name+' only. Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.',
       offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:contextPhrases(rows[r],i),khmer:aligned(rows[r],i),grammar:grammarLinks(rows[r],i),km:rows[r].km}))}
@@ -238,5 +277,5 @@ export function createStudy(book:Book) {
     return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
       matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
-  return {target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink,grammarLinks}
+  return {studyGuide,dictionary,target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink,grammarLinks}
 }

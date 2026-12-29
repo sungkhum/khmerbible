@@ -98,3 +98,49 @@ test('grammar identifies Khmer markers separately from lexical words and phrase 
     assert(count>0,code)
   }
 })
+
+test('Study ranges, bilingual content, source anchors, Greek positions and parallels',()=>{
+ const books=Object.fromEntries(codes.map(c=>[c,load(c).book]))
+ const checkPair=p=>{
+  assert.match(p.km,/[ក-ឳ]/u)
+  assert.doesNotMatch(p.km,/ឱ្យ|អោយ|\u200b|\ufffd/u)
+  assert.match(p.en,/[a-z]/i)
+ }
+ let sections=0,verses=0,markers=0,parallel=0
+ const index=ref=>{const [c,v]=ref.split(':').map(Number);return c*1000+v}
+ for(const book of Object.values(books)){
+  const s=createStudy(book),h=book.helps
+  sections+=Object.keys(h.passages).length
+  const checkSource=item=>{
+   assert(h.credits[item.source]&&item.id)
+   assert.match(item.url,/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[a-f0-9]{40}\//)
+  }
+  for(const item of Object.values(h.concepts)){checkPair(item.text);checkSource(item.citation)}
+  for(const chapter of Object.values(h.chapters)){
+   checkPair(chapter.text);checkPair(chapter.quiz.question);checkPair(chapter.quiz.answer)
+   checkSource(chapter.citation);checkSource(chapter.quiz.citation)
+  }
+  for(const [ref,v] of Object.entries(book.rows)){
+   const guide=s.studyGuide(ref)
+   markers+=v.grammarLinks.length
+   assert.deepEqual(guide.translationNote,v.note)
+   if(guide.sections.length)verses++
+   else assert(book.book==='REV'&&ref==='12:18'&&guide.passage.length)
+   for(const item of guide.sections){
+    const [start,last]=item.range.split('-'),end=last.includes(':')?last:start.split(':')[0]+':'+last
+    assert(index(start)<=index(ref)&&index(ref)<=index(end))
+    checkPair(item.text);checkPair(item.question);checkSource(item.citation)
+   }
+   for(const item of guide.passage){checkPair(item.text);item.citations.forEach(checkSource)}
+   if(['MAT','JHN'].includes(book.book)&&ref.startsWith('1:'))assert(guide.passage.some(item=>item.refs.length===1))
+   for(const term of guide.terms)for(const i of term.positions)assert(v.g[i-1]?.[2]&&!v.alternate)
+   for(const p of guide.parallels){
+    checkSource(p.citation)
+    if(books[p.code])assert(books[p.code].rows[p.start])
+    parallel++
+   }
+  }
+ }
+ assert.deepEqual([sections,verses,markers],[527,7958,8924])
+ assert(parallel>2700)
+})

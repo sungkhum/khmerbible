@@ -16,6 +16,12 @@ Try [Matthew 1:1](https://khmerbible.com/MAT#1:1/word/3) or [John 1:14](https://
 
 The reader and MCP expose grammatical evidence separately from lexical matches. Each grammar record gives the Khmer marker, start and exclusive end offsets, one-based Greek positions, forms, kind, bilingual explanation and draft status. A link is an editorial suggestion. Several markers can express different features of a single verb. Missing links may reflect uncertainty, a different construction or limited coverage.
 
+## Study guide
+
+Select **សិក្សា** for Khmer and English study material. Start with [Matthew 1:1](https://khmerbible.com/MAT#1:1/guide/2) or [John 1:51](https://khmerbible.com/#1:51/guide/7). The guide distinguishes a verse explanation, a passage with an open discussion question, and a chapter exercise with a revealable answer. Each one displays its own range. The verse note can come from the translation record. Other material includes abridged adaptations and original discussion prompts. Open the provider name for its article ID, attribution and license. The chapter exercise may address a different part of that chapter.
+
+UBS parallels use passage references only. The database follows its own verse numbering and Greek edition. Dictionary suggestions use the verse and lemma where available. Several meanings can fit the lookup, especially with repeated words. Compare them in context before deciding which sense applies.
+
 ## Ask a question
 
 In the reader, select a verse and press **សួរ**. Search the existing notes in Khmer or English. Search within the current book or select the book and chapter control to change books. The home page opens John to preserve earlier links. Use links such as [Romans 8](https://khmerbible.com/ROM#8:1) and [Revelation 22](https://khmerbible.com/REV#22:1). Search and questions stay in the browser. Related notes may leave a question unresolved.
@@ -29,6 +35,7 @@ Include the book name or code with a reference, such as Luke 2:11 or 1CO.13.4. B
 | ask_translation | Retrieve a verse record or rank possible passages |
 | explain_translation | Inspect Khmer, Greek, decision fields, source lines and related verses |
 | study_word | Explain a one-based word position, see phrase alignments and page through lemma occurrences |
+| study_passage | Retrieve bilingual study material, discussion prompts, parallel passages, dictionary suggestions and credits |
 | compare_readings | Compare the ULB, draft, earlier pilot editions where available and the Greek apparatus |
 | search_study | Find text, Greek forms or notes using keywords |
 | read_context | Read up to five verses before and after a verse |

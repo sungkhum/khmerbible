@@ -60,7 +60,7 @@ for(const font of ['kantumruy-pro','noto-serif-khmer']){
   html+='\n<!--'+asset(font+'.license')+'-->'
 }
 patch('/*CSS*/',asset('app.css'))
-patch('/*JS*/',asset('app.js'))
+patch('/*JS*/',asset('helps.js')+'\n'+asset('app.js'))
 const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
 patch('<!--BRAND-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
 patch('FAVICON-DATA','data:image/svg+xml;base64,'+Buffer.from(brand('favicon')).toString('base64'))
