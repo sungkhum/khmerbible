@@ -10,6 +10,12 @@ A Khmer-first reader and read-only Model Context Protocol server. The current pu
 
 Select [Abraham in Matthew 1:1](https://khmerbible.com/MAT#1:1/word/8) or tap the Khmer name to follow the link in either direction. Draft word and compound links come from an agent-assisted pass over all 27 books. The pass uses Khmer segmentation, Greek forms and grammar, contextual rules and targeted review. The reader retains the original phrase wherever a narrower link is uncertain. A highlight alone cannot establish a meaning or a translation decision.
 
+### Grammatical links
+
+Try [Matthew 1:1](https://khmerbible.com/MAT#1:1/word/3) or [John 1:14](https://khmerbible.com/#1:14/word/11). A solid underline identifies the word or compound. A dashed underline marks a grammatical contribution. Tap a marker to inspect the corresponding Greek form or group and read a draft explanation. The same distinctions appear in the occurrence list. A lighter dotted underline there marks phrase-only context.
+
+The reader and MCP expose grammatical evidence separately from lexical matches. Each grammar record gives the Khmer marker, start and exclusive end offsets, one-based Greek positions, forms, kind, bilingual explanation and draft status. A link is an editorial suggestion. Several markers can express different features of a single verb. Missing links may reflect uncertainty, a different construction or limited coverage.
+
 ## Ask a question
 
 In the reader, select a verse and press **សួរ**. Search the existing notes in Khmer or English. Search within the current book or select the book and chapter control to change books. The home page opens John to preserve earlier links. Use links such as [Romans 8](https://khmerbible.com/ROM#8:1) and [Revelation 22](https://khmerbible.com/REV#22:1). Search and questions stay in the browser. Related notes may leave a question unresolved.

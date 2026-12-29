@@ -68,6 +68,7 @@ function askPanel(v,w){
    const aligned=study.aligned(v,suggested).join(' … ')
    linkWord.append(el('span',word[0],'gr'),el('span',aligned),icon('arrow'))
    box.append(linkWord)
+   if(state&&matched.length)grammarDetails(box,study.grammarLinks(v).filter(g=>g.positions.some(i=>matched.includes(i))))
    if(matched.length>1&&word[2]){
      for(const i of matched.filter(i=>i!==suggested&&v.g[i-1][2]===word[2])){
        const nextWord=btn('',()=>go(current,'word',i,false),'qWord')

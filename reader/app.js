@@ -66,23 +66,36 @@ function drawChapter(c){
    m.dataset.index=j
    const remaining=ids.filter(i=>!study.wordLink(v,i))
    const fallback=remaining.includes(v.focus)?v.focus:remaining.find(i=>['N-','V-','A-'].includes(v.g[i-1][3]))||remaining[0]
-   function segment(a,b,i,direct){
-    if(a>=b)return
+   function piece(a,b,i,cls){
     const text=v.km.slice(a,b)
-    if(!i||!/[ក-ឳ]/u.test(text)){m.append(text);return}
-    const part=el('span',text,'piece')
-    if(direct)part.dataset.word=i
+    if(!i||!/[ក-ឳ]/u.test(text))return document.createTextNode(text)
+    const part=el('span',text,'piece'+(cls?' '+cls:''))
     part.tabIndex=0;part.setAttribute('role','button')
     part.onclick=()=>go(r,'word',i,false)
     part.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();part.click()}}
-    m.append(part)
+    return part
+   }
+   function segment(a,b,i){
+    if(a===b)return
+    const parent=i?piece(a,b,i):m
+    if(i){parent.dataset.word=i;parent.replaceChildren();m.append(parent)}
+    const plain=(x,y)=>i?v.km.slice(x,y):piece(x,y,fallback)
+    let cursor=a
+    for(const [x,y,targets] of v.grammarLinks){
+     if(x<a||y>b)continue
+     if(cursor<x)parent.append(plain(cursor,x))
+     const marker=i?el('em',v.km.slice(x,y),'marker'):piece(x,y,targets[0],'marker')
+     marker.dataset.grammar=targets.join(' ')
+     parent.append(marker)
+     cursor=y
+    }
+    if(cursor<b)parent.append(plain(cursor,b))
    }
    let offset=start
    for(const [a,b,i] of links){
-    segment(offset,a,fallback,false)
-    segment(a,b,i,true);offset=b
+    segment(offset,a);segment(a,b,i);offset=b
    }
-   segment(offset,end,fallback,false)
+   segment(offset,end)
    p.append(v.km.slice(last,start),m);last=end
   }
   p.append(v.km.slice(last));line.append(number,p);$('text').append(line)
@@ -92,21 +105,32 @@ function drawChapter(c){
  for(let j of [c-1,c+1])if(j>0&&j<=chapters.length)$('foot').append(btn('ជំពូកទី'+num(j),()=>jump(j),'',j<c?'left':'right'))
  $('reading').scrollTop=0
 }
+function companions(v,i){
+ return new Set(v.grammarLinks.flatMap(([,,ids])=>ids.includes(i)?ids:[]))
+}
 function greek(parent,r){
+ const group=r===current?companions(rows[r],wi):new Set()
  for(let [j,w] of rows[r].g.entries()){
   let b=btn(w[0]+w[1].replace(/[⸃⸅]/g,''),()=>go(r,'word',j+1,false),'word')
   b.dataset.g=r+'/'+(j+1);b.lang='grc';b.classList.toggle('active',r===current&&wi===j+1)
+  if(wi!==j+1&&group.has(j+1))b.classList.add('companion')
   parent.append(b,' ')
  }
 }
 function light(){
+ document.querySelectorAll('.passage .gramChosen,.gline .companion').forEach(n=>n.classList.remove('gramChosen','companion'))
  document.querySelectorAll('.verse.current,.phrase.chosen,.piece.chosen,.gline .active').forEach(n=>n.classList.remove('current','chosen','active'))
  const line=$('v'+current),v=rows[current]
  line.classList.add('current')
  const target=line.querySelector('[data-word="'+wi+'"]')
  if(target)target.classList.add('chosen')
  else line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
- line.querySelectorAll('.word').forEach(b=>b.classList.toggle('active',b.dataset.g===current+'/'+wi))
+ line.querySelectorAll('[data-grammar~="'+wi+'"]').forEach(n=>n.classList.add('gramChosen'))
+ const group=companions(v,wi)
+ line.querySelectorAll('.word').forEach((b,j)=>{
+  b.classList.toggle('active',j+1===wi)
+  b.classList.toggle('companion',j+1!==wi&&group.has(j+1))
+ })
  on($('star'),marked.has(current))
 }
 function reveal(top=false){
@@ -166,13 +190,26 @@ function reference(r,txt=rows[r].km,fn=()=>go(r)){
 function occurrence(r,i){
  const v=rows[r],link=study.wordLink(v,i),body=document.createDocumentFragment()
  // The same lemma can occur twice in one verse with different Khmer renderings.
- const ranges=link?[link]:v.p.filter(([, ,ids])=>ids.includes(i))
+ const ranges=link?[link]:v.p.filter(([,,ids])=>ids.includes(i))
+ const markers=v.grammarLinks.filter(([,,ids])=>ids.includes(i))
+ function excerpt(parent,a,b){
+  let cursor=a
+  for(const [x,y] of markers){
+   if(x<a||y>b)continue
+   parent.append(v.km.slice(cursor,x),el('em',v.km.slice(x,y),'gramChosen'))
+   cursor=y
+  }
+  parent.append(v.km.slice(cursor,b))
+ }
  let offset=0
  for(const [start,end] of ranges){
-  body.append(v.km.slice(offset,start),el('mark',v.km.slice(start,end),link?'exact':'context'))
+  excerpt(body,offset,start)
+  const mark=el('mark',undefined,link?'exact':'context')
+  excerpt(mark,start,end)
+  body.append(mark)
   offset=end
  }
- body.append(v.km.slice(offset))
+ excerpt(body,offset,v.km.length)
  const b=reference(r,body,()=>go(r,'word',i))
  b.firstChild.append(' · '+v.g[i-1][0])
  if(!link)b.firstChild.append(el('small',lang==='en'?'Phrase':'ឃ្លា','scope'))
@@ -195,6 +232,27 @@ function notes(v,w){
  b.append(el('div','ចុចលើពាក្យក្រិក ដើម្បីមើលន័យ និងវេយ្យាករណ៍។','mini'))
  if(v.refs.length){let c=block('ខគម្ពីរពាក់ព័ន្ធ','link');for(const z of v.refs.slice(0,2))related(c,z);if(v.refs.length>2)c.append(btn('មើលទាំងអស់ · '+num(v.refs.length),()=>go(current,'links',wi,false),'quiet','link'))}
 }
+const grammarLabels={
+ genitive:['ទំនាក់ទំនង','Genitive'],possessive:['កម្មសិទ្ធិ','Possessive'],
+ person:['ប្រធាននៃកិរិយាសព្ទ','Verb subject'],plural:['ពហុវចនៈ','Plural'],
+ past:['អតីតកាល','Past'],future:['អនាគតកាល','Future'],
+ passive:['កម្មវាចក','Passive'],clause:['របៀបរៀបឃ្លា','Clause structure']
+}
+function grammarDetails(parent,links){
+ const seen=new Set()
+ for(const {marker,forms,positions,kind,explanation} of links){
+  const key=[marker,kind,...positions].join('/')
+  if(seen.has(key))continue
+  seen.add(key)
+  const card=el('div',undefined,'grammarNote')
+  const heading=el('div',undefined,'grammarHead')
+  heading.append(el('strong',marker,'gramChosen'),el('span','↔'),el('span',forms.join(' '),'gr'))
+  const [km,en]=grammarLabels[kind]
+  card.append(heading,el('small',lang==='en'?en+' · draft':km+' · សេចក្ដីព្រាង'))
+  pair(card,explanation)
+  parent.append(card)
+ }
+}
 function words(v,w){
  const box=block('អត្ថបទក្រិក · '+(v.alternate||'SBLGNT'),'book')
  greek(box,current)
@@ -205,6 +263,7 @@ function words(v,w){
  s.append(el('small',narrow
   ?(lang==='en'?'Suggested word or compound · draft':'តំណពាក្យ ឬពាក្យផ្សំ · សេចក្ដីព្រាង')
   :(lang==='en'?'Linked to the phrase as a whole.':'ពាក្យនេះភ្ជាប់ទៅឃ្លាទាំងមូល។'),'mini'))
+ grammarDetails(s,study.grammarLinks(v,wi))
  if(v.sourcePositions){const [r,n]=v.sourcePositions[wi-1];s.append(el('p','ទីតាំងក្នុងអត្ថបទក្រិក · '+addr(r)+' · '+num(n),'mini'))}
  if(!w[2]){s.append(el('p','អត្ថបទបន្ថែមនេះគ្មានទិន្នន័យវេយ្យាករណ៍ក្នុង MorphGNT ទេ។'));pair(s,v.note);s.append(btn('មើលប្រភព · '+v.alternate,()=>go(current,'source',wi,false),'quiet','book'));return}
  const l=w[2].normalize('NFC'),lex=data.lex[l],occ=lemmas.get(l)

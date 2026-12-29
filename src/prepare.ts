@@ -37,6 +37,16 @@ for(const [ref,v] of Object.entries(book.rows)){
     assert(/^[ក-ឳ][ក-៓]*$/u.test(v.km.slice(a,b))&&v.km[a-1]!=='្'&&v.km[b-1]!=='្'&&!/[\u17b4-\u17d3\u200c\u200d]/u.test(v.km[b]||''),ref)
     linked.add(i);end=b
   }
+  let lastMarker=0
+  for(const [a,b,ids,kind] of v.grammarLinks){
+    assert(Number.isInteger(a)&&Number.isInteger(b)&&lastMarker<=a&&a<b&&b<=v.km.length,ref)
+    assert(v.p.some(([x,y])=>x<=a&&b<=y),ref)
+    assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(x<=a&&b<=y&&ids.includes(i))),ref)
+    assert(ids.length&&ids.every(i=>Number.isInteger(i)&&v.g[i-1]?.[4]),ref)
+    if(kind==='clause')assert(v.grammarNotes?.[a]?.km&&v.grammarNotes[a].en,ref)
+    assert(['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
+    lastMarker=b
+  }
   assert(v.xml||v.app.length)
   assert(!('editorial' in v||'firstDraft' in v||'pilot' in v))
 }

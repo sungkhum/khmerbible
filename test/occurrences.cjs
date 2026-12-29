@@ -28,14 +28,40 @@ async function check(browser,width,colorScheme){
   for(const [lemma,occ] of lemmas)for(const [r,i] of occ){
    const body=occurrence(r,i).querySelector('span')
    const actual=[...body.querySelectorAll('mark')].map(m=>m.textContent.trim())
+   const markers=[...body.querySelectorAll('.gramChosen')].map(el=>el.textContent)
+   if(JSON.stringify(markers)!==JSON.stringify(study.grammarLinks(rows[r],i).map(g=>g.marker)))failures.push([lemma,r,i,'grammar'])
    if(body.textContent!==rows[r].km||JSON.stringify(actual)!==JSON.stringify(study.aligned(rows[r],i)))failures.push([lemma,r,i])
   }
   return failures.slice(0,5)
  })
  assert.deepEqual(mismatches,[])
+ await page.goto(url+'#1:1/word/3')
+ await page.reload()
+ const passage=page.locator('.verse.current .passage')
+ const marker=passage.locator('.marker')
+ assert.equal(await marker.count(),3)
+ for(const [n,id] of [3,6,8].entries()){
+  await marker.nth(n).click()
+  assert.equal(new URL(page.url()).hash,'#1:1/word/'+id)
+  assert.equal(await passage.locator('.chosen').getAttribute('data-word'),String(id))
+  assert.deepEqual(await passage.locator('.gramChosen').allTextContents(),['របស់'])
+  assert.equal(await page.locator('#detail .grammarNote').count(),1)
+ }
+ await page.locator('#detail [data-g="1:1/4"]').click()
+ assert.equal(await page.locator('#detail .companion').getAttribute('data-g'),'1:1/3')
+ assert.equal(await passage.locator('.gramChosen').getAttribute('data-grammar'),'3 4')
+ const john=process.argv[2]?process.argv[2]+'/JHN':pathToFileURL('bundle/JHN.html').href
+ await page.goto(john+'#1:14/word/11')
+ assert.deepEqual(await passage.locator('.gramChosen').allTextContents(),['យើង','បាន'])
+ assert.equal(await passage.locator('.chosen').textContent(),'ឃើញ')
+ assert.equal(await page.locator('.grammarNote').count(),2)
+ await page.evaluate(()=>go('1:51','word',7))
+ await passage.locator('.marker[data-grammar="7"]').click()
+ assert.equal(await passage.locator('.chosen').textContent(),'អ្នករាល់គ្នា')
+ assert.equal(await passage.locator('.gramChosen').textContent(),'រាល់គ្នា')
  assert.deepEqual(errors,[])
  await page.close()
- console.log('Matthew occurrence links passed',width,colorScheme)
+ console.log('Occurrence and grammar links passed',width,colorScheme)
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})

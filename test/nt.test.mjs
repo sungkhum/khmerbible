@@ -63,3 +63,38 @@ test('context governs pronouns and compounds, including readings without morphol
   assert.notDeepEqual(mat.studyWord('6:26',7).word.khmer,['ព្រោះ'])
   assert.deepEqual(mat.studyWord('6:26',9).word.khmer,['សាបព្រោះ'])
 })
+
+test('grammar identifies Khmer markers separately from lexical words and phrase fallbacks',()=>{
+  const mat=createStudy(load('MAT').book)
+  const opening=mat.studyWord('1:1',3)
+  assert.deepEqual(opening.word.khmer,['ព្រះយេស៊ូវ'])
+  const [first]=opening.word.grammar
+  assert.equal(first.kind,'genitive')
+  assert.deepEqual(first.positions,[3,4])
+  assert.deepEqual(first.forms,['Ἰησοῦ','χριστοῦ'])
+  assert.equal(first.marker,'របស់')
+  assert.deepEqual(opening.positions[3].grammar,[first])
+  assert.deepEqual(opening.positions[1].grammar,[])
+  assert.deepEqual(mat.ask('Matthew 1:1 «របស់»').matchedPositions,[3,4,6,8])
+  assert.deepEqual(opening.occurrences[0].grammar,[first])
+  assert.equal(mat.studyWord('1:8',13).word.grammar[0].kind,'clause')
+  assert.deepEqual(mat.studyWord('1:21',19).word.grammar.map(x=>x.kind),['possessive','plural'])
+  const john=createStudy(load('JHN').book)
+  assert.deepEqual(john.studyWord('1:14',11).word.grammar.map(x=>x.marker),['យើង','បាន'])
+  assert.deepEqual(john.studyWord('1:39',5).word.grammar.map(x=>x.kind),['person','future'])
+  assert.equal(john.studyWord('1:11',3).word.grammar[0].kind,'possessive')
+  assert.deepEqual(john.explain('8:11').grammar,[])
+  for(const code of codes){
+    const {book}=load(code),s=createStudy(book)
+    let count=0
+    for(const v of Object.values(book.rows)){
+      for(const g of s.grammarLinks(v)){
+        assert(g.explanation.km&&g.explanation.en&&g.status==='draft')
+        assert.equal(v.km.slice(g.start,g.end),g.marker)
+        assert(g.positions.every(i=>v.g[i-1][4]))
+        count++
+      }
+    }
+    assert(count>0,code)
+  }
+})

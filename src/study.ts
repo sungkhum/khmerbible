@@ -1,6 +1,9 @@
 type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
+type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'
 type Verse = {
+  grammarNotes?:Record<string,Pair>,
+  grammarLinks:[number,number,number[],GrammarKind][],
   alternate?:string,bracketed?:string,sourceRef?:string,offset?:number,sourcePositions?:[string,number][],adjacentSource?:{ref:string,xml:number,m:number},review?:Pair,flow?:Pair,supplement?:{note:Pair,km:string,g:Word[]},explicitContext?:unknown,
   wordLinks:[number,number,number][], km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
@@ -128,6 +131,28 @@ export function createStudy(book:Book) {
   function wordLink(v:Verse,i:number) {
     return v.wordLinks.find(link=>link[2]===i)
   }
+  // A function word can reflect the grammar of several Greek words, even
+  // across a phrase boundary. Never promote a grammar marker to a gloss.
+  function grammarLinks(v:Verse,i?:number) {
+    return v.grammarLinks.filter(([,,ids])=>i===undefined||ids.includes(i)).map(([start,end,positions,kind])=>{
+      const forms=positions.map(j=>v.g[j-1][0])
+      const morph=v.g[positions[0]-1][4]!
+      const person=morph[0]==='1'
+        ? (morph[5]==='P'?['យើង','we']:['ខ្ញុំ','I'])
+        : (morph[5]==='P'?['អ្នកច្រើននាក់','you (plural)']:['អ្នកម្នាក់','you (singular)'])
+      const [km,en]={
+        clause:['ឃ្លាក្រិកបង្ហាញទំនាក់ទំនងនេះតាមរយៈកិរិយាសព្ទ។','Greek expresses this relationship through a verb.'],
+        genitive:['ទម្រង់ genitive បង្ហាញទំនាក់ទំនងរវាងពាក្យទាំងនេះ។ ភាសាខ្មែរប្រើពាក្យភ្ជាប់ដើម្បីបញ្ជាក់ទំនាក់ទំនងនោះ។','The Greek genitive connects the two parts of this expression. Khmer makes the relationship explicit with a linking word.'],
+        possessive:['ពាក្យក្រិកនេះបញ្ជាក់ថា ជារបស់អ្នកណា។','The Greek expression indicates whose it is.'],
+        person:['ទម្រង់កិរិយាសព្ទក្រិកបញ្ជាក់ថា ប្រធានគឺ «'+person[0]+'»។','The Greek verb form indicates the subject “'+person[1]+'”.'],
+        plural:['ពាក្យក្រិកនេះជាពហុវចនៈ គឺសំដៅលើមនុស្ស ឬអ្វីៗច្រើនជាងមួយ។','The Greek form is plural. It refers to more than one.'],
+        past:['នៅទីនេះ កិរិយាសព្ទក្រិកមានទម្រង់អតីតកាល។','Here the Greek verb uses a past-tense form.'],
+        future:['កិរិយាសព្ទក្រិកនេះមានទម្រង់អនាគតកាល។','The Greek verb has a future form.'],
+        passive:['ប្រធាននៃកិរិយាសព្ទនេះជាអ្នក ឬជាអ្វីដែលទទួលរងអំពើ។','The Greek verb is passive. Its subject receives the action.']
+      }[kind]
+      return {start,end,marker:v.km.slice(start,end),positions,forms,kind,explanation:v.grammarNotes?.[start]??{km,en},status:'draft'}
+    })
+  }
   function aligned(v:Verse,i:number) {
     const link=wordLink(v,i)
     if(link)return [v.km.slice(link[0],link[1])]
@@ -142,7 +167,7 @@ export function createStudy(book:Book) {
     const lemma=w[2]?.normalize('NFC')
     const def=lemma?book.lex[lemma]:null
     return {position:i,form:w[0],lemma:lemma??null,pos:w[3]??null,morph:w[4]??null,
-      khmer:aligned(v,i),alignment:wordLink(v,i)?'word-or-compound':'phrase',
+      khmer:aligned(v,i),grammar:grammarLinks(v,i),alignment:wordLink(v,i)?'word-or-compound':'phrase',
       contextPhrases:contextPhrases(v,i),generalGlossKm:lemma?book.terms[lemma]??null:null,
       dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}
   }
@@ -152,7 +177,7 @@ export function createStudy(book:Book) {
     const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
-    return {citation: cite(ref),km:v.km,greek,records,supplement:v.supplement,focus:token(ref,v.focus),related,
+    return {citation: cite(ref),km:v.km,greek,records,grammar:grammarLinks(v),supplement:v.supplement,focus:token(ref,v.focus),related,
       furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/'+book.number+'.content.json#L'+line})),
       pilotSources:v.evidence?.map(({entry,url,locator})=>({entry,url,locator}))||[]}
   }
@@ -160,9 +185,9 @@ export function createStudy(book:Book) {
     const v=rows[ref],t=token(ref,position??v.focus)
     const all=t.lemma?positions.get(t.lemma)!:[]
     return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
-      positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1),alignment:wordLink(v,j+1)?'word-or-compound':'phrase'})),
+      positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1),grammar:grammarLinks(v,j+1),alignment:wordLink(v,j+1)?'word-or-compound':'phrase'})),
       scope:book.catalog[book.book].name+' only. Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.',
-      offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:contextPhrases(rows[r],i),khmer:aligned(rows[r],i),km:rows[r].km}))}
+      offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:contextPhrases(rows[r],i),khmer:aligned(rows[r],i),grammar:grammarLinks(rows[r],i),km:rows[r].km}))}
   }
   function compare(ref:string){
     const v=rows[ref]
@@ -199,7 +224,8 @@ export function createStudy(book:Book) {
     const relatedTokens=v.g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&aliases(t).some(x=>terms.includes(x)))?[i+1]:[])
     const phraseIDs=quoted.flatMap(t=>{
       const direct=v.wordLinks.filter(([a,b])=>compact(v.km.slice(a,b))===t)
-      return direct.length?direct.map(link=>link[2]):v.p.flatMap(([a,b,ids])=>compact(v.km.slice(a,b)).includes(t)?ids:[])
+      const markers=v.grammarLinks.flatMap(([a,b,ids])=>compact(v.km.slice(a,b))===t?ids:[])
+      return direct.length||markers.length?[...direct.map(link=>link[2]),...markers]:v.p.flatMap(([a,b,ids])=>compact(v.km.slice(a,b)).includes(t)?ids:[])
     })
     const words=[...new Set([...relatedTokens,...phraseIDs])]
     const fieldsMatched=fields.filter(f=>{
@@ -212,5 +238,5 @@ export function createStudy(book:Book) {
     return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
       matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
-  return {target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink}
+  return {target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink,grammarLinks}
 }
