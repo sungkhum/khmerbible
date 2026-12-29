@@ -24,6 +24,7 @@ type Helps={
   credits:Record<string,{title:string,credit:string}>,license:string,changes:Pair
 }
 export type Book = {
+  headings:Record<string,Record<string,string>>
   helps:Helps
   book:string,title:string,xmlName:string,morphFile:string,number:number,
   catalog:Record<string,{title:string,name:string,abbr:string,chapters:number,verses:number}>,

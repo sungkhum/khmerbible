@@ -1,26 +1,81 @@
 <!doctype html>
 <html lang="km"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>ព្រះបន្ទូល · ដំណឹងល្អតាមយ៉ូហាន</title><link rel="icon" type="image/svg+xml" href="FAVICON-DATA">
+<script>
+function prefs(key,val){
+ try{
+  const name='jn8.'+key
+  if(val===undefined)return JSON.parse(localStorage.getItem(name))
+  localStorage.setItem(name,JSON.stringify(val));return true
+ }catch{return val===undefined?null:false}
+}
+let dark=prefs('dark')??matchMedia('(prefers-color-scheme: dark)').matches
+document.documentElement.classList.toggle('dark',dark)
+</script>
 <style>
 @font-face{font-family:K;src:url(data:font/woff2;base64,FONT-kantumruy-pro);font-weight:100 700}
 @font-face{font-family:N;src:url(data:font/woff2;base64,FONT-noto-serif-khmer);font-weight:100 900}
+</style>
+<script>document.fonts.load('16px K','ក');document.fonts.load('21px N','ក')</script>
+<style>
 /*CSS*/
 </style></head>
-<body>
-<header><button id="home" aria-label="ទំព័រដើម">
+<body aria-busy="true">
+<template id="readerShell">
+<header inert><button id="home" aria-label="ទំព័រដើម">
 <!--BRAND-->
-<strong>ព្រះបន្ទូល</strong></button><button id="draft">សេចក្ដីព្រាង ៨</button>
-<button id="search" data-i="search"><span>ស្វែងរកខគម្ពីរ ឬពាក្យក្រិក</span><kbd>/</kbd></button>
-<div class="actions"><button id="saved" data-i="save" aria-label="ខដែលបានរក្សាទុក"><span>បានរក្សាទុក</span></button><button id="theme" aria-label="ប្ដូរពន្លឺ"></button><button id="about" data-i="info" aria-label="អំពីសំណៅនេះ"></button></div></header>
+<strong>ព្រះបន្ទូល</strong></button><button id="draft" inert data-study>សេចក្ដីព្រាងទី៨</button>
+<button aria-keyshortcuts="g" aria-haspopup="dialog" id="library" data-i="study" aria-label="កណ្ឌគម្ពីរ"></button>
+<button aria-keyshortcuts="/" aria-haspopup="dialog" id="search" aria-label="ស្វែងរកខគម្ពីរ ឬពាក្យក្រិក" data-i="search"></button>
+<div class="actions"><button id="saved" data-i="save" aria-label="ខដែលបានរក្សាទុក"></button><button id="theme" aria-label="ប្ដូរពន្លឺ"></button><button id="about" inert data-study data-i="info" aria-label="អំពីសំណៅនេះ"></button></div></header>
 <main><section id="reading" aria-label="អានព្រះគម្ពីរ">
-<nav><div class="bar"><button id="prev" data-i="left" aria-label="ជំពូកមុន"></button><button id="choose" data-i="book"><b id="chName"></b><i data-i="down"></i></button><button id="next" data-i="right" aria-label="ជំពូកបន្ទាប់"></button>
-<div class="spacer"></div><button id="font" aria-label="របៀបបង្ហាញអក្សរ">ក<span>ក</span></button><button id="parallel" data-i="split" aria-label="អានអត្ថបទក្រិកស្របគ្នា"></button><button id="show" data-i="side" aria-label="បង្ហាញឬលាក់ផ្ទាំងសិក្សា"></button></div></nav>
-<article><div class="bookTitle"><h1>ដំណឹងល្អតាមយ៉ូហាន</h1><span id="chapter"></span></div>
+<nav inert><div class="bar"><div class="chapternav"><button id="prev" data-i="left" aria-label="ជំពូកមុន"></button><button aria-haspopup="dialog" id="choose" data-i="book"><b id="chName"></b><i data-i="down"></i></button><button id="next" data-i="right" aria-label="ជំពូកបន្ទាប់"></button></div>
+<div class="spacer"></div><button id="openAsk" inert data-study data-i="ask" aria-label="សួរអំពីការបកប្រែ">សួរ</button><button id="font" aria-label="របៀបបង្ហាញអក្សរ">ក<span>ក</span></button><button id="parallel" inert data-study data-i="split" aria-label="អានអត្ថបទក្រិកស្របគ្នា"></button><button id="show" inert data-study data-i="side" aria-label="បង្ហាញឬលាក់ផ្ទាំងសិក្សា"></button></div></nav>
+<article><div class="bookTitle"><h1>ដំណឹងល្អតាមយ៉ូហាន</h1><span id="chapter"></span>
+<div class="ornament" aria-hidden="true">
+<svg viewBox="0 0 80 28" width="80" height="28" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+<path d="M40 24C33 17 34 11 40 3C46 11 47 17 40 24ZM40 24C30 23 26 16 25 9C31 10 36 15 40 24ZM40 24C50 23 54 16 55 9C49 10 44 15 40 24Z"/>
+<path d="M34 23C25 24 21 20 16 15L25 17M46 23C55 24 59 20 64 15L55 17"/>
+<path fill="currentColor" stroke="none" d="M40 10Q36 16 40 21Q44 16 40 10M7 14l3 3-3 3-3-3zm66 0 3 3-3 3-3-3z"/>
+</svg></div></div>
 <div id="text"></div><div id="foot"></div></article></section>
-<aside id="study" aria-label="សិក្សាខគម្ពីរ"><div class="station"><div class="bar"><i data-i="study"></i><h2 id="address"></h2><div class="spacer"></div><button id="star" data-i="save" aria-label="រក្សាទុកខនេះ"></button><button id="copy" data-i="copy" aria-label="ចម្លងខនេះ"></button><button id="close" data-i="x" aria-label="បិទផ្ទាំងសិក្សា"></button></div>
-<div id="tabs"></div></div><div id="detail"></div></aside></main>
-<dialog id="modal"><div class="bar"><h2 id="modalTitle"></h2><div class="spacer"></div><button id="dismiss" data-i="x" aria-label="បិទ"></button></div><div id="panel"></div></dialog>
-<div role="status" id="toast" hidden></div>
+<aside inert id="study" aria-label="សិក្សាខគម្ពីរ"><div class="station"><div class="bar"><i data-i="study"></i><h2 id="address"></h2><div class="spacer"></div><button id="star" data-i="save" aria-label="រក្សាទុកខនេះ"></button><button id="copy" data-i="copy" aria-label="ចម្លងខនេះ"></button><button id="close" data-i="x" aria-label="បិទផ្ទាំងសិក្សា"></button></div>
+<div id="tabs"></div></div><div id="detail"><div class="placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div></aside></main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="bar"><h2 id="modalTitle"></h2><div class="spacer"></div><button id="dismiss" data-i="x" aria-label="បិទ"></button></div><div id="panel"></div></dialog>
+<dialog id="navigator" aria-labelledby="navTitle">
+<div class="spine">
+<button id="navClose" data-i="x" aria-label="បិទ"></button>
+<div class="spacer"></div>
+<button data-action="font" aria-label="របៀបបង្ហាញអក្សរ">កក</button>
+<button data-action="search" data-i="search" aria-label="ស្វែងរក"></button>
+<button data-action="saved" data-i="save" aria-label="ខដែលបានរក្សាទុក"></button>
+<button data-action="about" inert data-study data-i="info" aria-label="អំពីសំណៅនេះ"></button>
+</div>
+<div class="browser">
+<div class="navHead"><h2 id="navTitle">សញ្ញាថ្មី</h2><button id="recent" data-i="clock" aria-label="ខគម្ពីរថ្មីៗ"></button></div>
+<input id="lookup" type="search" autocomplete="off" placeholder="យ៉ូហាន ៣:១៦ · John 3:16" aria-label="ស្វែងរកកណ្ឌ ឬខគម្ពីរ">
+<div id="steps"></div>
+<div id="choices"></div>
+<button id="readChapter"></button>
+</div>
+</dialog>
+<div role="status" id="toast"></div>
+</template>
+<script>
+// Mount the complete toolbar, including its icons and reference, in one pass.
+document.body.prepend(document.getElementById('readerShell').content)
+const book=/*BOOK*/;
+const createStudy=/*STUDY*/;
+// Only the shared reference parser is needed until the verse records arrive.
+let study=createStudy({...book,rows:{}})
+/*START*/
+</script>
+<script>
+/*NAVIGATION*/
+readText(/*TEXT*/)
+</script>
 <script>
 const data=/*DATA*/;
+study=createStudy(data)
 /*JS*/
+initial()
 </script></body></html>

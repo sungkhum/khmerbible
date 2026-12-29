@@ -1,14 +1,10 @@
 #draft{color:var(--blue);background:var(--wash);border-color:transparent;font-weight:600}
-#openAsk{color:var(--blue);background:var(--wash);font-weight:650}
-#openAsk:hover{color:var(--paper);background:var(--blue)}
-#tabs button{min-height:43px}
 .askBox{margin-top:10px;border:1px solid var(--line);background:var(--surface);padding:12px 14px;border-radius:15px;box-shadow:0 3px 10px #18378508}
 .askBox:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--wash)}
 .askBox textarea{resize:vertical;width:100%;min-height:56px;max-height:160px;background:transparent;border:none;outline:none;display:block;line-height:1.8}
 .askBox textarea::placeholder{color:var(--muted)}
-.askBox select{color:var(--blue);font:550 14px/1.8 K;border:0;background:var(--surface);min-height:40px;max-width:62%}
+.askBox select{color:var(--blue);font:550 16px/1.8 K;border:0;background:var(--surface);min-height:40px;max-width:62%}
 .askBox .submitQ{background:var(--blue);color:var(--paper);padding:6px 15px;min-height:40px;font-weight:600}
-.askBox .submitQ:hover{background:var(--ink);color:var(--paper)}
 .privacy{display:block;font-size:12px;margin:8px 0 0}
 #detail .questionTitle p{font:650 19px/1.88 N,system-ui;color:var(--ink);margin:0 0 14px}
 #detail .questionTitle [lang=en]{font:600 18px/1.55 system-ui}
@@ -23,31 +19,8 @@
 .qActions button{padding:8px;font-size:14px;color:var(--blue)}
 .tryQ{padding:12px 0;border-bottom:1px solid var(--line);border-radius:0;line-height:1.9}
 .tryQ b{min-width:41px}
-@media(max-width:1030px){#draft{display:inline-flex;font-size:11px;padding:2px 7px}}
-@media(max-width:820px){body:has(#question).open aside{height:min(73dvh,700px)}#detail .questionTitle p{font-size:17px}#detail .row h3{font-size:16px;margin:0}#openAsk{font-size:14px;gap:4px}#tabs{gap:2px}#tabs button{padding-inline:1px}#home strong{font-size:16px}.actions button,.actions #saved,#search{padding-inline:5px}}
-@media(max-width:440px){#openAsk svg,#choose svg:first-child{display:none}#draft{font-size:10px}#tabs button{font-size:13px}header{gap:2px;padding-inline:8px}.bar button{padding:4px 6px}#font{padding-inline:4px}}
-@media(max-width:360px){#home strong{font-size:14px}#tabs button{font-size:12px}#choose{font-size:14px;gap:1px}#font{display:none}#detail{padding-inline:13px}}
-@media(max-width:820px) and (max-height:590px){body:has(#question).open aside{height:100%}}
-
 #openAsk,.askBox .submitQ{background:var(--button);color:white;box-shadow:0 2px 5px #254fbd20;border-radius:11px}
-#openAsk:hover,.askBox .submitQ:hover{color:white;background:linear-gradient(115deg,#0954b7,#4034c5)}
-#openAsk{padding-inline:14px}
+@media(hover:hover) and (pointer:fine){#openAsk:hover,.askBox .submitQ:hover{color:white;box-shadow:0 2px 8px #254fbd48}}
+#openAsk{padding-inline:14px;font-weight:600}
 #openAsk svg{width:18px;height:18px}
 .askBox:focus-within{border-color:var(--blue)}
-@media(max-width:440px){#openAsk{padding-inline:9px}}
-@media(min-width:821px) and (max-width:1020px){
- nav{padding-inline:12px}
- nav .bar{gap:2px}
- nav button{padding-inline:7px}
- #choose{white-space:nowrap;gap:5px}
- #choose svg:first-child{display:none}
- #openAsk{padding-inline:9px}
-}
-@media(min-width:821px) and (max-width:880px){#openAsk svg{display:none}#search{width:30vw}#search kbd{display:none}}
-.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding-block:18px;border-top:1px solid var(--line);margin-top:20px}
-.books button{text-align:left;justify-content:start;font-size:15px;min-height:42px}
-.books button[aria-pressed=true]{font-weight:650}
-#chName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#choose{min-width:0}
-#choose i{flex:none}
-@media(max-width:480px){.books{grid-template-columns:repeat(2,minmax(0,1fr))}.chapters{grid-template-columns:repeat(6,1fr)}.bar button:not(#choose){flex:none}#choose{padding-inline:2px}#choose i svg{width:14px}}

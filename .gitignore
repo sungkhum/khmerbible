@@ -4,3 +4,4 @@ bundle/
 *.env
 __pycache__/
 input/
+out/layout-shift/

@@ -1,66 +1,9 @@
 'use strict';
-const $=id=>document.getElementById(id), rows=data.rows, refs=Object.keys(rows)
-const mobile=matchMedia('(max-width:820px)'), num=x=>String(x).replace(/\d/g,c=>'០១២៣៤៥៦៧៨៩'[c]),addr=r=>data.title+' '+num(r)
-const codes=Object.keys(data.catalog),bookIndex=codes.indexOf(data.book)
-const bookURL=(code,ref='1:1')=>'/'+(code==='JHN'?'':code)+'#'+ref
-function visit(code,r){
- if(data.book===code){dismiss();go(r);return}
- if(Object.hasOwn(data.catalog,code))location.assign(bookURL(code,r))
-}
-const savedKey=data.book==='JHN'?'saved':'saved.'+data.book
-const paths={
- book:'M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q16 3 12 6V21',
- study:'M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q16 3 12 6V21M6 9L9 10M6 13L9 14M15 10L18 9M15 14L18 13',
- save:'M6 3H18A1 1 0 0 1 19 4V21L12 16L5 21V4A1 1 0 0 1 6 3Z',
- search:'M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 0 1 18 10.5M16 16L21 21',
- left:'M15 5L8 12L15 19',right:'M9 5L16 12L9 19',down:'M5 9L12 16L19 9',
- info:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 11V16M12 7.5v.3',
- moon:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',sun:'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5.5 5.5M18.5 18.5L20 20M4 20L5.5 18.5M18.5 5.5L20 4',
- split:'M3 4H21V20H3ZM12 4V20M6 9h3M6 13h3M15 9h3M15 13h3',
- side:'M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM14 4V20',
- copy:'M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM15 5V4Q15 3 13 3H5Q3 3 3 5V13Q3 15 5 15H5',
- x:'M5 5L19 19M5 19L19 5',note:'M14 3H5Q3 3 3 5V19Q3 21 5 21H18Q20 21 20 19V12M8 12L17 3L21 7L12 16L7 17Z',
- link:'M9 15L15 9M10 6L12 4A5.7 5.7 0 0 1 20 12L18 14M6 10L4 12A5.7 5.7 0 0 0 12 20L14 18',
- light:'M9 21H15M9 17C9 13 5 13 5 9A7 7 0 0 1 19 9C19 13 15 13 15 17Z',
- arrow:'M4 12H20M14 6L20 12L14 18',back:'M10 6L4 12L10 18M4 12H20'
-}
-function icon(id){let ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path')
- for(let [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.75','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))s.setAttribute(k,v)
- p.setAttribute('d',paths[id]);s.append(p);return s}
-document.querySelectorAll('[data-i]').forEach(n=>{n.prepend(icon(n.dataset.i));if(n.ariaLabel)n.title=n.ariaLabel})
-const el=(tag,t,cls)=>{let x=document.createElement(tag);if(t!==undefined)x.textContent=t;if(cls)x.className=cls;return x}
-function btn(t,fn,cls,ic){const b=el('button',t,cls);b.onclick=fn;if(ic)b.prepend(icon(ic));return b}
-function link(t,u){const a=el('a',t,'link');a.href=u;a.target='_blank';a.rel='noreferrer';return a}
-function on(b,v){b.setAttribute('aria-pressed',String(v));return b}
-function fold(t){let d=el('details');d.append(el('summary',t));return d}
-function title(t,ic){let h=el('h3',t);if(ic)h.prepend(icon(ic));return h}
-function pair(p,z){if(!z)return;for(let l of lang==='both'?['km','en']:[lang])if(z[l]){let a=el('p',z[l]);a.lang=l;p.append(a)}}
-function prefs(key,val){try{if(val===undefined)return JSON.parse(localStorage.getItem('jn8.'+key));localStorage.setItem('jn8.'+key,JSON.stringify(val));return true}catch{return false}}
-let marked=new Set((prefs(savedKey)||[]).filter(r=>rows[r])),lang=prefs('lang')||'km',dark=prefs('dark')??matchMedia('(prefers-color-scheme: dark)').matches,scale=prefs('scale')||0,loose=!!prefs('loose'),plain=!!prefs('plain')
-let current='1:1',wi=5,tab='notes',chapter=0,parallel=false,openStudy=!mobile.matches,trail=[],timer
-function msg(t){let b=$('toast');b.hidden=false;b.textContent=t;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,2400)}
-function appearance(){
- let root=document.documentElement;root.classList.toggle('dark',dark)
- document.querySelector('meta[name=theme-color]').content=dark?'#101622':'#ffffff'
- root.style.setProperty('--face',plain?'K':'N');root.style.setProperty('--f',((mobile.matches?19:21)+scale)+'px')
- root.style.setProperty('--lineheight',loose?'2.5':'2.12')
- $('theme').replaceChildren(icon(dark?'sun':'moon'))
-}
-function show(v){openStudy=v;document.body.classList.toggle('open',v);on($('show'),v)}
-const chapters=Array.from({length:data.catalog[data.book].chapters},(_,i)=>i+1)
-function drawChapter(c){
- chapter=c;$('chapter').textContent='ជំពូកទី'+num(c);$('chName').textContent=addr(c)
- $('prev').disabled=c===1&&!bookIndex;$('next').disabled=c===chapters.length&&bookIndex===codes.length-1
- $('text').replaceChildren();on($('parallel'),parallel)
- for(let r of refs.filter(r=>r.startsWith(c+':'))){
-  const n=r.split(':')[1],v=rows[r],heading=data.headings[c]?.[n]
-  if(heading)$('text').append(el('h3',heading,'section'))
-  let line=el('div',undefined,'verse');line.id='v'+r
-  const number=btn(num(n),()=>go(r,'notes',v.focus,false),'num');number.title=addr(r);number.classList.toggle('stored',marked.has(r))
-  const p=el('div',undefined,'passage')
-  if(v.alternate||v.bracketed){number.classList.add('rp');number.title+=' · '+(v.alternate||v.bracketed)}
-  if(v.alternate||v.bracketed)p.append(el('span',v.alternate?'សំណៅក្រិកផ្សេង · '+v.alternate:'សេចក្ដីបញ្ចប់វែង · ម៉ាកុស ១៦:៩–២០','variant'))
-  let last=0
+rows=data.rows
+searchIndex=undefined
+const refs=Object.keys(rows)
+function linkPassage(p,v,r){
+ let last=0
   for(let [j,[start,end,ids]] of v.p.entries()){
    const m=el('span',undefined,'phrase'),links=v.wordLinks.filter(([a,b])=>start<=a&&b<=end)
    m.dataset.index=j
@@ -98,12 +41,16 @@ function drawChapter(c){
    segment(offset,end)
    p.append(v.km.slice(last,start),m);last=end
   }
-  p.append(v.km.slice(last));line.append(number,p);$('text').append(line)
-  if(parallel){let g=el('div',undefined,'gline');greek(g,r);p.append(g)}
- }
- $('foot').replaceChildren()
- for(let j of [c-1,c+1])if(j>0&&j<=chapters.length)$('foot').append(btn('ជំពូកទី'+num(j),()=>jump(j),'',j<c?'left':'right'))
- $('reading').scrollTop=0
+  p.append(v.km.slice(last))
+}
+function link(t,u){const a=el('a',t,'link');a.href=u;a.target='_blank';a.rel='noreferrer';return a}
+function fold(t){let d=el('details');d.append(el('summary',t));return d}
+function pair(p,z){if(!z)return;for(let l of lang==='both'?['km','en']:[lang])if(z[l]){let a=el('p',z[l]);a.lang=l;p.append(a)}}
+let trail=[],timer
+function msg(t){
+ const toast=$('toast')
+ toast.textContent=t;toast.classList.add('visible')
+ clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('visible'),2400)
 }
 function companions(v,i){
  return new Set(v.grammarLinks.flatMap(([,,ids])=>ids.includes(i)?ids:[]))
@@ -133,35 +80,29 @@ function light(){
  })
  on($('star'),marked.has(current))
 }
-function reveal(top=false){
- let p=$('reading'),n=$('v'+current),a=n.getBoundingClientRect(),b=p.getBoundingClientRect()
- if(!top&&+current.split(':')[1]===1&&!mobile.matches&&p.scrollTop===0)return
- if(top||a.bottom>b.bottom-4||a.top<b.top+60)p.scrollTop+=a.top-b.top-(mobile.matches?63:96)
-}
-function go(r,t='notes',i=rows[r]?.focus,scroll=true,remember=true){
- if(!Object.hasOwn(rows,r))return
- if(remember&&r!==current){trail.push([current,tab,wi]);if(trail.length>60)trail.shift()}
- current=r;tab=t;wi=rows[r].g[i-1]?i:rows[r].focus
- let c=+r.split(':')[0]
- if(chapter!==c)drawChapter(c)
- show(true);light();render();route()
- if(scroll||mobile.matches)reveal()
-}
-function jump(c){
- if(c<1||c>chapters.length){
-  const code=c<1?codes[bookIndex-1]:codes[bookIndex+1]
-  if(code)location.assign(bookURL(code,(c<1?data.catalog[code].chapters:1)+':1')+'/read')
-  return
- }
- let r=c+':1';if(!rows[r])return
- const keep=openStudy&&!mobile.matches;go(r,'notes',rows[r].focus,false);show(keep);$('reading').scrollTop=0
-}
-function route(){try{history.replaceState(null,'','#'+current+'/'+tab+'/'+wi)}catch{}}
 function initial(){
- const [r,t,i]=location.hash.slice(1).split('/')
- let valid=Object.hasOwn(rows,r)
- go(valid?r:'1:1',valid&&['notes','word','links','source'].includes(t)?t:'notes',valid?Number(i):rows["1:1"].focus,valid,false)
- if(!valid||t==='read'){show(!mobile.matches);$('reading').scrollTop=0}
+ selectionFromHash()
+ wi=rows[current].g[wi-1]?wi:rows[current].focus
+ const c=Number(current.split(':')[0])
+ if(!ready){
+  ready=true
+  // Retain the chapter DOM and scroll position while adding word links.
+  if(c!==chapter)drawChapter(c)
+  else for(const line of $('text').querySelectorAll('.verse')){
+   const r=line.id.slice(1),p=line.querySelector('.passage')
+   p.lastChild.remove()
+   linkPassage(p,rows[r],r)
+  }
+  for(const node of document.querySelectorAll('[data-study]'))node.inert=false
+  show(openStudy)
+  document.body.removeAttribute('aria-busy')
+  if($('modal').open&&$('query')&&/[α-ω]/u.test(normalize($('query').value)))$('query').oninput()
+ }else{
+  if(chapter!==c)drawChapter(c)
+  if(current.endsWith(':1'))$('reading').scrollTop=0
+  else reveal(true)
+ }
+ light();render();route()
 }
 function phrase(v){return study.aligned(v,wi).map(t=>t.replace(/^[«“(]+|[។?!”»៖)]+$/gu,'')).join(' … ')}
 function trans(t){
@@ -175,17 +116,12 @@ for(let r of refs)for(let [j,w] of rows[r].g.entries())if(w[2]){
  let l=w[2].normalize('NFC');if(!lemmas.has(l))lemmas.set(l,[])
  lemmas.get(l).push([r,j+1])
 }
-const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសាក្រិក',links:'ខពាក់ព័ន្ធ',source:'ប្រភព'}
 const detail=$('detail')
 function block(head,ic){let s=el('section');if(head)s.append(title(head,ic));detail.append(s);return s}
 function langs(){
  let box=el('div',undefined,'pills')
  for(let [key,t] of [['km','ខ្មែរ'],['en','EN'],['both','ទាំងពីរ']])box.append(on(btn(t,()=>{lang=key;prefs('lang',lang);render()}),key===lang))
  return box
-}
-function reference(r,txt=rows[r].km,fn=()=>go(r)){
- const b=btn('',fn,'result'),body=el('span')
- body.append(txt);b.append(el('b',addr(r)),body);return b
 }
 function occurrence(r,i){
  const v=rows[r],link=study.wordLink(v,i),body=document.createDocumentFragment()
@@ -226,7 +162,7 @@ function notes(v,w){
  pair(s,v.note);s.append(btn(lang==='en'?'Open study guide':'បើកជំនួយសិក្សា',()=>go(current,'guide',wi,false),'guideButton','study'));pair(s,v.review);pair(s,v.why);pair(s,v.flow)
  if(v.supplement){const f=fold('សេចក្ដីបញ្ចប់ខ្លី');pair(f,v.supplement.note);f.append(el('p',v.supplement.km),el('p',v.supplement.g.map(w=>w[0]+w[1]).join(' '),'gr'));s.append(f)}
  if(v.edit)pair(s,v.edit)
- if(v.decision&&v.why.km!==v.decision.km){let more=fold('ការជ្រើសរើសពាក្យ · សំណៅទី៨');pair(more,v.decision);s.append(more)}
+ if(v.decision&&v.why?.km!==v.decision.km){let more=fold('ការជ្រើសរើសពាក្យ · សំណៅទី៨');pair(more,v.decision);s.append(more)}
  const b=block('អត្ថបទក្រិក','book')
  greek(b,current)
  b.append(el('div','ចុចលើពាក្យក្រិក ដើម្បីមើលន័យ និងវេយ្យាករណ៍។','mini'))
@@ -346,89 +282,17 @@ function sources(v){
 function render(){
  const v=rows[current],w=v.g[wi-1]
  $('address').textContent=addr(current)
- $('tabs').replaceChildren(...Object.entries(tabLabels).map(([k,t])=>on(btn(t,()=>{tab=k;render();route()}),k===tab)))
+ selectTab()
  detail.replaceChildren()
  if(trail.length)detail.append(btn(addr(trail.at(-1)[0]),()=>go(...trail.pop(),true,false),'quiet','back'))
  if(v.alternate||v.bracketed)detail.append(el('p','ខនេះមាននៅក្នុងសំណៅក្រិកខ្លះ។ សូមមើលផ្ទាំង «ប្រភព»។','variant'))
- ;({notes,guide:guidePanel,word:words,links,source:sources})[tab](v,w)
+ ;({notes,guide:guidePanel,word:words,links,source:sources,ask:askPanel})[tab](v,w)
  let nav=el('div',undefined,'row'),idx=refs.indexOf(current)
  for(const delta of [-1,1]){
    const b=btn(delta===1?'ខបន្ទាប់':'ខមុន',()=>go(refs[idx+delta],tab),'quiet',delta===1?'right':'left')
    b.disabled=!refs[idx+delta];nav.append(b)
  }
  detail.append(nav);detail.scrollTop=0
-}
-function modal(name){
- $('modalTitle').textContent=name;$('panel').replaceChildren()
- if(!$('modal').open)$('modal').showModal()
- $('panel').scrollTop=0;return $('panel')
-}
-function dismiss(){$('modal').close()}
-function choose(){
- const p=modal('សញ្ញាថ្មី · ជ្រើសរើសកណ្ឌ និងជំពូក')
- const panel=el('div'),grid=el('div',undefined,'books'),headings=el('div')
- p.append(panel,grid,headings)
- function pick(code){
-  const meta=data.catalog[code],box=el('div',undefined,'chapters')
-  for(const child of grid.children)on(child,child.dataset.book===code)
-  for(let c=1;c<=meta.chapters;c++)box.append(on(btn(num(c),()=>{
-   dismiss()
-   if(code===data.book)jump(c)
-   else location.assign(bookURL(code,c+':1')+'/read')
-  }),code===data.book&&c===chapter))
-  headings.hidden=code!==data.book
-  panel.replaceChildren(title(meta.title+' · ជំពូក'),box)
-  p.scrollTop=0
- }
- for(const code of codes){
-  const b=btn(data.catalog[code].title,()=>pick(code))
-  b.dataset.book=code;grid.append(b)
- }
- pick(data.book)
- for(const [n,t] of Object.entries(data.headings[chapter]||{}))headings.append(btn(num(n)+'  '+t,()=>{dismiss();const keep=openStudy;go(chapter+':'+n);show(keep);reveal(true)},'result'))
-}
-const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200d\s]/g,'').replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[០-៩]/g,c=>c.charCodeAt(0)-6112).toLowerCase().replaceAll('ς','σ')
-const index=refs.map(r=>[r,normalize(rows[r].km),normalize(rows[r].g.map(w=>w[0]).join(' ')),normalize(rows[r].g.map(w=>w[2]).join(' '))])
-function find(){
- let p=modal('ស្វែងរកក្នុង'+data.title),q=el('input'),box=el('div')
- q.type='search';q.id='query';q.placeholder=data.title+' ១:១ · ពន្លឺ · λόγος';q.ariaLabel='ស្វែងរក'
- p.append(q,box);q.focus()
- function results(){
-   const target=study.target(q.value)
-   let term=target?.ref||normalize(q.value).replace(/[៖.]/,':')
-   box.replaceChildren();p.scrollTop=0
-   if(target&&target.code!==data.book){
-    const {code,ref}=target
-    if(Number(ref.split(':')[0])<=data.catalog[code].chapters)box.append(btn(data.catalog[code].title+' '+num(ref),()=>visit(code,ref),'result','right'))
-    return
-   }
-   if(!term){box.append(el('p','ខសម្រាប់សិក្សា','minor'));for(let r of ['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
-   const numOnly=/^[0-9]+(:[0-9]+)?$/.test(term)
-   let hits=index.filter(([r,...texts])=>numOnly?(r===term||r===term+':1'):texts.some(t=>t.includes(term)))
-   box.append(el('div','រកឃើញ '+num(hits.length)+' ខ','mini'))
-   let i=0,more=btn('បង្ហាញបន្ថែម',add,'quiet')
-   function add(){more.remove();for(let k=0;k<30&&i<hits.length;k++,i++){
-    let r=hits[i][0],v=rows[r],j=v.g.findIndex(w=>[w[0],w[2]].some(t=>t&&normalize(t).includes(term)))
-    box.append(reference(r,v.km,()=>{dismiss();go(r,j>=0?'word':'notes',j>=0?j+1:v.focus)}))
-   }if(i<hits.length)box.append(more)}
-   add()
- }
- q.oninput=results;q.onkeydown=e=>{if(e.key==='Enter')box.querySelector('.result')?.click()};results()
-}
-function saved(){
- let p=modal('ខដែលបានរក្សាទុក · '+data.title)
- if(!marked.size)p.append(el('p','ចុចរូបសញ្ញាចំណាំលើផ្ទាំងសិក្សា ដើម្បីរក្សាទុកខគម្ពីរនៅលើឧបករណ៍នេះ។','help'))
- for(let r of marked)p.append(reference(r,rows[r].km,()=>{dismiss();go(r)}))
-}
-function settings(){
- const p=modal('របៀបអាន')
- function set(k,v){prefs(k,v);appearance();settings()}
- let s=el('div',undefined,'row')
- s.append(btn('ក −',()=>set('scale',scale=Math.max(-4,scale-2))),el('span',num((mobile.matches?19:21)+scale)+' px'),btn('ក +',()=>set('scale',scale=Math.min(10,scale+2))))
- p.append(title('ទំហំអក្សរ'),s,el('p','ព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់។','passage'),title('ពុម្ពអក្សរ'))
- for(let [x,v] of [['អក្សរមានជើង',false],['អក្សរធម្មតា',true]])p.append(on(btn(x,()=>set('plain',plain=v)),plain===v))
- p.append(title('គម្លាតបន្ទាត់'))
- for(let [x,v] of [['ធម្មតា',false],['ទូលាយ',true]])p.append(on(btn(x,()=>set('loose',loose=v)),loose===v))
 }
 function about(){
  const p=modal('អំពីព្រះបន្ទូល')
@@ -439,14 +303,10 @@ function about(){
  for(let [k,v] of Object.entries(data.hashes))d.append(el('code',k+' · '+v))
  d.querySelector('p').style.whiteSpace='pre-line';p.append(d)
 }
-$('search').onclick=find;$('choose').onclick=choose;$('saved').onclick=saved;$('font').onclick=settings
-$('dismiss').onclick=dismiss;$('draft').onclick=$('about').onclick=about
-$('modal').onclick=e=>{const a=$('modal').getBoundingClientRect();if(e.target===$('modal')&&(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom))dismiss()}
-$('home').onclick=()=>jump(1);$('prev').onclick=()=>jump(chapter-1);$('next').onclick=()=>jump(chapter+1)
-$('theme').onclick=()=>{dark=!dark;prefs('dark',dark);appearance()}
-$('show').onclick=()=>{show(!openStudy);if(openStudy)reveal()}
-$('close').onclick=()=>{show(false);reveal()}
-$('parallel').onclick=()=>{parallel=!parallel;drawChapter(chapter);light();reveal()}
+$('draft').onclick=$('about').onclick=about
+$('show').onclick=()=>{show(!openStudy);if(openStudy)reveal();route()}
+$('close').onclick=()=>{show(false);route();$('show').focus({preventScroll:true})}
+$('parallel').onclick=()=>{parallel=!parallel;keepPlace(()=>{drawChapter(chapter);light()})}
 $('star').onclick=()=>{
  marked.has(current)?marked.delete(current):marked.add(current)
  const ok=prefs(savedKey,[...marked])
@@ -457,10 +317,5 @@ $('copy').onclick=async()=>{
  const str=addr(current)+' · '+rows[current].km+'\nព្រះបន្ទូល · សេចក្ដីព្រាងទី៨ · Khmer ULB 12.1 adapted · CC BY-SA 4.0 · '+data.ulb.url
  try{await navigator.clipboard.writeText(str);msg('បានចម្លង')}catch{const p=modal('ចម្លងខនេះ'),a=el('textarea');a.rows=6;a.value=str;p.append(a);a.select()}
 }
-document.addEventListener('keydown',e=>{if($('modal').open||e.metaKey||e.ctrlKey||e.altKey)return
- if(e.key==='/'){e.preventDefault();find()}
- if(e.key==='Escape')show(false)
-})
-mobile.addEventListener('change',()=>{appearance();show(!mobile.matches);reveal()})
+mobile.addEventListener('change',()=>{appearance();show(!mobile.matches);reveal();route()})
 addEventListener('hashchange',initial)
-appearance();initial()

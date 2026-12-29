@@ -8,6 +8,16 @@ const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
 const books:Record<string,{html:string,data:string}>={}
 mkdirSync(dir,{recursive:true})
+// The picker can validate references to any book without a network request.
+const counts=Object.fromEntries(codes.map(code=>{
+  const sizes:number[]=[]
+  for(const ref of Object.keys(all[code].rows)){
+    const [c,v]=ref.split(':').map(Number)
+    assert.equal(v,(sizes[c-1]||0)+1,code+' '+ref)
+    sizes[c-1]=v
+  }
+  return [code,sizes]
+}))
 let verses=0,chapters=0
 for(const code of codes){
 const book=all[code],raw=JSON.stringify(book)+'\n'
@@ -59,20 +69,21 @@ for(const font of ['kantumruy-pro','noto-serif-khmer']){
   patch('FONT-'+font,readFileSync(resolve(project,'reader',font+'.woff2')).toString('base64'))
   html+='\n<!--'+asset(font+'.license')+'-->'
 }
-patch('/*CSS*/',asset('app.css'))
-patch('/*JS*/',asset('helps.js')+'\n'+asset('app.js'))
+const read=(file:string)=>readFileSync(resolve(project,'ui',file),'utf8')
+patch('/*CSS*/',asset('app.css')+'\n'+read('ask.css'))
+// Keep the text available before the much larger study payload arrives.
+const inline=(value:unknown)=>JSON.stringify(value).replaceAll('<','\\u003c')
+const {title,catalog,headings}=book
+patch('/*BOOK*/',inline({book:code,title,catalog,headings,counts}))
+patch('/*START*/',asset('start.js'))
+patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{km,alternate,bracketed}])=>[ref,{km,alternate,bracketed}]))))
+patch('/*STUDY*/',createStudy.toString())
+patch('/*NAVIGATION*/',asset('navigation.js'))
+patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
 const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
 patch('<!--BRAND-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
 patch('FAVICON-DATA','data:image/svg+xml;base64,'+Buffer.from(brand('favicon')).toString('base64'))
 patch('/*DATA*/',JSON.stringify(book).replaceAll('</','<\\/'))
-const read=(file:string)=>readFileSync(resolve(project,'ui',file),'utf8')
-patch('</style>',read('ask.css')+'\n</style>')
-patch('<button id="font"',`<button id="openAsk" data-i="ask" aria-label="សួរអំពីការបកប្រែ">សួរ</button><button id="font"`)
-patch("const paths={","const paths={ask:'M8 20L3 22L4 17Q2 15 2 11A10 9 0 1 1 12 20H8M9 8A3 3 0 1 1 13 11L12 12V13M12 16v.1',")
-patch("source:'ប្រភព'}","source:'ប្រភព',ask:'សួរ'}")
-patch("['notes','word','links','source'].includes(t)","Object.hasOwn(tabLabels,t)")
-patch("links,source:sources})[tab]", "links,source:sources,ask:askPanel})[tab]")
-patch('appearance();initial()', 'const study=('+createStudy.toString()+')(data)\n'+read('ask.js')+'\nappearance();initial()')
 books[code]={data:hash(raw),html:hash(html)}
 writeFileSync(resolve(dir,code+'.html'),html)
 writeFileSync(resolve(dir,code+'.json'),raw)

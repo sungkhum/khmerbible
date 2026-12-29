@@ -6,6 +6,12 @@
 
 A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
 
+## Finding a passage
+
+Tap the reference between the chapter arrows to open the current book. On phones the arrows are at the bottom. Choose កណ្ឌ for the full book list, ជំពូក for chapters or ខ for verses. After selecting a chapter, use the blue reading button to start from the beginning or tap a verse number to open its study notes. You can also enter a reference such as យ៉ូហាន ៣:១៦ or John 3:16.
+
+Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
+
 ## Greek word links
 
 Select [Abraham in Matthew 1:1](https://khmerbible.com/MAT#1:1/word/8) or tap the Khmer name to follow the link in either direction. Draft word and compound links come from an agent-assisted pass over all 27 books. The pass uses Khmer segmentation, Greek forms and grammar, contextual rules and targeted review. The reader retains the original phrase wherever a narrower link is uncertain. A highlight alone cannot establish a meaning or a translation decision.
@@ -55,6 +61,8 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Navigation between books requires the server. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep the 27 HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+
+The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Omit the URL to check the offline files.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

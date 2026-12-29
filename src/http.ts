@@ -11,10 +11,10 @@ import {dir,hash,project,codes} from './artifacts.js'
 const pages=new Map(codes.map(code=>{
 const html=readFileSync(resolve(dir,code+'.html'))
 if(hash(html)!==manifest.books[code].html)throw Error('Reader checksum mismatch')
-const script=html.toString().match(/<script>([\s\S]+?)<\/script>/)?.[1]
-if(!script)throw Error('Missing reader')
-const digest=createHash('sha256').update(script).digest('base64')
-const csp="default-src 'none'; script-src 'sha256-"+digest+"'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
+if(!scripts.length)throw Error('Missing reader')
+const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
+const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
 }))
 const logos=new Map(['/logo.svg','/favicon.svg'].map(route=>[route,readFileSync(resolve(project,'brand',route==='/logo.svg'?'khmerbible.svg':'favicon.svg'))]))
