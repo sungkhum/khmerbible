@@ -2,7 +2,7 @@ type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
 type Verse = {
   alternate?:string,bracketed?:string,sourceRef?:string,offset?:number,sourcePositions?:[string,number][],adjacentSource?:{ref:string,xml:number,m:number},review?:Pair,flow?:Pair,supplement?:{note:Pair,km:string,g:Word[]},explicitContext?:unknown,
-  km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
+  wordLinks:[number,number,number][], km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
   ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
@@ -123,7 +123,17 @@ export function createStudy(book:Book) {
       morphology:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
       ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
   }
+  // Offsets point into the untouched verse. A phrase can include several
+  // Greek words and can also have a narrower link for just one of them.
+  function wordLink(v:Verse,i:number) {
+    return v.wordLinks.find(link=>link[2]===i)
+  }
   function aligned(v:Verse,i:number) {
+    const link=wordLink(v,i)
+    if(link)return [v.km.slice(link[0],link[1])]
+    return contextPhrases(v,i)
+  }
+  function contextPhrases(v:Verse,i:number) {
     return v.p.filter(g=>g[2].includes(i)).map(([a,b])=>v.km.slice(a,b).trim())
   }
   function token(ref:string,i:number) {
@@ -132,7 +142,8 @@ export function createStudy(book:Book) {
     const lemma=w[2]?.normalize('NFC')
     const def=lemma?book.lex[lemma]:null
     return {position:i,form:w[0],lemma:lemma??null,pos:w[3]??null,morph:w[4]??null,
-      khmer:aligned(v,i),generalGlossKm:lemma?book.terms[lemma]??null:null,
+      khmer:aligned(v,i),alignment:wordLink(v,i)?'word-or-compound':'phrase',
+      contextPhrases:contextPhrases(v,i),generalGlossKm:lemma?book.terms[lemma]??null:null,
       dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}
   }
   function explain(ref:string) {
@@ -149,9 +160,9 @@ export function createStudy(book:Book) {
     const v=rows[ref],t=token(ref,position??v.focus)
     const all=t.lemma?positions.get(t.lemma)!:[]
     return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
-      positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1)})),
+      positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1),alignment:wordLink(v,j+1)?'word-or-compound':'phrase'})),
       scope:book.catalog[book.book].name+' only. Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.',
-      offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:aligned(rows[r],i),km:rows[r].km}))}
+      offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:contextPhrases(rows[r],i),khmer:aligned(rows[r],i),km:rows[r].km}))}
   }
   function compare(ref:string){
     const v=rows[ref]
@@ -186,7 +197,10 @@ export function createStudy(book:Book) {
     const quoted=[...query.matchAll(/[«“‘"]([^»”’"]+)[»”’"]/g)].map(m=>compact(m[1])).filter(Boolean)
     const terms=norm(query).split(' ').filter(t=>!stop.has(t)&&t.length>1)
     const relatedTokens=v.g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&aliases(t).some(x=>terms.includes(x)))?[i+1]:[])
-    const phraseIDs=v.p.flatMap(([a,b,ids])=>quoted.some(t=>compact(v.km.slice(a,b)).includes(t))?ids:[])
+    const phraseIDs=quoted.flatMap(t=>{
+      const direct=v.wordLinks.filter(([a,b])=>compact(v.km.slice(a,b))===t)
+      return direct.length?direct.map(link=>link[2]):v.p.flatMap(([a,b,ids])=>compact(v.km.slice(a,b)).includes(t)?ids:[])
+    })
     const words=[...new Set([...relatedTokens,...phraseIDs])]
     const fieldsMatched=fields.filter(f=>{
       const pair=v[f]
@@ -198,5 +212,5 @@ export function createStudy(book:Book) {
     return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
       matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
-  return {target,reference,questions,search,explain,studyWord,compare,context,ask}
+  return {target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink}
 }

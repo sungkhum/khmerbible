@@ -28,3 +28,21 @@ test('NT coverage, named references, source citations and draft boundaries',()=>
   assert.equal(resolver.ask('John 1:1 and 1JN 1:1').status,'outside')
   assert.equal(resolver.target('Genesis 1:1'),null)
 })
+
+test('word suggestions distinguish repeated names, compounds, and phrase-only evidence',()=>{
+  const {book}=load('MAT'),s=createStudy(book)
+  const opening=s.studyWord('1:1',8)
+  assert.deepEqual(opening.word.khmer,['អប្រាហាំ'])
+  assert.equal(opening.word.alignment,'word-or-compound')
+  assert.match(opening.word.contextPhrases[0],/ពូជពង្ស/)
+  assert.deepEqual(opening.positions.slice(2).map(x=>x.khmer[0]),
+    ['ព្រះយេស៊ូវ','គ្រីស្ទ','ព្រះរាជវង្ស','ដាវីឌ','ពូជពង្ស','អប្រាហាំ'])
+  assert.deepEqual(s.ask('Matthew 1:1 «អប្រាហាំ»').matchedPositions,[8])
+  assert.equal(s.studyWord('1:2',3).word.alignment,'phrase')
+  assert.notDeepEqual(s.wordLink(book.rows['1:2'],4),s.wordLink(book.rows['1:2'],5))
+  assert.equal(s.studyWord('4:19',3).word.alignment,'phrase')
+  assert.equal(s.studyWord('2:5',4).word.alignment,'phrase')
+  const john=createStudy(load().book)
+  const positions=john.studyWord('3:16').positions
+  assert.deepEqual(positions.find(p=>p.form==='μονογενῆ').khmer,['តែមួយគត់'])
+})

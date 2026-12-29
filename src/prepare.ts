@@ -26,6 +26,16 @@ for(const [ref,v] of Object.entries(book.rows)){
   assert(v.note.en&&v.note.km&&v.g[v.focus-1]&&v.refs.every(([r])=>book.rows[r]||book.extra[r]||all[r.split(' ')[0]]?.rows[r.split(' ')[1]]),ref)
   assert.deepEqual(new Set(v.p.flatMap(g=>g[2])),new Set(v.g.map((_,i)=>i+1)),ref)
   assert(!v.km.includes('ឱ្យ')&&!v.note.km.includes('ឱ្យ'))
+  let end=0
+  const linked=new Set<number>()
+  for(const [a,b,i] of v.wordLinks){
+    assert([a,b,i].every(Number.isInteger)&&end<=a&&a<b&&b<=v.km.length,ref)
+    assert(!linked.has(i)&&v.g[i-1]?.[2],ref)
+    const groups=v.p.filter(g=>g[2].includes(i))
+    assert(groups.length===1&&groups[0][0]<=a&&b<=groups[0][1],ref)
+    assert(/^[ក-ឳ][ក-៓]*$/u.test(v.km.slice(a,b))&&v.km[a-1]!=='្'&&v.km[b-1]!=='្'&&!/[\u17b4-\u17d3\u200c\u200d]/u.test(v.km[b]||''),ref)
+    linked.add(i);end=b
+  }
   assert(v.xml||v.app.length)
   assert(!('editorial' in v||'firstDraft' in v||'pilot' in v))
 }

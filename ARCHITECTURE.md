@@ -6,6 +6,10 @@ For “Does chosen mean anointed in John 1:34?”, retrieve the verse and its no
 
 The [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) separates data provided by a server from the model in its host. Here the website uses local retrieval and the user's MCP host can reason across passages. The service never calls a model. A hosted conversation product would need a separate privacy, evaluation and spending decision.
 
+## Word links
+
+The public export carries wordLinks as ordered, disjoint triples of start, exclusive end and Greek position. Offsets count UTF-16 code units in the original Khmer verse. Greek positions start at one. Each suggestion stays inside a single existing phrase for its position. The browser, question search and MCP share the same lookup. The study_word result distinguishes word-or-compound from phrase and includes contextPhrases for the selected word. No runtime segmenter or invisible separators are needed.
+
 ## Small production footprint
 
 - One Node application serves a compressed, self-contained reader and the Streamable HTTP endpoint. The same TypeScript search and evidence functions run in the browser and in the server. The browser makes no question requests. Model hosts send tool arguments to the endpoint. The application does not log questions. Proxy, host and model-provider policies are separate.
@@ -25,7 +29,7 @@ Keep publication tooling, credentials and private deliberations outside the publ
 
 1. Build and test against the selected manuscript. Review the entire input for publication rights and private comments. Anything embedded in the reader can be downloaded. Never include secrets or reviewer identities in the input.
 2. Run npm test, which compiles the code and produces the manifest and 27 pairs of HTML and JSON files. Record its manifest alongside the source commit. Retain the prior bundle for rollback.
-3. Create a [Coolify Dockerfile application](https://coolify.io/docs/applications/builds/dockerfile) on port 8080. Bind the prepared directory at /data/nt. Keep it read-only to the application user. The image runs as node. Mount only the bundle, never a checkout or a credentials directory. Use the [Docker health check](https://coolify.io/docs/applications/configuration/health-checks) without a competing dashboard check.
+3. Create a [Coolify Dockerfile application](https://coolify.io/docs/applications/builds/dockerfile) on port 8080. Bind the prepared directory at /data/nt-v2. Keep it read-only to the application user. The image runs as node. Mount only the bundle, never a checkout or a credentials directory. Use the [Docker health check](https://coolify.io/docs/applications/configuration/health-checks) without a competing dashboard check.
 4. Set the [Coolify domain](https://coolify.io/docs/core/networking/domains), PUBLIC_ORIGIN and Cloudflare DNS consistently. Use HTTPS with [Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/) after confirming the proxy can obtain a certificate. Preserve the MCP headers and POST body. Avoid caching the MCP route or rewriting the inline script, whose digest is covered by the Content Security Policy. Only the reader document has a short public cache lifetime.
 5. Verify /healthz, the draft badge, a deep link, a Khmer lookup, a word panel, a real tools/list and tools/call, and the public snapshot digest. Restore both the previous image and bundle if validation fails. The server loads reader pages at startup. Deploy a new immutable directory with each update and restart the service.
 

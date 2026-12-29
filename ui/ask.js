@@ -65,13 +65,13 @@ function askPanel(v,w){
    if(v.edit)pair(box,v.edit)
    const word=v.g[suggested-1]
    const linkWord=btn('',()=>go(current,'word',suggested,false),'qWord')
-   const aligned=v.p.filter(g=>g[2].includes(suggested)).map(([a,b])=>v.km.slice(a,b).trim()).join(' … ')
+   const aligned=study.aligned(v,suggested).join(' … ')
    linkWord.append(el('span',word[0],'gr'),el('span',aligned),icon('arrow'))
    box.append(linkWord)
    if(matched.length>1&&word[2]){
      for(const i of matched.filter(i=>i!==suggested&&v.g[i-1][2]===word[2])){
        const nextWord=btn('',()=>go(current,'word',i,false),'qWord')
-       nextWord.append(el('span',v.g[i-1][0],'gr'),el('span',v.p.filter(g=>g[2].includes(i)).map(([a,b])=>v.km.slice(a,b).trim()).join(' … ')),icon('arrow'))
+       nextWord.append(el('span',v.g[i-1][0],'gr'),el('span',study.aligned(v,i).join(' … ')),icon('arrow'))
        box.append(nextWord)
      }
    }

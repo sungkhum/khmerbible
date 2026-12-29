@@ -6,6 +6,10 @@
 
 A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
 
+## Greek word links
+
+Select [Abraham in Matthew 1:1](https://khmerbible.com/MAT#1:1/word/8) or tap the Khmer name to follow the link in either direction. Draft word and compound suggestions come from Khmer segmentation and a Greek–Khmer term list constrained to the original phrase. Other Greek positions retain phrase-level highlighting. A highlight alone cannot establish a meaning or a translation decision.
+
 ## Ask a question
 
 In the reader, select a verse and press **សួរ**. Search the existing notes in Khmer or English. Search within the current book or select the book and chapter control to change books. The home page opens John to preserve earlier links. Use links such as [Romans 8](https://khmerbible.com/ROM#8:1) and [Revelation 22](https://khmerbible.com/REV#22:1). Search and questions stay in the browser. Related notes may leave a question unresolved.
@@ -38,6 +42,6 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Navigation between books requires the server. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Navigation between books requires the server. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v2 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

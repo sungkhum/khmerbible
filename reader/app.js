@@ -62,10 +62,27 @@ function drawChapter(c){
   if(v.alternate||v.bracketed)p.append(el('span',v.alternate?'សំណៅក្រិកផ្សេង · '+v.alternate:'សេចក្ដីបញ្ចប់វែង · ម៉ាកុស ១៦:៩–២០','variant'))
   let last=0
   for(let [j,[start,end,ids]] of v.p.entries()){
-   let m=el('span',v.km.slice(start,end),'phrase')
-   m.dataset.index=j;m.tabIndex=0;m.setAttribute('role','button')
-   let focus=ids.includes(v.focus)?v.focus:ids.find(i=>['N-','V-','A-'].includes(v.g[i-1][3]))||ids[0]
-   m.onclick=()=>go(r,'word',focus,false);m.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();m.click()}}
+   const m=el('span',undefined,'phrase'),links=v.wordLinks.filter(([a,b])=>start<=a&&b<=end)
+   m.dataset.index=j
+   const remaining=ids.filter(i=>!study.wordLink(v,i))
+   const fallback=remaining.includes(v.focus)?v.focus:remaining.find(i=>['N-','V-','A-'].includes(v.g[i-1][3]))||remaining[0]
+   function segment(a,b,i,direct){
+    if(a>=b)return
+    const text=v.km.slice(a,b)
+    if(!i||!/[ក-ឳ]/u.test(text)){m.append(text);return}
+    const part=el('span',text,'piece')
+    if(direct)part.dataset.word=i
+    part.tabIndex=0;part.setAttribute('role','button')
+    part.onclick=()=>go(r,'word',i,false)
+    part.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();part.click()}}
+    m.append(part)
+   }
+   let offset=start
+   for(const [a,b,i] of links){
+    segment(offset,a,fallback,false)
+    segment(a,b,i,true);offset=b
+   }
+   segment(offset,end,fallback,false)
    p.append(v.km.slice(last,start),m);last=end
   }
   p.append(v.km.slice(last));line.append(number,p);$('text').append(line)
@@ -83,10 +100,12 @@ function greek(parent,r){
  }
 }
 function light(){
- document.querySelectorAll('.verse.current,.phrase.chosen,.gline .active').forEach(n=>n.classList.remove('current','chosen','active'))
+ document.querySelectorAll('.verse.current,.phrase.chosen,.piece.chosen,.gline .active').forEach(n=>n.classList.remove('current','chosen','active'))
  const line=$('v'+current),v=rows[current]
  line.classList.add('current')
- line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
+ const target=line.querySelector('[data-word="'+wi+'"]')
+ if(target)target.classList.add('chosen')
+ else line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
  line.querySelectorAll('.word').forEach(b=>b.classList.toggle('active',b.dataset.g===current+'/'+wi))
  on($('star'),marked.has(current))
 }
@@ -120,7 +139,7 @@ function initial(){
  go(valid?r:'1:1',valid&&['notes','word','links','source'].includes(t)?t:'notes',valid?Number(i):rows["1:1"].focus,valid,false)
  if(!valid||t==='read'){show(!mobile.matches);$('reading').scrollTop=0}
 }
-function phrase(v){return v.p.filter(g=>g[2].includes(wi)).map(g=>v.km.slice(g[0],g[1]).trim().replace(/^[«“(]+|[។?!”»៖)]+$/gu,'')).join(' … ')}
+function phrase(v){return study.aligned(v,wi).map(t=>t.replace(/^[«“(]+|[។?!”»៖)]+$/gu,'')).join(' … ')}
 function trans(t){
  const a='αβγδεζηθικλμνξοπρσςτυφχψω',b='a b g d e z ē th i k l m n x o p r s s t y ph ch ps ō'.split(' ')
  return t.toLowerCase().normalize('NFD').replace(/([αεηιουω])([υι]?)\u0314/g,'h$1$2').replace(/[\u0300-\u0300\u0308\u0313\u0314\u0342\u0345]/gu,'').replace(/γ(?=[γξκχ])/g,'n').replace(/ου/g,'ou').split('').map(c=>b[a.indexOf(c)]||c).join('').normalize('NFC')
@@ -166,6 +185,10 @@ function words(v,w){
  const s=block(),row=el('div',undefined,'row')
  row.append(el('strong',w[0],'gr'),el('span',trans(w[0]),'trans'),el('span',phrase(v),'tag'))
  s.append(row)
+ const narrow=study.wordLink(v,wi)
+ s.append(el('small',narrow
+  ?(lang==='en'?'Suggested word or compound · draft':'តំណពាក្យ ឬពាក្យផ្សំ · សេចក្ដីព្រាង')
+  :(lang==='en'?'Linked to the phrase as a whole.':'ពាក្យនេះភ្ជាប់ទៅឃ្លាទាំងមូល។'),'mini'))
  if(v.sourcePositions){const [r,n]=v.sourcePositions[wi-1];s.append(el('p','ទីតាំងក្នុងអត្ថបទក្រិក · '+addr(r)+' · '+num(n),'mini'))}
  if(!w[2]){s.append(el('p','អត្ថបទបន្ថែមនេះគ្មានទិន្នន័យវេយ្យាករណ៍ក្នុង MorphGNT ទេ។'));pair(s,v.note);s.append(btn('មើលប្រភព · '+v.alternate,()=>go(current,'source',wi,false),'quiet','book'));return}
  const l=w[2].normalize('NFC'),lex=data.lex[l],occ=lemmas.get(l)
