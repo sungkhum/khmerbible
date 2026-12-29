@@ -92,6 +92,9 @@ code{display:block;font:12px/1.7 ui-monospace,monospace;overflow-wrap:anywhere;c
 .word{font:22px/1.5 Georgia,serif;min-height:0;padding:1px 4px;display:inline-block;margin:0 2px 6px 0;cursor:pointer}
 .result{display:block;width:100%;text-align:left;border-top:1px solid var(--line);border-radius:0;padding:12px 4px;line-height:1.9}
 .result b{display:block;color:var(--blue);font-size:15px}.result span{display:block;font-size:15px;margin-top:4px}
+.result mark{padding:2px 0}
+.result mark.context{background:color-mix(in srgb,var(--highlight) 45%,transparent);box-shadow:none;border-bottom:2px dotted var(--underline)}
+.result .scope{margin-inline-start:8px;color:var(--muted);font-weight:500}
 #star[aria-pressed=true] svg,.num.stored svg{fill:currentColor}
 .quiet{padding:4px 0;font-weight:600;color:var(--blue);font-size:15px}
 .gr{font:21px/1.65 Georgia,serif}
@@ -139,7 +142,7 @@ body.open .bookTitle{display:none}body.open .section{margin:10px 0 6px}
 #detail h3 svg,.minor svg{color:var(--blue)}
 .tag{font-weight:600}
 .verse .num{font-variant-numeric:tabular-nums}
-.phrase.chosen,.piece.chosen,.word.active{box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.phrase.chosen,.piece.chosen,.word.active,.result mark{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 #tabs button[aria-pressed=true]{font-weight:680}
 @media(min-width:821px){.station{padding-top:1px}.section{margin-top:22px}.bar button{min-height:42px}}
 @media(max-width:820px){#reading .bar button,.station .bar button{min-height:40px}.station .bar button{min-width:39px}}

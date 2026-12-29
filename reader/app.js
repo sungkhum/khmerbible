@@ -160,7 +160,23 @@ function langs(){
  return box
 }
 function reference(r,txt=rows[r].km,fn=()=>go(r)){
- const b=btn('',fn,'result');b.append(el('b',addr(r)),el('span',txt));return b
+ const b=btn('',fn,'result'),body=el('span')
+ body.append(txt);b.append(el('b',addr(r)),body);return b
+}
+function occurrence(r,i){
+ const v=rows[r],link=study.wordLink(v,i),body=document.createDocumentFragment()
+ // The same lemma can occur twice in one verse with different Khmer renderings.
+ const ranges=link?[link]:v.p.filter(([, ,ids])=>ids.includes(i))
+ let offset=0
+ for(const [start,end] of ranges){
+  body.append(v.km.slice(offset,start),el('mark',v.km.slice(start,end),link?'exact':'context'))
+  offset=end
+ }
+ body.append(v.km.slice(offset))
+ const b=reference(r,body,()=>go(r,'word',i))
+ b.firstChild.append(' · '+v.g[i-1][0])
+ if(!link)b.firstChild.append(el('small',lang==='en'?'Phrase':'ឃ្លា','scope'))
+ return b
 }
 function notes(v,w){
  let card=btn('',()=>go(current,'word',wi,false),'wordcard')
@@ -204,7 +220,7 @@ function words(v,w){
  t.append(el('small','រាប់តែក្នុងអត្ថបទគោល SBLGNT។'))
  let more=btn('បង្ហាញបន្ថែម',append,'quiet'),i=0
  function append(){more.remove();for(let n=0;n<8&&i<occ.length;i++,n++){
-  const [r,j]=occ[i],b=reference(r,rows[r].km,()=>go(r,'word',j));b.firstChild.append(' · '+rows[r].g[j-1][0]);t.append(b)
+  t.append(occurrence(...occ[i]))
  }if(i<occ.length)t.append(more)}
  append()
 }
