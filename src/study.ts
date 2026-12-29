@@ -3,7 +3,7 @@ type Word = [string,string,string?,string?,string?]
 type Verse = {
   km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
-  rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
+  revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
   ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
@@ -132,7 +132,7 @@ export function createStudy(book:Book) {
   }
   function compare(ref:string){
     const v=rows[ref]
-    return {citation:cite(ref),edition8:v.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
+    return {citation:cite(ref),edition8:v.km,revision:v.revision,previous:v.previous?.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
       apparatus:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/John.xml#L'+line})),
       note:v.note,editorial:v.decision??v.edit??null}
   }

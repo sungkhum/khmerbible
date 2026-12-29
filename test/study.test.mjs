@@ -88,3 +88,13 @@ test('reader text retains contrast in both palettes',async()=>{
     assert(Math.max(values.ink/values.highlight,values.highlight/values.ink)>=4.5)
   }
 })
+test('John 1:3–4 closes the creation sentence while preserving the Greek and previous draft',()=>{
+ const three=s.explain('1:3'),four=s.explain('1:4')
+ assert(three.km.endsWith('ដែរ។'))
+ assert(three.greek.includes('ὃ γέγονεν'))
+ assert(four.km.startsWith('ក្នុងព្រះអង្គមានជីវិត ហើយ'))
+ assert(three.related.some(e=>e.ref==='1:4'))
+ assert(four.related.some(e=>e.ref==='1:3'))
+ assert(s.compare('1:3').previous.endsWith('អ្វីដែលកើតមានឡើង'))
+ assert(s.studyWord('1:3',12).word.khmer[0].includes('កើតមានឡើង'))
+})

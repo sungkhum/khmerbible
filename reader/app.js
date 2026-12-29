@@ -199,7 +199,7 @@ function sources(v){
   d.append(link('SBLGNT · Apparatus ↗',data.greek+'sblgntapp/xml/John.xml#L'+v.app[0]+(v.app.length>1?'-L'+v.app.at(-1):'')));s.append(d)
  }
  const c=block('ប្រៀបធៀបសំណៅ','split')
- for(let [t,x] of [['សំណៅទី៨',v.km],['Khmer ULB 12.1',v.ulb],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
+ for(let [t,x] of [['សំណៅទី៨',v.km],['Khmer ULB 12.1',v.ulb],['សំណៅទី៨ មុនកែសម្រួល',v.previous?.km],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
  c.append(link('Khmer ULB · L'+v.line+' ↗',data.ulb.url+'/src/commit/'+data.ulb.commit+'/44-JHN.usfm#L'+v.line))
  let e=block('ឯកសារសម្រាប់សិក្សា','study')
  e.append(el('small','តំណទៅឯកសារដើម។ ប្រើលេខសម្គាល់ដើម្បីរកមើលកំណត់សម្គាល់។'))
@@ -283,7 +283,7 @@ function about(){
  const p=modal('អំពីព្រះបន្ទូល')
  p.append(title('ដំណឹងល្អតាមយ៉ូហាន · សេចក្ដីព្រាងទី៨'),el('p','សម្រាប់ការសាកល្បង។ អត្ថបទនេះរៀបចំដោយមានជំនួយពីបញ្ញាសិប្បនិម្មិត ហើយកំពុងរង់ចាំការពិនិត្យពីអ្នកអានខ្មែរ និងអ្នកជំនាញ។ ចំណងជើងតូចៗជាជំនួយសម្រាប់ការអាន។','help'),
  el('p','ចុចលេខខ ដើម្បីអានកំណត់សម្គាល់។ ចុចឃ្លាខ្មែរ ឬពាក្យក្រិក ដើម្បីសិក្សាភាសាដើម។ ឃ្លាមួយអាចភ្ជាប់ទៅនឹងពាក្យក្រិកច្រើន។','help'),
- el('p','ជំពូកទី១រក្សាអត្ថបទសាកល្បងទី៨។ ជំពូកទី២ ដល់ទី២១ ជាការកែសម្រួលថ្មីពី Khmer ULB ដោយផ្ទៀងផ្ទាត់នឹងភាសាក្រិក។ ខ ៥:៤ និង ៧:៥៣ ដល់ ៨:១១ បង្ហាញដាច់ដោយឡែកតាមសំណៅ RP។','help'))
+ el('p','ជំពូកទី១បានកែសម្រួលការដាក់សញ្ញាខណ្ឌ និងពាក្យពេចន៍នៅខ ៣–៤។ ជំពូកទី២ ដល់ទី២១ ជាការកែសម្រួលថ្មីពី Khmer ULB ដោយផ្ទៀងផ្ទាត់នឹងភាសាក្រិក។ ខ ៥:៤ និង ៧:៥៣ ដល់ ៨:១១ បង្ហាញដាច់ដោយឡែកតាមសំណៅ RP។','help'))
  let d=fold('ប្រភព និងសិទ្ធិប្រើប្រាស់');d.append(el('p',data.credits,'help'),link('Khmer ULB · CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'),link('Khmer ULB 12.1',data.ulb.url))
  for(let [k,v] of Object.entries(data.hashes))d.append(el('code',k+' · '+v))
  d.querySelector('p').style.whiteSpace='pre-line';p.append(d)

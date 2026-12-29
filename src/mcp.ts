@@ -66,7 +66,7 @@ export function server(){
       const r=study.reference(reference)
       return r?ok(study.context(r,radius),'Use for context. Check individual notes for translation claims.'):fail()
     })
-  for(const [name,text] of [['method',edition+'\n'+policy+'\nThe 13 RP verses are 5:4 and 7:53–8:11. Chapter 1 preserves the previous pilot. The remaining chapters are Greek-informed ULB revisions.'],['credits',book.credits]]){
+  for(const [name,text] of [['method',edition+'\n'+policy+'\nThe 13 RP verses are 5:4 and 7:53–8:11. Chapter 1 revises the pilot at 1:3–4 to attach the relative clause to verse 3. The remaining chapters are Greek-informed ULB revisions.'],['credits',book.credits]]){
     s.registerResource(name,'khmerbible://john/'+name,{mimeType:'text/plain'},uri=>({contents:[{uri:uri.href,text,mimeType:'text/plain'}]}))
   }
   s.registerPrompt('study_with_evidence',{description:'Explain a Khmer translation choice using cited evidence.',argsSchema:z.object({question:z.string().min(1).max(500)})},
