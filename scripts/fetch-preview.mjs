@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const codes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ')
-const expected='67075a3426477c5128df2176da11dd1b9b0fc412fa5b892f510d2f177ceb51ac'
+const expected='2b75aaa8ab0142e8917c7d04688c71f857e06a3c407a981f38997f595d01e0ae'
 const books=new Map()
 for(const code of codes){
   const response=await fetch('https://khmerbible.com/'+code,{redirect:'error',signal:AbortSignal.timeout(30000)})

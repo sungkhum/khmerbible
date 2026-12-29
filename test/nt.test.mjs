@@ -144,3 +144,11 @@ test('Study ranges, bilingual content, source anchors, Greek positions and paral
  assert.deepEqual([sections,verses,markers],[527,7958,8924])
  assert(parallel>2700)
 })
+
+test('fetch-preview pins the serialized public data including numeric dictionary keys',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {hash}=await import('../dist/artifacts.js')
+ const {manifest}=load()
+ const digest=hash(codes.map(k=>manifest.books[k].data).join(''))
+ assert.ok(readFileSync(new URL('../scripts/fetch-preview.mjs',import.meta.url),'utf8').includes("const expected='"+digest+"'"))
+})
