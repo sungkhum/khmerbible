@@ -75,19 +75,20 @@ function referenceList(box,id){
  picker.setAttribute('aria-label','ជ្រើសកណ្ឌគម្ពីរ')
  picker.add(new Option('គ្រប់កណ្ឌ',''))
  const greek=id.startsWith('greek/')
- if(greek){
+ if(greek||id.startsWith('hebrew/')){
   const books=Object.keys(d.books)
-  for(const i of new Set(d.greek[id.slice(6)].uses.map(x=>x[0])))picker.add(new Option(d.books[books[i]],books[i]))
+  const word=greek?d.greek[id.slice(6)]:d.hebrew[id.slice(7)]
+  for(const i of new Set(word.uses.map(x=>x[0])))picker.add(new Option(d.books[books[i]],books[i]))
  }
  const section=node('section')
  const heading=node('h3')
  section.append(heading)
- if(greek&&picker.options.length>2)section.append(picker)
+ if(picker.options.length>2)section.append(picker)
  section.append(refs)
  function more(){
   const x=api.lookup(id,offset,30,picker.value)
   if(!x.total)return
-  heading.textContent=(greek?'ការប្រើពាក្យនេះក្នុងសញ្ញាថ្មី':x.type==='hebrew'?'ការប្រើពាក្យនេះក្នុងកណ្ឌ'+d.books.RUT:'ខគម្ពីរសម្រាប់សិក្សា')+' · '+num(x.total)
+  heading.textContent=(greek?'ការប្រើពាក្យនេះក្នុងសញ្ញាថ្មី':x.type==='hebrew'?'ការប្រើពាក្យនេះក្នុងសញ្ញាចាស់':'ខគម្ពីរសម្រាប់សិក្សា')+' · '+num(x.total)
   if(x.type!=='topic')for(const {book,ref,position,form} of x.occurrences){
    const a=link('',path(book,ref,position)),label=node('span')
    label.append(d.books[book]+' '+num(ref)+' · ',greek?form:hebrew(form),' · ទី'+num(position))
@@ -125,11 +126,15 @@ function openEntry(id,move=true){
   const isHebrew=x.type==='hebrew'
   const title=node('h2')
   title.append(isHebrew?hebrew(x.lemma):x.lemma)
-  const label=isHebrew?'ពាក្យហេព្រើរ · OSHB '+x.code:'ពាក្យដើមក្រិក'+(x.strong?' · '+x.strong:'')
-  box.append(node('div',label,'label'),title,node('p',x.km))
-  const english=node('p',x.gloss);english.lang='en';box.append(english)
+  const label=isHebrew?(['3026 a','3026 b'].includes(x.code)?'ពាក្យអារ៉ាម':'ពាក្យហេព្រើរ')+' · OSHB '+x.code:'ពាក្យដើមក្រិក'+(x.strong?' · '+x.strong:'')
+  box.append(node('div',label,'label'),title)
+  for(const [code,sense] of isHebrew?Object.entries(x.books):[['',x]]){
+   if(code)box.append(node('h3',d.books[code]))
+   const english=node('p',sense.gloss);english.lang='en'
+   box.append(node('p',sense.km),english)
+  }
   if(isHebrew){
-   box.append(node('small','សេចក្ដីព្រាងនេះបង្ហាញន័យតាមបរិបទក្នុងកណ្ឌ'+d.books.RUT+'។ ពាក្យដែលមានលេខសម្គាល់ OSHB ដូចគ្នាត្រូវបានដាក់ជាក្រុម។ ចំណងជើងបង្ហាញទម្រង់ដំបូងដែលឃើញក្នុងកណ្ឌនេះ។'))
+   box.append(node('small','ពាក្យដែលមានលេខសម្គាល់ OSHB ដូចគ្នាត្រូវបានដាក់ជាក្រុម។ សូមអានខនីមួយៗដើម្បីយល់ន័យតាមបរិបទ។'))
   }else box.append(node('small',x.source+' · '+x.id))
   if(x.renderings.length){
    box.append(node('h3','សេចក្ដីប្រែខ្មែរដែលភ្ជាប់ជាញឹកញាប់'),node('p',x.renderings.map(([s,n])=>s+' ('+num(n)+')').join(' · ')),node('small','រាប់តែពាក្យដែលភ្ជាប់ដោយផ្ទាល់។ សូមអានបរិបទដើម្បីយល់ន័យក្នុងខនីមួយៗ។'))
@@ -143,9 +148,9 @@ function openEntry(id,move=true){
  }
  const footer=node('footer')
  if(x?.type==='hebrew'){
-  const note=node('p','Draft contextual glosses for Ruth, grouped by the final OSHB code. The heading shows the first written form in Ruth. Read each verse for its sense.')
+  const note=node('p','Draft contextual glosses grouped by the final OSHB code. The heading shows the first written form. Read each verse for its sense.')
   note.lang='en'
-  footer.append(note,link('Open Scriptures Hebrew Bible · WLC ↗',x.source),link('OSHB · CC BY 4.0 ↗','https://creativecommons.org/licenses/by/4.0/'),
+  footer.append(note,...Object.entries(x.books).map(([code,sense])=>link(d.books[code]+' · WLC ↗',sense.url)),link('OSHB · CC BY 4.0 ↗','https://creativecommons.org/licenses/by/4.0/'),
    link('Khmer ULB 12.1 · Wycliffe Associates and contributors ↗','https://content.bibletranslationtools.org/WA-Catalog/km_ulb'),link('Revised Khmer draft · CC BY-SA 4.0 ↗','https://creativecommons.org/licenses/by-sa/4.0/'))
  }else{
   footer.append(node('p','សេចក្ដីព្រាងសម្រាប់សិក្សា។ ប្រភពខ្មែរ និងអង់គ្លេសមានការកែសម្រួល ហើយអាចខុសគ្នា។ សេចក្ដីពន្យល់ត្រូវការការពិនិត្យបន្ថែម។'))

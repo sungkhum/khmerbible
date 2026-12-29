@@ -36,8 +36,10 @@ function linkPassage(p,v,r){
     if(i){parent.dataset.word=i;parent.replaceChildren();m.append(parent)}
     const plain=(x,y)=>i?v.km.slice(x,y):piece(x,y,fallback,'context')
     let cursor=a
-    for(const [x,y,targets] of markers){
-     if(x<a||y>b)continue
+    for(const [start,end,targets] of markers){
+     // A group marker can span multiple separately tappable words.
+     const x=Math.max(start,a),y=Math.min(end,b)
+     if(x>=y)continue
      if(cursor<x)parent.append(plain(cursor,x))
      if(targets.length){
       const marker=i?el('em',v.km.slice(x,y),'marker'):piece(x,y,targets[0],'marker')
@@ -85,7 +87,7 @@ function originalText(parent,r){
  const group=r===current?companions(rows[r],wi):new Set()
  for(let [j,w] of rows[r].g.entries()){
   let b=btn(w[0]+w[1].replace(/[⸃⸅]/g,''),()=>go(r,'word',j+1,false,{start:null}),'word')
-  b.dataset.g=r+'/'+(j+1);b.lang=isHebrew?'he':'grc';b.classList.toggle('active',r===current&&wi===j+1)
+  b.dataset.g=r+'/'+(j+1);b.lang=isHebrew?(w[4]?.startsWith('A')?'arc':'he'):'grc';b.classList.toggle('active',r===current&&wi===j+1)
   if(wi!==j+1&&group.has(j+1))b.classList.add('companion')
   parent.append(b,' ')
  }
@@ -163,8 +165,9 @@ function occurrence(r,i){
  const markers=v.grammarLinks.filter(([,,ids])=>ids.includes(i))
  function excerpt(parent,a,b){
   let cursor=a
-  for(const [x,y] of markers){
-   if(x<a||y>b)continue
+  for(const [start,end] of markers){
+   const x=Math.max(start,a),y=Math.min(end,b)
+   if(x>=y)continue
    parent.append(v.km.slice(cursor,x),el('em',v.km.slice(x,y),'gramChosen'))
    cursor=y
   }
@@ -185,6 +188,7 @@ function occurrence(r,i){
  return b
 }
 const issueLabels={
+ numbering:['លេខខគម្ពីរ','Verse numbering'],punctuation:['វណ្ណយុត្តិ','Punctuation'],
  meaning:['ជម្រើសនៃន័យ','Alternative meaning'],reading:['សំណៅផ្សេង','Alternative reading'],
  boundary:['ការបែងចែកឃ្លា','Phrase boundaries'],register:['កម្រិតភាសា','Register']
 }
@@ -224,6 +228,7 @@ function notes(v,w){
  if(v.refs.length){let c=block('ខគម្ពីរពាក់ព័ន្ធ','link');for(const z of v.refs.slice(0,2))related(c,z);if(v.refs.length>2)c.append(btn('មើលទាំងអស់ · '+num(v.refs.length),()=>go(current,'links',wi,false),'quiet','link'))}
 }
 const grammarLabels={
+ lexical:['ន័យពាក្យ','Lexical meaning'],
  other:['វេយ្យាករណ៍','Grammar'],
  genitive:['ទំនាក់ទំនង','Genitive'],possessive:['កម្មសិទ្ធិ','Possessive'],
  person:['ប្រធាននៃកិរិយាសព្ទ','Verb subject'],plural:['ពហុវចនៈ','Plural'],
@@ -261,6 +266,7 @@ function words(v,w){
  grammarDetails(s,study.grammarLinks(v,wi))
  if(isHebrew){
   const code=w[2]
+  if(w[4].startsWith('A'))s.append(el('strong',lang==='en'?'Aramaic':'ភាសាអារ៉ាម'))
   s.append(el('code','OSHB '+code+' · '+w[4]+' · '+w[3]))
   if(data.terms[code])s.append(el('div','ន័យទូទៅ · '+data.terms[code],'gloss'))
   pair(s,{en:data.hebrewGloss[code]})
@@ -347,8 +353,8 @@ function sources(v){
   d.append(link('SBLGNT · Apparatus ↗',data.greek+'sblgntapp/xml/'+data.xmlName+'.xml#L'+v.app[0]+(v.app.length>1?'-L'+v.app.at(-1):'')));s.append(d)
  }
  const c=block('ប្រៀបធៀបសំណៅ','split')
- for(let [t,x] of [['សំណៅទី៨',v.km],['Khmer ULB 12.1',v.ulb],['សំណៅទី៨ មុនកែសម្រួល',v.previous?.km],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
- c.append(link('Khmer ULB · L'+v.line+' ↗',data.ulb.url+'/src/commit/'+data.ulb.commit+'/'+data.ulb.file.split('/').pop()+'#L'+v.line))
+ for(let [t,x] of [['សំណៅទី៨',v.km],['Khmer ULB 12.1'+(v.ulbRef&&v.ulbRef!==current?' · '+addr(v.ulbRef):''),v.ulb],['សំណៅទី៨ មុនកែសម្រួល',v.previous?.km],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
+ c.append(link('Khmer ULB · '+(v.ulbRef?addr(v.ulbRef)+' · ':'')+'L'+v.line+' ↗',data.ulb.url+'/src/commit/'+data.ulb.commit+'/'+data.ulb.file.split('/').pop()+'#L'+v.line))
  let e=block('ឯកសារសម្រាប់សិក្សា','study')
  e.append(el('small','តំណទៅឯកសារដើម។ ប្រើលេខសម្គាល់ដើម្បីរកមើលកំណត់សម្គាល់។'))
  let seen=new Set()

@@ -1,6 +1,6 @@
 type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
-type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'|'other'
+type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'|'other'|'lexical'
 type Verse = {
   grammarNotes?:Record<string,Pair>,
   grammarLinks:[number,number,number[],GrammarKind][],
@@ -8,7 +8,7 @@ type Verse = {
   wordLinks:[number,number,number][], km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
-  ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
+  ulb:string, ulbRef?:string, line:number, history?:Record<string,string>, links:[string,string,number][],
   readings?:{written:string,read:string}[], supplied?:{start:number,marker:string,reason:Pair}[],
   issues?:{alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
@@ -257,7 +257,7 @@ export function createStudy(book:Book) {
       reader:'https://khmerbible.com/'+(book.book==='JHN'?'':book.book)+'#'+ref+'/notes/'+v.focus,
       hebrew:xml,greek:hebrew?undefined:book.greek+(v.alternate?'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app.at(-1):'sblgnt/xml/'+book.xmlName+'.xml#L'+v.xml),
       morphology:hebrew?xml:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
-      ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
+      ulbRef:v.ulbRef,ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
   }
   // Offsets point into the untouched verse. A phrase can include several
   // original words and can also have a narrower link for just one of them.
@@ -272,7 +272,7 @@ export function createStudy(book:Book) {
       const link={start,end,marker:v.km.slice(start,end),positions,forms,kind,status:'draft'}
       const note=v.grammarNotes?.[start]
       if(note)return {...link,explanation:note}
-      if(hebrew||kind==='other')throw Error('Missing grammar note in '+v.id)
+      if(hebrew||kind==='other'||kind==='lexical')throw Error('Missing grammar note in '+v.id)
       const morph=v.g[positions[0]-1][4]!
       const person=morph[0]==='1'
         ? (morph[5]==='P'?['យើង','we']:['ខ្ញុំ','I'])
@@ -305,7 +305,7 @@ export function createStudy(book:Book) {
     const word={position:i,form:w[0],morph:w[4]??null,
       khmer:aligned(v,i),grammar:grammarLinks(v,i),alignment:wordLink(v,i)?'word-or-compound':'phrase',
       contextPhrases:contextPhrases(v,i),generalGlossKm:key?book.terms[key]??null:null}
-    if(hebrew)return {...word,code:key,oshbId:w[3],generalGlossEn:book.hebrewGloss?.[key!],
+    if(hebrew)return {...word,language:w[4]?.startsWith('A')?'arc':'he',code:key,oshbId:w[3],generalGlossEn:book.hebrewGloss?.[key!],
       senses:v.senses?.filter(s=>s.positions.includes(i))}
     const def=key?book.lex[key]:null
     return {...word,lemma:key??null,pos:w[3]??null,dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}

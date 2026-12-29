@@ -99,3 +99,26 @@ test('MCP routes Ruth references, glosses and citations to the Hebrew book',asyn
     assert.equal((await call('search_study',{book:'Ruth',query:'רות'})).total,study.search('רות').total)
   }finally{await client.close()}
 })
+
+test('Genesis includes the full draft and preserves Hebrew numbering and study links',()=>{
+  const {book}=load('GEN'),study=createStudy(book)
+  let words=0,grammar=0,links=0
+  const units=new Set()
+  for(const [ref,row] of Object.entries(book.rows)){
+    const record=study.explain(ref),guide=study.studyGuide(ref)
+    pair(guide.insight.text)
+    const [unit]=guide.sections
+    pair(unit.answer);pair(unit.question);pair(unit.text)
+    units.add(unit.range)
+    assert.match(record.citation.hebrew,/Gen\.xml#L\d+$/)
+    assert.match(record.citation.ulb,/01-GEN\.usfm#L\d+$/)
+    assert.equal(record.citation.ulbRef,ref.startsWith('32:')?(ref==='32:1'?'31:55':'32:'+(Number(ref.split(':')[1])-1)):ref)
+    for(const g of record.grammar)pair(g.explanation)
+    grammar+=record.grammar.length+record.supplied.length
+    links+=row.wordLinks.length
+    words+=row.g.length
+  }
+  assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar],[1533,250,20612,19061,2800])
+  assert.equal(study.explain('42:13').grammar.some(x=>x.marker==='ដប់ពីរ'),true)
+  assert.match(study.explain('36:39').related[0].source,/1Chr\.xml#L/)
+})

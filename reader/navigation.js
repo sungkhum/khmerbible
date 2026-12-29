@@ -23,8 +23,8 @@ for(const tool of drawer.querySelectorAll('[data-action]')){
 // Keep each list or number grid to one Tab stop. Movement follows the
 // rendered columns, including after a resize or a change of orientation.
 function prepareChoices(list){
- const buttons=[...list.children]
- const active=buttons.find(b=>b.getAttribute('aria-pressed')==='true')||buttons[0]
+ const buttons=[...list.querySelectorAll('button')]
+ const active=list.classList.contains('books')?buttons[0]:buttons.find(b=>b.getAttribute('aria-pressed')==='true')||buttons[0]
  for(const b of buttons)b.tabIndex=b===active?0:-1
  list.onkeydown=e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
@@ -54,7 +54,13 @@ function choose(step,search=false){
  }
  function listBooks(matches){
   const list=el('div',undefined,'books')
+  let group
   for(const id of matches){
+   const testament=oldTestament.includes(id)?'សញ្ញាចាស់':'សញ្ញាថ្មី'
+   if(group!==testament){
+    group=testament
+    list.append(el('h3',group,'testament'))
+   }
    const meta=book.catalog[id]
    const b=on(btn('',()=>{
     if(id!==code)c=id===book.book?chapter:1
@@ -112,7 +118,7 @@ function choose(step,search=false){
    }
   }
   choices.scrollTop=0
-  const selected=choices.querySelector('[aria-pressed=true]')
+  const selected=step==='book'?null:choices.querySelector('[aria-pressed=true]')
   if(selected)selected.scrollIntoView({block:'center'})
   const focus=focusSearch?input:selected||choices.querySelector('button')||$('recent')
   focus.focus({preventScroll:true})
@@ -142,7 +148,8 @@ function choose(step,search=false){
    const needle=normalize(value)
    const matches=codes.filter(id=>{
     const meta=book.catalog[id]
-    return [id,meta.name,meta.abbr,meta.title].some(s=>normalize(s).includes(needle))
+    const testament=oldTestament.includes(id)?['សញ្ញាចាស់','Old Testament']:['សញ្ញាថ្មី','New Testament']
+    return testament.some(s=>normalize(s)===needle)||[id,meta.name,meta.abbr,meta.title].some(s=>normalize(s).includes(needle))
    })
    if(matches.length)listBooks(matches)
   }
@@ -195,7 +202,7 @@ function dictionaryLink(id,label){
 function find(){
  let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
  box.id='results'
- q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(isHebrew?' ១:១ · רות':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
+ q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(book.book==='GEN'?' ១:១ · בראשית':isHebrew?' ១:១ · רות':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
  p.append(q,box);q.focus()
  function results(){
    const target=study.target(q.value)

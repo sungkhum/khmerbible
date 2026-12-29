@@ -26,7 +26,7 @@ test('NT coverage, named references, source citations and draft boundaries',()=>
   }
   assert.deepEqual([ntCodes.length,chapters,verses,words,alternate],[27,260,7959,137969,30])
   assert.equal(resolver.ask('John 1:1 and 1JN 1:1').status,'outside')
-  assert.equal(resolver.target('Genesis 1:1'),null)
+  assert.equal(resolver.target('Genesis 1:1').code,'GEN')
 })
 
 test('word suggestions distinguish repeated names, compounds, and phrase-only evidence',()=>{

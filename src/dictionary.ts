@@ -1,7 +1,7 @@
 type Article={title:string,body:string[],tips:string[],path:string,category?:string,aliases?:string[]}
 type Word={km:string,gloss:string,source:string,forms:string[],uses:number[][],renderings:[string,number][]}
 type Greek=Word&{strong:string,id:string}
-type Hebrew=Word&{lemma:string}
+type Hebrew=Word&{lemma:string,books:Record<string,{km:string,gloss:string,url:string}>}
 export type Dictionary={
  km:Record<string,Article>,en:Record<string,Article>,greek:Record<string,Greek>,hebrew:Record<string,Hebrew>,
  books:Record<string,string>,links:Record<string,string[]>,aliases:Record<string,string>,
@@ -27,7 +27,7 @@ export function createDictionary(d:Dictionary){
  const searchKey=(s:string)=>norm(s)+(/^(oshb\s*)?\d+\+$/i.test(s.trim())?'+':'')
  const hebrew=Object.entries(d.hebrew).map(([code,x])=>({
   id:'hebrew/'+code,title:x.lemma,subtitle:x.km,category:'hebrew',
-  labels:[code,'OSHB '+code,x.km,...x.forms].map(searchKey),body:norm(x.gloss)
+  labels:[code,'OSHB '+code,...Object.values(x.books).map(b=>b.km),...x.forms].map(searchKey),body:norm(Object.values(x.books).map(b=>b.gloss).join(' '))
  })).sort((a,b)=>a.title.localeCompare(b.title,'he'))
  const entries=[...topics,...greek,...hebrew]
  function search(query:string,category='all',limit=30,offset=0){
@@ -53,7 +53,9 @@ export function createDictionary(d:Dictionary){
   if(id.startsWith('hebrew/')){
    const code=id.slice(7)
    if(!Object.hasOwn(d.hebrew,code))return null
-   return {type:'hebrew' as const,code,...concordance(d.hebrew[code])}
+   const entry=d.hebrew[code], local=entry.books[book]
+   return {type:'hebrew' as const,code,...concordance(entry),
+     ...(local?{km:local.km,gloss:local.gloss,source:local.url}:{})}
   }
   if(!Object.hasOwn(d.km,id)&&!Object.hasOwn(d.en,id))return null
   const refs=(d.links[id]||[]).filter(x=>!book||x.startsWith(book+' '))

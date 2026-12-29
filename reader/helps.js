@@ -69,7 +69,7 @@ function passageStudy(item){
  if(item.answer)prompt.append(answerFold(item))
  box.append(prompt)
  provider(box,item.citation)
- // Ruth indexes the same passage under each of its verses.
+ // Each Hebrew book indexes the same passage under each of its verses.
  const passages=Object.values(data.helps.passages)
  const unique=isHebrew?[...new Map(passages.map(p=>[p.range,p])).values()]:passages
  const order=unique.sort((a,b)=>refs.indexOf(a.range.split('-')[0])-refs.indexOf(b.range.split('-')[0]))

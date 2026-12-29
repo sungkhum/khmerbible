@@ -1,7 +1,7 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-import {dir,project,hash,codes} from './artifacts.js'
+import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
 import {shareHead} from './share.js'
 import {createStudy,type Book} from './study.js'
@@ -35,7 +35,7 @@ assert.equal(book.book,code)
 assert.deepEqual(book.catalog,all.JHN.catalog)
 assert.deepEqual(Object.keys(book.catalog),codes)
 const meta=book.catalog[code]
-assert.equal(book.language==='he',code==='RUT')
+assert.equal(book.language==='he',otCodes.includes(code))
 assert.equal(Object.keys(book.rows).length,meta.verses)
 for(let c=1;c<=meta.chapters;c++)assert(book.rows[c+':1'])
 verses+=meta.verses;chapters+=meta.chapters
@@ -62,10 +62,10 @@ for(const [ref,v] of Object.entries(book.rows)){
   for(const [a,b,ids,kind] of v.grammarLinks){
     assert(Number.isInteger(a)&&Number.isInteger(b)&&lastMarker<=a&&a<b&&b<=v.km.length,ref)
     assert(v.p.some(([x,y])=>x<=a&&b<=y),ref)
-    assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(x<=a&&b<=y&&ids.includes(i))),ref)
+    assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(ids.includes(i)&&((x<=a&&b<=y)||(book.language==='he'&&a<=x&&y<=b)))),ref)
     assert(ids.length&&ids.every(i=>Number.isInteger(i)&&v.g[i-1]?.[4]),ref)
     if(kind==='clause'||book.language==='he')assert(v.grammarNotes?.[a]?.km&&v.grammarNotes[a].en,ref)
-    assert((book.language==='he'&&kind==='other')||['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
+    assert((book.language==='he'&&['other','lexical'].includes(kind))||['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
     lastMarker=b
   }
   assert(v.xml||v.app.length)
@@ -100,13 +100,13 @@ books[code]={data:hash(raw),html:hash(html)}
 writeFileSync(resolve(dir,code+'.html'),html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
-assert.equal(verses,8044);assert.equal(chapters,264)
+assert.equal(verses,9577);assert.equal(chapters,314)
 // Keep the full concordance out of individual book downloads.
 const d:Dictionary=JSON.parse(readFileSync(resolve(path,'../dictionary.json'),'utf8'))
 assert.deepEqual(Object.keys(d.books),codes)
 assert.equal(Object.keys(d.km).length,1046)
 assert.equal(Object.keys(d.greek).length,5460)
-assert.equal(Object.keys(d.hebrew).length,319)
+assert.equal(Object.keys(d.hebrew).length,1904)
 const raw=JSON.stringify(d)+'\n'
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
 let page=asset('dictionary.html')

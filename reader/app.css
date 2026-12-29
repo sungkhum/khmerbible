@@ -228,6 +228,9 @@ body[aria-busy] [inert]{cursor:progress}
 #steps button{flex:1;min-height:44px;font-weight:600;color:var(--muted)}
 #steps button[aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 5px #14285020}
 #choices{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:4px;margin:0 -4px}
+.testament{display:flex;align-items:center;gap:12px;color:var(--blue);margin:8px 10px 4px;font:650 15px/1.9 K}
+.testament:after{content:"";flex:1;height:1px;background:var(--line)}
+.books button+.testament{margin-top:16px}
 .books button{display:flex;gap:8px;text-align:left;width:100%;padding:11px 10px;color:var(--ink);font:580 17px/1.8 N;border-radius:12px}
 .books button+button{margin-top:2px}
 .books span{flex:1;min-width:0;overflow-wrap:anywhere}
