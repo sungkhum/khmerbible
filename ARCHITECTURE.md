@@ -1,0 +1,36 @@
+# Study architecture and deployment
+
+## A question must lead back to evidence
+
+For “Does chosen mean anointed in John 1:34?”, retrieve the verse and its note, inspect ἐκλεκτός, check the apparatus for the alternate reading, and follow the related title in 1:41. Distinguish the recorded translation decision from an inference about theology. The report should identify Edition 8, the verse and the field used, then offer a link into the reader. For “why did they choose this adjective?” without a matching record, state that the reason is undocumented. An aligned phrase establishes correspondence only.
+
+The [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) separates data provided by a server from the model in its host. Here the website uses local retrieval and the user's MCP host can reason across passages. The service never calls a model. A hosted conversation product would need a separate privacy, evaluation and spending decision.
+
+## Small production footprint
+
+- One Node application serves a compressed, self-contained reader and the Streamable HTTP endpoint. The same TypeScript search and evidence functions run in the browser and in the server. The browser makes no question requests. Model hosts send tool arguments to the endpoint. The application does not log questions. Proxy, host and model-provider policies are separate.
+- Keep one immutable edition in memory. The corpus has 879 numbered verses. No managed database, queue, vector service, model subscription or dedicated GPU is required by this application. Existing host resources, data transfer, domain renewal and clients' model usage can still incur costs.
+- Local fonts, an original illustration and an offline file support use on phones. A visit currently downloads the whole book. For multiple books, split by book or chapter with versioned manifests and cache only downloaded public material. Preserve Khmer clusters and wrap at natural breaks following [W3C Khmer layout guidance](https://www.w3.org/TR/khmr-lreq/). Test zoom, screen readers and touch targets with Cambodian readers using [WCAG target size guidance](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+- Begin with lexical retrieval. Normalize Khmer digits and spelling variants only in the lookup index. Keep the underlying verse text and offsets intact. Greek searches fold accents for discovery. Exact lemma counts retain accents. When adding more books, benchmark latency, memory, payload and relevance first. A read-only SQLite index with presegmented Khmer tokens is the next low-cost option. Keep lemma IDs and exact references independent of ranked text. Use a transactional database for collaborative review only if the editorial workflow needs it.
+
+## MCP contract
+
+Use the [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) v2, its [HTTP factory](https://ts.sdk.modelcontextprotocol.io/v2/serving/http) and [stdio factory](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio). Stateless HTTP handles the [2026-07-28 protocol](https://modelcontextprotocol.io/specification/2026-07-28) and legacy stateless requests through the SDK. No sticky routing or stored chat history is needed. A client can call multiple tools for one question.
+
+Follow the [tools guide](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools) for constrained inputs, read-only hints, structured output, text fallback and tool errors. The output envelope carries the edition and a snapshot digest. Positions are one-based inside a verse. Phrase ranges in the dataset are zero-based and end-exclusive. The verse hash covers only the Khmer wording. Compare the snapshot digest to detect changes elsewhere in the notes. Source lines and stable record IDs support inspection. Related links and dictionary entries are additional evidence, never proof of translator intent.
+
+Keep publication tooling, credentials and private deliberations outside the public process. Accept no user-supplied source URLs, arbitrary SQL or file names. MCP arguments are untrusted. Limit search size, page size and body size. Check Host and Origin before dispatch. A global token bucket protects the process but can affect everyone during abuse. Add [Cloudflare rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/) scoped to the MCP route as traffic warrants. Avoid interactive challenges on machine clients. Use an authenticated, isolated service for any future restricted workflow.
+
+## Deployment
+
+1. Build and test against the selected manuscript. Review the entire input for publication rights and private comments. Anything embedded in the reader can be downloaded. Never include secrets or reviewer identities in the input.
+2. Run npm test, which compiles the code and produces the matching three-file bundle. Record its manifest alongside the source commit. Retain the prior bundle for rollback.
+3. Create a [Coolify Dockerfile application](https://coolify.io/docs/applications/builds/dockerfile) on port 8080. Bind the prepared directory at /data. Keep it read-only to the application user. The image runs as node. Mount only the bundle, never a checkout or a credentials directory. Use the [Docker health check](https://coolify.io/docs/applications/configuration/health-checks) without a competing dashboard check.
+4. Set the [Coolify domain](https://coolify.io/docs/core/networking/domains), PUBLIC_ORIGIN and Cloudflare DNS consistently. Use HTTPS with [Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/) after confirming the proxy can obtain a certificate. Preserve the MCP headers and POST body. Avoid caching the MCP route or rewriting the inline script, whose digest is covered by the Content Security Policy. Only the reader document has a short public cache lifetime.
+5. Verify /healthz, the draft badge, a deep link, a Khmer lookup, a word panel, a real tools/list and tools/call, and the public snapshot digest. Restore both the previous image and bundle if validation fails. The process loads the entire bundle at startup, so a change requires a restart or redeploy.
+
+## Review roadmap
+
+For each disputed choice, record a stable decision ID, versioned verse and token IDs, selected wording, alternatives, claims in Khmer and English, supporting and contrary sources with precise locators, review status and superseded decision. Keep the reviewer identity private by default. Promote only approved fields through an explicit publication export. A content hash gives change detection, not human approval.
+
+Maintain a bilingual regression set including John 1:1, 1:18, 1:34, 3:8, 5:4, 7:53–8:11 and 21:17. Test the distinction between context and explicit Greek, homographs, repeated lemmas, question ambiguity, unavailable books and absent decision evidence. Score retrieval and generated answers separately. Have Khmer readers assess comprehension and biblical-language reviewers assess the cited reasoning. Programmatic tests do not establish either.

@@ -37,6 +37,14 @@ export function createStudy(book:Book) {
     '3:16':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «យ៉ាងខ្លាំង រហូតដល់»?',en:'Does “so” describe how God loved or how much?'},
     '21:17':{km:'ហេតុអ្វីប្រើ «ស្រឡាញ់» សម្រាប់ពាក្យក្រិកពីរផ្សេងគ្នា?',en:'Why use one word for love for two Greek verbs?'}
   }
+  // Transliteration is for discovery only. Accented lemmas stay distinct in the concordance.
+  const roman=Object.fromEntries([...'αβγδεζηθικλμνξοπρστυφχψω'].map((ch,i)=>[ch,'a b g d e z e th i k l m n x o p r s t y ph ch ps o'.split(' ')[i]]))
+  function aliases(text:string) {
+    const greek=norm(text)
+    if(!/^[α-ω]+$/.test(greek))return [greek]
+    const latin=[...greek].map(ch=>roman[ch]).join('')
+    return [greek,latin,latin.replaceAll('ey','eu').replaceAll('ay','au').replaceAll('oy','ou')]
+  }
   const positions=new Map<string,[string,number][]>()
   const index=keys.map(ref=>{
     const v=rows[ref]
@@ -47,9 +55,11 @@ export function createStudy(book:Book) {
       positions.get(l)!.push([ref,j+1])
     }
     return {ref,text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
-      en:norm(notes.map(p=>p.en).join(' ')),greek:new Set(v.g.flatMap(w=>[norm(w[0]),norm(w[2]||'')]))}
+      en:norm(notes.map(p=>p.en).join(' ')),
+      mentioned:new Set(notes.flatMap(p=>(p.en.match(/[\u0370-\u03ff\u1f00-\u1fff]+/gu)||[]).flatMap(aliases))),
+      greek:new Set(v.g.flatMap(w=>[...aliases(w[0]),...aliases(w[2]||'')]))}
   })
-  const stop=new Set('a an and are as he she him her we our us you my me your their his can was would could there here about explain text please bible godly tell at be both by can did do does for from how i in is it john meaning mean of on or say says than that the this to translate translated translation was we what where which why word words you'.split(' '))
+  const stop=new Set('a an and are as he she him her we our us you my me your their his can was would could there here about explain text please bible tell that way between difference use used using say saying at be both by can did do does for from how i in is it john meaning mean of on or say says than that the this to translate translated translation was we what where which why word words you'.split(' '))
   function search(query:string,limit=6,offset=0) {
     const q=norm(query), flat=compact(query)
     const exact=reference(query)
@@ -67,7 +77,8 @@ export function createStudy(book:Book) {
         if(a.en.includes(q)&&!stop.has(q))score+=30
         if(a.greek.has(q))score+=60
         for(const t of tokens){
-          if(a.greek.has(t))score+=14
+          if(a.greek.has(t)&&(!/^[a-z]+$/.test(t)||t.length>=4))score+=14
+          if(a.mentioned.has(t))score+=18
           if(/^[a-z]+$/.test(t)&&(' '+a.en+' ').includes(' '+t+' '))score+=5
         }
         if(grams.size){
@@ -84,7 +95,7 @@ export function createStudy(book:Book) {
   function cite(ref:string){
     const v=rows[ref]
     return {ref,id:v.id,sha256:v.hash,basis:v.rp?'RP apparatus':'SBLGNT',
-      reader:'#'+ref+'/notes/'+v.focus,
+      reader:'https://khmerbible.com/#'+ref+'/notes/'+v.focus,
       greek:book.greek+(v.rp?'sblgntapp/xml/John.xml#L'+v.app.at(-1):'sblgnt/xml/John.xml#L'+v.xml),
       morphology:v.m?book.resources.morph.base+'64-Jn-morphgnt.txt#L'+v.m:null,
       ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/44-JHN.usfm#L'+v.line}
@@ -104,7 +115,7 @@ export function createStudy(book:Book) {
   function explain(ref:string) {
     const v=rows[ref]
     const greek=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
-    const records=fields.flatMap(f=>v[f]?[{field:f,...v[f]}]:[])
+    const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
     return {citation: cite(ref),km:v.km,greek,records,focus:token(ref,v.focus),related,
@@ -133,15 +144,28 @@ export function createStudy(book:Book) {
     const q=digits(question)
     const matches=[...q.matchAll(/(?:(?:john|jn|jhn|យ៉ូហាន)\s*\.?)?\s*\d{1,3}\s*[:៖.]\s*\d{1,3}/gi)]
     const refs=[...new Set(matches.map(m=>reference(m[0])))]
-    const other=/(?:\b(?:[123]\s*john|genesis|isaiah|matthew|mark|luke|romans|acts|psalms?|exodus|hebrews|revelation|corinthians|galatians|ephesians|philippians)|លូកា|ម៉ាថាយ|ម៉ាកុស|ទំនុកតម្កើង|រ៉ូម|លោកុប្បត្តិ|[123]\s*យ៉ូហាន)\s*\d/i.test(q)
+    const other=/(?:\b(?:[123]\s*(?:john|jn|jhn)|gen|ex|lev|num|deut|josh|judg|rut|sam|kgs|chr|neh|est|ps|prov|eccl|song|isa|jer|lam|ezek|dan|hos|obad|mic|nah|hab|zeph|hag|zech|mal|matt|mt|mk|lk|rom|cor|gal|eph|phil|col|thess|tim|phlm|heb|jas|pet|rev|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|proverbs|ecclesiastes|song of (?:songs|solomon)|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|colossians|thessalonians|timothy|titus|philemon|james|peter|jude|genesis|isaiah|matthew|mark|luke|romans|acts|psalms?|exodus|hebrews|revelation|corinthians|galatians|ephesians|philippians)|លូកា|ម៉ាថាយ|ម៉ាកុស|ទំនុកតម្កើង|រ៉ូម|លោកុប្បត្តិ|សុភាសិត|អេសាយ|វិវរណៈ|កិច្ចការ|អេភេសូរ|កូរិនថូស|[123]\s*យ៉ូហាន)\s*\.?\s*\d/i.test(q)
     if(other||refs.includes(null)||selected&&!has(selected))return {status:'outside',refs:[]}
     if(refs.length>1)return {status:'multiple',refs:refs as string[]}
     const ref=refs[0]||selected
     const query=matches.reduce((s,m)=>s.replace(m[0],''),q)
     const hits=search(query,5).hits.map(x=>x.ref)
     if(!ref)return {status:hits.length?'candidates':'unknown',refs:hits}
-    const words=rows[ref].g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&norm(t).length>1&&(' '+norm(query)+' ').includes(' '+norm(t)+' '))?[i+1]:[])
-    return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,also:hits.filter(r=>r!==ref).slice(0,3)}
+    const v=rows[ref]
+    const quoted=[...query.matchAll(/[«“‘"]([^»”’"]+)[»”’"]/g)].map(m=>compact(m[1])).filter(Boolean)
+    const terms=norm(query).split(' ').filter(t=>!stop.has(t)&&t.length>1)
+    const relatedTokens=v.g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&aliases(t).some(x=>terms.includes(x)))?[i+1]:[])
+    const phraseIDs=v.p.flatMap(([a,b,ids])=>quoted.some(t=>compact(v.km.slice(a,b)).includes(t))?ids:[])
+    const words=[...new Set([...relatedTokens,...phraseIDs])]
+    const fieldsMatched=fields.filter(f=>{
+      const pair=v[f]
+      if(!pair)return false
+      const text=norm(pair.km+' '+pair.en)
+      return quoted.some(t=>compact(text).includes(t))||terms.some(t=>(' '+text+' ').includes(' '+t+' ')||
+        (/[ក-ឳ]/.test(t)&&t.length>=3&&compact(text).includes(t)))
+    })
+    return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
+      matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
   return {reference,questions,search,explain,studyWord,compare,context,ask}
 }

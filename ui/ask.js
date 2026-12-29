@@ -44,24 +44,37 @@ function askPanel(v,w){
    }))
  }else{
    const r=result?.record||study.explain(current)
-   const suggested=result?.matchedPositions?.[0]||v.focus
+   const matched=result?.matchedPositions||[]
+   const suggested=matched.find(i=>['N-','V-','A-'].includes(v.g[i-1][3]))||matched[0]||v.focus
    if(q&&!state){let h=el('div',undefined,'questionTitle');pair(h,q);box.append(h)}
    const line=el('div',undefined,'row')
    line.append(el('b',(lang==='en'?'Verse record · ':'កំណត់សម្គាល់ · ')+addr(current),'noteTitle'),el('small',v.rp?'RP':'SBLGNT'))
    box.append(line)
    if(state){
      const caution=el('div',undefined,'caution')
-     pair(caution,{km:'នេះជាកំណត់សម្គាល់សម្រាប់ខនេះ។ កំណត់សម្គាល់អាចមិនឆ្លើយតបគ្រប់ចំណុចនៃសំណួររបស់អ្នកទេ។',en:'These are the existing notes for this verse. They may cover only part of your question.'})
+     if(!result.matchingRecordFields.length)pair(caution,{km:'មិនឃើញពាក្យត្រូវគ្នាក្នុងកំណត់សម្គាល់ទេ។ សូមពិនិត្យកំណត់សម្គាល់ទាំងមូលខាងក្រោម។',en:'No direct keyword match in the notes. The full verse record follows for context.'})
+     else pair(caution,{km:'នេះជាកំណត់សម្គាល់សម្រាប់ខនេះ។ កំណត់សម្គាល់អាចមិនឆ្លើយតបគ្រប់ចំណុចនៃសំណួររបស់អ្នកទេ។',en:'These are the existing notes for this verse. They may cover only part of your question.'})
      box.append(caution)
    }
    pair(box,v.note)
-   if(v.why)pair(box,v.why)
+   if(v.why){
+     const more=fold(lang==='en'?'Why this rendering?':'ហេតុអ្វីបានជាប្រែដូច្នេះ?')
+     more.open=current.split(':')[0]!=='1' || !!result?.matchingRecordFields.includes('why')
+     pair(more,v.why);box.append(more)
+   }
    if(v.edit)pair(box,v.edit)
    const word=v.g[suggested-1]
    const linkWord=btn('',()=>go(current,'word',suggested,false),'qWord')
    const aligned=v.p.filter(g=>g[2].includes(suggested)).map(([a,b])=>v.km.slice(a,b).trim()).join(' … ')
    linkWord.append(el('span',word[0],'gr'),el('span',aligned),icon('arrow'))
    box.append(linkWord)
+   if(matched.length>1&&word[2]){
+     for(const i of matched.filter(i=>i!==suggested&&v.g[i-1][2]===word[2])){
+       const nextWord=btn('',()=>go(current,'word',i,false),'qWord')
+       nextWord.append(el('span',v.g[i-1][0],'gr'),el('span',v.p.filter(g=>g[2].includes(i)).map(([a,b])=>v.km.slice(a,b).trim()).join(' … ')),icon('arrow'))
+       box.append(nextWord)
+     }
+   }
    if(v.decision){let d=fold('ការជ្រើសរើសពាក្យ');pair(d,v.decision);box.append(d)}
    const sub=el('div',undefined,'qActions')
    sub.append(btn('ប្រៀបធៀបសំណៅ',()=>go(current,'source',wi,false),'','split'),btn('ខពាក់ព័ន្ធ',()=>go(current,'links',wi,false),'','link'))
