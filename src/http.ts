@@ -1,0 +1,66 @@
+import {createServer} from 'node:http'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {gzipSync} from 'node:zlib'
+import {createMcpHandler} from '@modelcontextprotocol/server'
+import {toNodeHandler} from '@modelcontextprotocol/node'
+import {server,manifest} from './mcp.js'
+import {dir,hash} from './artifacts.js'
+
+const html=readFileSync(resolve(dir,'index.html'))
+if(hash(html)!==manifest.html)throw Error('Reader checksum mismatch')
+const script=html.toString().match(/<script>([\s\S]+?)<\/script>/)?.[1]
+if(!script)throw Error('Missing reader')
+const digest=createHash('sha256').update(script).digest('base64')
+const csp="default-src 'none'; script-src 'sha256-"+digest+"'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+const gzip=gzipSync(html)
+const url=process.env.PUBLIC_ORIGIN
+const port=Number(process.env.PORT??8080)
+if(url&&(new URL(url).origin!==url||!url.startsWith('https://')))throw Error('Use an exact HTTPS PUBLIC_ORIGIN')
+const bind=process.env.BIND??'127.0.0.1'
+if(!url&&bind!=='127.0.0.1')throw Error('Configure PUBLIC_ORIGIN before exposing the draft.')
+const endpoint=createMcpHandler(server,{legacy:'stateless',responseMode:'auto',maxRequestBodySize:32768,maxSubscriptions:0})
+const mcp=toNodeHandler(endpoint,{maxRequestBodySize:32768})
+// A shared backstop, independent of spoofable forwarding headers. Apply per-IP limits at a trusted edge.
+let credit=120,last=Date.now()
+function admit(){
+  const now=Date.now()
+  credit=Math.min(120,credit+Math.max(0,now-last)*0.025)
+  last=now
+  if(credit<1)return false
+  credit--
+  return true
+}
+const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTimeout:5000},async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('X-Robots-Tag','noindex, noarchive')
+  res.setHeader('Referrer-Policy','no-referrer')
+  res.setHeader('Cache-Control','no-store')
+  const path=req.url?.split('?')[0], host=req.headers.host,origin=req.headers.origin
+  const reject=(code:number)=>{res.writeHead(code);res.end()}
+  const local=['127.0.0.1:'+port,'localhost:'+port]
+  const read=req.method==='HEAD'||req.method==='GET'
+  if(path==='/healthz'&&read){res.setHeader('Content-Type','text/plain');res.end('ok');return}
+  if(!host||!(url?host===new URL(url).host:local.includes(host))||(origin!==undefined&&origin!==(url||'http://'+host)))return reject(403)
+  if(path==='/mcp'){
+    if(req.method!=='POST'){res.setHeader('Allow','POST');return reject(405)}
+    if(Number(req.headers['content-length'])>32768)return reject(413)
+    if(!admit()){res.setHeader('Retry-After','2');return reject(429)}
+    try{await mcp(req,res)}catch{if(!res.headersSent)reject(500);else res.end()}
+    return
+  }
+  if(!read)return reject(405)
+  if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end('User-agent: *\nDisallow: /\n');return}
+  if(path!=='/'&&path!=='/index.html')return reject(404)
+  res.setHeader('Content-Security-Policy',csp)
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  res.setHeader('Cache-Control','public, max-age=120, no-transform')
+  res.setHeader('Vary','Accept-Encoding')
+  const compress=/\bgzip\b/.test(req.headers['accept-encoding']||'')
+  if(compress)res.setHeader('Content-Encoding','gzip')
+  res.end(compress?gzip:html)
+})
+http.maxConnections=160
+http.listen(port,bind,()=>console.error('Khmer Bible preview available on port',port))
+process.on('SIGTERM',()=>{http.close();setTimeout(()=>http.closeAllConnections(),5000).unref()})

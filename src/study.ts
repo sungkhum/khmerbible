@@ -1,0 +1,147 @@
+type Pair = {km:string,en:string}
+type Word = [string,string,string?,string?,string?]
+type Verse = {
+  km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
+  g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
+  rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
+  ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
+  evidence?:{url:string,entry:string,source:string,locator:string}[]
+}
+export type Book = {
+  rows:Record<string,Verse>, terms:Record<string,string>, lex:Record<string,[number,string]>,
+  resources:Record<string,{base:string,title:string}>, ulb:{url:string,commit:string},
+  greek:string, credits:string, extra:Record<string,{url:string, words:string[],label:string}>
+}
+
+// Keep this factory self-contained. The browser and the MCP tools use the same code.
+export function createStudy(book:Book) {
+  const {rows}=book
+  const keys=Object.keys(rows)
+  const has=(r:string)=>Object.hasOwn(rows,r)
+  const digits=(s:string)=>s.replace(/[០-៩]/g,c=>String(c.charCodeAt(0)-6112))
+  const norm=(s:string)=>digits(s).normalize('NFD').toLowerCase()
+    .replace(/[\u0300-\u036f\u200b-\u200d]/gu,'').replaceAll('ς','σ')
+    .replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
+  const compact=(s:string)=>norm(s).replaceAll(' ','')
+  function reference(text:string) {
+    const match=digits(text.trim()).match(/^(?:(?:John|Jn|JHN|យ៉ូហាន)\s*[. ]?\s*)?(\d{1,2})\s*[:៖.]\s*(\d{1,2})$/i)
+    const key=match?Number(match[1])+':'+Number(match[2]):''
+    return has(key)?key:null
+  }
+  const questions:Record<string,Pair>={
+    '1:1':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «គង់នៅស្រាប់ហើយ»?',en:'Why say the Word already existed?'},
+    '1:18':{km:'ហេតុអ្វីបានជាប្រើទាំង «ព្រះបុត្រា» និង «ព្រះជាម្ចាស់»?',en:'Why do we read both “Son” and “God”?'},
+    '1:34':{km:'តើ «អ្នកដែលព្រះជាម្ចាស់បានជ្រើសរើស» មានន័យថា «ព្រះគ្រីស្ទ» ឬ?',en:'Does “chosen” mean “anointed”?'},
+    '3:3':{km:'តើ «កើតជាថ្មី» ក៏អាចមានន័យថា «កើតពីលើ» ឬ?',en:'Born again or born from above?'},
+    '3:8':{km:'ហេតុអ្វីបានជាបកប្រែពាក្យក្រិកតែមួយថា «ខ្យល់» និង «ព្រះវិញ្ញាណ»?',en:'Why translate one word as wind and Spirit?'},
+    '3:16':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «យ៉ាងខ្លាំង រហូតដល់»?',en:'Does “so” describe how God loved or how much?'},
+    '21:17':{km:'ហេតុអ្វីប្រើ «ស្រឡាញ់» សម្រាប់ពាក្យក្រិកពីរផ្សេងគ្នា?',en:'Why use one word for love for two Greek verbs?'}
+  }
+  const positions=new Map<string,[string,number][]>()
+  const index=keys.map(ref=>{
+    const v=rows[ref]
+    const notes=[v.note,v.why,v.edit,v.decision,questions[ref]].filter(Boolean) as Pair[]
+    for(const [j,w] of v.g.entries())if(w[2]){
+      const l=w[2].normalize('NFC')
+      if(!positions.has(l))positions.set(l,[])
+      positions.get(l)!.push([ref,j+1])
+    }
+    return {ref,text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
+      en:norm(notes.map(p=>p.en).join(' ')),greek:new Set(v.g.flatMap(w=>[norm(w[0]),norm(w[2]||'')]))}
+  })
+  const stop=new Set('a an and are as he she him her we our us you my me your their his can was would could there here about explain text please bible godly tell at be both by can did do does for from how i in is it john meaning mean of on or say says than that the this to translate translated translation was we what where which why word words you'.split(' '))
+  function search(query:string,limit=6,offset=0) {
+    const q=norm(query), flat=compact(query)
+    const exact=reference(query)
+    const tokens=[...new Set(q.split(' ').filter(t=>t.length>1&&!stop.has(t)))].slice(0,14)
+    const parts=flat.match(/[\u1780-\u17ff]+/gu)||[]
+    const km=parts.join('').replace(/ហេតុអ្វីបានជា|ហេតុអ្វី|មានន័យថា|មានន័យអ្វី|ពាក្យ|ដូចម្តេច|យ៉ូហាន|បកប្រែ|តើ|ប្រើ|ថា|និង|ឬ/g,'')
+    const grams=new Set<string>()
+    for(let i=0;i<Math.min(km.length-2,48);i++)grams.add(km.slice(i,i+3))
+    const hits=index.map(a=>{
+      let score=0
+      if(exact)score=a.ref===exact?100:0
+      else if(flat){
+        if(a.text.includes(flat))score+=40
+        if(a.notes.includes(flat))score+=34
+        if(a.en.includes(q)&&!stop.has(q))score+=30
+        if(a.greek.has(q))score+=60
+        for(const t of tokens){
+          if(a.greek.has(t))score+=14
+          if(/^[a-z]+$/.test(t)&&(' '+a.en+' ').includes(' '+t+' '))score+=5
+        }
+        if(grams.size){
+          let n=0
+          for(const g of grams)if(a.notes.includes(g)||a.text.includes(g))n++
+          if(n/grams.size>=0.45)score+=20*n/grams.size
+        }
+      }
+      return {ref:a.ref,score}
+    }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score)
+    return {total:hits.length,offset,hits:hits.slice(offset,offset+limit).map(({ref})=>({ref,km:rows[ref].km,note:rows[ref].note}))}
+  }
+  const fields=['note','why','decision','edit'] as const
+  function cite(ref:string){
+    const v=rows[ref]
+    return {ref,id:v.id,sha256:v.hash,basis:v.rp?'RP apparatus':'SBLGNT',
+      reader:'#'+ref+'/notes/'+v.focus,
+      greek:book.greek+(v.rp?'sblgntapp/xml/John.xml#L'+v.app.at(-1):'sblgnt/xml/John.xml#L'+v.xml),
+      morphology:v.m?book.resources.morph.base+'64-Jn-morphgnt.txt#L'+v.m:null,
+      ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/44-JHN.usfm#L'+v.line}
+  }
+  function aligned(v:Verse,i:number) {
+    return v.p.filter(g=>g[2].includes(i)).map(([a,b])=>v.km.slice(a,b).trim())
+  }
+  function token(ref:string,i:number) {
+    const v=rows[ref],w=v.g[i-1]
+    if(!w)throw Error('No such Greek position in this verse.')
+    const lemma=w[2]?.normalize('NFC')
+    const def=lemma?book.lex[lemma]:null
+    return {position:i,form:w[0],lemma:lemma??null,pos:w[3]??null,morph:w[4]??null,
+      khmer:aligned(v,i),generalGlossKm:lemma?book.terms[lemma]??null:null,
+      dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}
+  }
+  function explain(ref:string) {
+    const v=rows[ref]
+    const greek=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
+    const records=fields.flatMap(f=>v[f]?[{field:f,...v[f]}]:[])
+    const related=v.refs.map(([r,why])=>({ref:r,connection:why,
+      ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
+    return {citation: cite(ref),km:v.km,greek,records,focus:token(ref,v.focus),related,
+      furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/43.content.json#L'+line})),
+      pilotSources:v.evidence?.map(({entry,url,locator})=>({entry,url,locator}))||[]}
+  }
+  function studyWord(ref:string,position?:number,offset=0,limit=6){
+    const v=rows[ref],t=token(ref,position??v.focus)
+    const all=t.lemma?positions.get(t.lemma)!:[]
+    return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInJohn:t.lemma?all.length:null,
+      positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1)})),
+      scope:'SBLGNT John only. RP has no MorphGNT parsing. Glosses describe possible senses.',
+      offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:aligned(rows[r],i),km:rows[r].km}))}
+  }
+  function compare(ref:string){
+    const v=rows[ref]
+    return {citation:cite(ref),edition8:v.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
+      apparatus:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/John.xml#L'+line})),
+      note:v.note,editorial:v.decision??v.edit??null}
+  }
+  function context(ref:string,radius=2) {
+    const center=keys.indexOf(ref)
+    return {center:ref,passage:keys.slice(Math.max(center-radius,0),center+radius+1).map(r=>({ref:r,km:rows[r].km,basis:rows[r].rp?'RP':'SBLGNT'}))}
+  }
+  function ask(question:string,selected?:string) {
+    const q=digits(question)
+    const matches=[...q.matchAll(/(?:(?:john|jn|jhn|យ៉ូហាន)\s*\.?)?\s*\d{1,3}\s*[:៖.]\s*\d{1,3}/gi)]
+    const refs=[...new Set(matches.map(m=>reference(m[0])))]
+    const other=/(?:\b(?:[123]\s*john|genesis|isaiah|matthew|mark|luke|romans|acts|psalms?|exodus|hebrews|revelation|corinthians|galatians|ephesians|philippians)|លូកា|ម៉ាថាយ|ម៉ាកុស|ទំនុកតម្កើង|រ៉ូម|លោកុប្បត្តិ|[123]\s*យ៉ូហាន)\s*\d/i.test(q)
+    if(other||refs.includes(null)||selected&&!has(selected))return {status:'outside',refs:[]}
+    if(refs.length>1)return {status:'multiple',refs:refs as string[]}
+    const ref=refs[0]||selected
+    const query=matches.reduce((s,m)=>s.replace(m[0],''),q)
+    const hits=search(query,5).hits.map(x=>x.ref)
+    if(!ref)return {status:hits.length?'candidates':'unknown',refs:hits}
+    const words=rows[ref].g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&norm(t).length>1&&(' '+norm(query)+' ').includes(' '+norm(t)+' '))?[i+1]:[])
+    return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,also:hits.filter(r=>r!==ref).slice(0,3)}
+  }
+  return {reference,questions,search,explain,studyWord,compare,context,ask}
+}

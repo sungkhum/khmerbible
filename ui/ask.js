@@ -1,0 +1,86 @@
+// Reader extension. Typed questions stay in this tab and out of URLs.
+const qState = new Map()
+$('openAsk').onclick=()=>{go(current,'ask',wi);$('question').focus()}
+$('draft').textContent='សេចក្ដីព្រាងទី៨'
+$('draft').title='សម្រាប់ការពិនិត្យ · មិនទាន់អនុម័ត'
+document.title='ព្រះបន្ទូល · យ៉ូហាន · សេចក្ដីព្រាងទី៨'
+function askPanel(v,w){
+ const section=block(), head=el('div',undefined,'row')
+ head.append(title('សួរអំពីការបកប្រែ','ask'),langs())
+ const form=el('form',undefined,'askBox'), input=el('textarea')
+ input.id='question';input.maxLength=500;input.rows=2
+ input.ariaLabel='សំណួរអំពីការបកប្រែ';input.placeholder=lang==='en'?'Ask about this verse or search John…':'សួរអំពីខនេះ ឬស្វែងរកក្នុងយ៉ូហាន…'
+ const bar=el('div',undefined,'row'), scope=el('select')
+ scope.ariaLabel='ជ្រើសរើសផ្នែកសម្រាប់ស្វែងរក'
+ for(let [k,t] of [['verse',addr(current)],['book','យ៉ូហានទាំងមូល']])scope.add(new Option(t,k))
+ const send=el('button',lang==='en'?'Ask':'សួរ','submitQ');send.append(icon('arrow'))
+ bar.append(scope,send);form.append(input,bar)
+ section.append(head,form,el('small','ស្វែងរកក្នុងកំណត់សម្គាល់ · សំណួររបស់អ្នកនៅតែលើឧបករណ៍នេះ។','privacy'))
+ let state=qState.get(current)
+ input.value=state?.question||''
+ scope.value=state?.scope||'verse'
+ function submit(){
+   const q=input.value.trim()
+   if(!q){input.focus();return}
+   const result=study.ask(q,scope.value==='verse'?current:undefined)
+   const ref=result.record?.citation.ref||current
+   qState.set(ref,{question:q,scope:scope.value,result})
+   if(ref===current)render()
+   else go(ref,'ask',result.matchedPositions?.[0]||rows[ref].focus)
+   $('askResult')?.focus({preventScroll:true})
+ }
+ form.onsubmit=e=>{e.preventDefault();submit()}
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}
+ const result=state?.result, q=study.questions[current]
+ let box=block()
+ box.id='askResult';box.tabIndex=-1;box.setAttribute('aria-live','polite')
+ if(result&&result.status!=='verse'){
+   const outside=result.status==='outside'
+   const s=result.refs.length?'សូមជ្រើសខដែលអ្នកចង់សិក្សា':outside?'សំណៅនេះមានតែដំណឹងល្អតាមយ៉ូហាន។':'រកមិនឃើញកំណត់សម្គាល់ដែលត្រូវនឹងសំណួរនេះទេ។'
+   const t=result.refs.length?'Choose a passage to inspect.':outside?'Only John is available in this draft.':'No matching record. Try a verse or a shorter phrase.'
+   pair(box,{km:s,en:t})
+   for(const r of result.refs.slice(0,5))box.append(reference(r,rows[r].km,()=>{
+     qState.delete(r);go(r,'ask')
+   }))
+ }else{
+   const r=result?.record||study.explain(current)
+   const suggested=result?.matchedPositions?.[0]||v.focus
+   if(q&&!state){let h=el('div',undefined,'questionTitle');pair(h,q);box.append(h)}
+   const line=el('div',undefined,'row')
+   line.append(el('b',(lang==='en'?'Verse record · ':'កំណត់សម្គាល់ · ')+addr(current),'noteTitle'),el('small',v.rp?'RP':'SBLGNT'))
+   box.append(line)
+   if(state){
+     const caution=el('div',undefined,'caution')
+     pair(caution,{km:'នេះជាកំណត់សម្គាល់សម្រាប់ខនេះ។ កំណត់សម្គាល់អាចមិនឆ្លើយតបគ្រប់ចំណុចនៃសំណួររបស់អ្នកទេ។',en:'These are the existing notes for this verse. They may cover only part of your question.'})
+     box.append(caution)
+   }
+   pair(box,v.note)
+   if(v.why)pair(box,v.why)
+   if(v.edit)pair(box,v.edit)
+   const word=v.g[suggested-1]
+   const linkWord=btn('',()=>go(current,'word',suggested,false),'qWord')
+   const aligned=v.p.filter(g=>g[2].includes(suggested)).map(([a,b])=>v.km.slice(a,b).trim()).join(' … ')
+   linkWord.append(el('span',word[0],'gr'),el('span',aligned),icon('arrow'))
+   box.append(linkWord)
+   if(v.decision){let d=fold('ការជ្រើសរើសពាក្យ');pair(d,v.decision);box.append(d)}
+   const sub=el('div',undefined,'qActions')
+   sub.append(btn('ប្រៀបធៀបសំណៅ',()=>go(current,'source',wi,false),'','split'),btn('ខពាក់ព័ន្ធ',()=>go(current,'links',wi,false),'','link'))
+   box.append(sub)
+   if(r.related.length&&r.related[0].connection){
+     const f=fold('មូលហេតុដែលខទាំងនេះពាក់ព័ន្ធគ្នា')
+     for(const item of v.refs)related(f,item)
+     box.append(f)
+   }
+   if(result?.also?.length){
+     let more=fold('ខផ្សេងទៀតដែលមានពាក្យទាក់ទង')
+     for(const a of result.also)more.append(reference(a,rows[a].km,()=>go(a,'ask')))
+     box.append(more)
+   }
+ }
+ const other=block('សាកល្បងសំណួរផ្សេងទៀត','book')
+ for(const ref of ['1:18','1:34','3:8','3:3','3:16','21:17','1:1'].filter(r=>r!==current).slice(0,4)){
+   const b=btn('',()=>{qState.delete(ref);go(ref,'ask')},'tryQ')
+   b.append(el('b',num(ref)),el('span',study.questions[ref][lang==='en'?'en':'km']),icon('right'))
+   other.append(b)
+ }
+}

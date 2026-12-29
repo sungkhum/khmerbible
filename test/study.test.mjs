@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {load} from '../dist/artifacts.js'
+import {createStudy} from '../dist/study.js'
+import {exercise} from './client.mjs'
+const {book}=load(),s=createStudy(book)
+test('every Greek position has a Khmer phrase and a source',()=>{
+  let tokens=0
+  for(const [ref,v] of Object.entries(book.rows)){
+    const a=s.explain(ref)
+    assert(a.citation.greek.startsWith('https://'))
+    assert(a.records[0].km&&a.records[0].en)
+    for(const [j,t] of v.g.entries()){
+      assert(v.p.some(([l,h,ids])=>h>l&&ids.includes(j+1)))
+      assert.equal(!t[2],!!v.rp)
+      tokens++
+    }
+  }
+  assert.equal(tokens,15652)
+  assert.equal(s.studyWord('8:11').lemmaCountInJohn,null)
+  assert.equal(s.compare('3:1').earlier,null)
+  assert.equal(s.compare('1:34').earlier['7B'],book.rows['1:34'].history['7B'])
+})
+test('reference handling, missing evidence, Khmer, Greek and plain-language retrieval',()=>{
+  assert.equal(s.ask('តើពាក្យនេះមានន័យអ្វីនៅយ៉ូហាន ៣:៨?').record.citation.ref,'3:8')
+  assert.equal(s.ask('Why chosen instead of anointed?').refs[0],'1:34')
+  assert.equal(s.ask('តើអ្នកដែលព្រះជាម្ចាស់បានជ្រើសរើសមានន័យថាព្រះគ្រីស្ទឬ?').refs[0],'1:34')
+  assert.equal(s.ask('Why is my computer red?').status,'unknown')
+  assert.equal(s.ask('What is πνεῦμα in 3:8?').matchedPositions.length,2)
+  assert.equal(s.ask('1:18 and 1:34').status,'multiple')
+  for(const q of ['Luke 1:18','1 John 3:8','John 99:1'])assert.equal(s.ask(q).status,'outside')
+  assert.equal(s.search('λογος').total,s.search('λόγος').total)
+  assert.equal(s.reference('__proto__'),null)
+})
+test('stdio interoperability',()=>exercise())
+test('HTTP interoperability and request limits',{timeout:25000},async t=>{
+  const port=19000+process.pid%10000
+  const p=spawn(process.execPath,['dist/http.js'],{env:{...process.env,PORT:String(port),BIND:'127.0.0.1',PUBLIC_ORIGIN:''}})
+  t.after(()=>p.kill())
+  const [line]=await once(p.stderr,'data')
+  assert.match(line.toString(),/available/)
+  const root='http://127.0.0.1:'+port
+  assert.equal((await fetch(root+'/healthz')).status,200)
+  const page=await fetch(root)
+  assert.match(page.headers.get('content-security-policy'),/sha256-/)
+  assert.match(await page.text(),/askPanel/)
+  assert.equal((await fetch(root+'/study.json')).status,404)
+  const url=root+'/mcp'
+  const post=(body,headers={})=>fetch(url,{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream',...headers},body})
+  assert.equal((await post('{}',{Origin:'https://untrusted.example'})).status,403)
+  assert.equal((await post('x'.repeat(33000))).status,413)
+  assert.equal((await fetch(url)).status,405)
+  const legacy=await post(JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'legacy',version:'1'}}}))
+  assert.match(await legacy.text(),/2025-11-25/)
+  await exercise(url)
+})

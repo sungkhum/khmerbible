@@ -1,0 +1,40 @@
+import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+import assert from 'node:assert/strict'
+
+export async function exercise(url){
+  const c=new Client({name:'study-check',version:'1.0'})
+  const transport=url?new StreamableHTTPClientTransport(new URL(url)):new StdioClientTransport({command:process.execPath,args:['dist/stdio.js']})
+  try{
+    await c.connect(transport)
+    const tools=(await c.listTools()).tools
+    assert.equal(tools.length,6)
+    assert(tools.every(t=>t.annotations.readOnlyHint&&t.outputSchema))
+    async function call(name,args){
+      const x=await c.callTool({name,arguments:args})
+      assert(!x.isError,x.content[0].text.slice(0,150))
+      assert.deepEqual(JSON.parse(x.content[0].text),x.structuredContent)
+      return x.structuredContent.evidence
+    }
+    const a=await call('ask_translation',{question:'Does chosen mean anointed in John 1:34?'})
+    assert.equal(a.record.focus.lemma,'ἐκλεκτός')
+    assert(a.record.related.some(z=>z.ref==='1:41'))
+    const b=await call('explain_translation',{reference:'យ៉ូហាន ១:១៨'})
+    assert.match(b.records[0].en,/supply “Son”/)
+    assert.equal(b.citation.ref,'1:18')
+    const w=await call('study_word',{reference:'3:8',limit:2})
+    assert.equal(w.word.lemma,'πνεῦμα')
+    assert.equal(w.occurrences.length,2)
+    const alt=await call('compare_readings',{reference:'JHN.1.34'})
+    assert.match(alt.apparatus[0].reading,/υἱὸς/)
+    assert(alt.earlier['6'])
+    assert.equal((await call('search_study',{query:'wind spirit'})).hits[0].ref,'3:8')
+    assert.equal((await call('read_context',{reference:'1:1'})).passage.length,3)
+    assert.equal((await c.callTool({name:'study_word',arguments:{reference:'11:35',position:75}})).isError,true)
+    assert.equal((await c.listResources()).resources.length,2)
+    assert.match((await c.readResource({uri:'khmerbible://john/credits'})).contents[0].text,/Wycliffe/)
+    assert.equal((await c.listPrompts()).prompts[0].name,'study_with_evidence')
+    assert.match((await c.getPrompt({name:'study_with_evidence',arguments:{question:'How?'}})).messages[0].content.text,/ask_translation/)
+    console.log('Six tools, resources and prompt verified',url||'stdio')
+  }finally{await c.close()}
+}
