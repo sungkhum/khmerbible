@@ -215,6 +215,7 @@ function words(v,w){
    let d=fold('វចនានុក្រម · G'+lex[0]);d.open=true
    d.append(el('p',lex[1]),el('div','ន័យទូទៅតាមវចនានុក្រម Dodson។ ន័យក្នុងខនេះអាស្រ័យលើបរិបទ។','mini'),link('Dodson ↗',data.resources.dodson.base));s.append(d)
  }
+ s.append(dictionaryLink('greek/'+l,lang==='en'?'Study this word across the New Testament ›':'សិក្សាពាក្យនេះក្នុងសញ្ញាថ្មីទាំងមូល ›'))
  const context=block('កំណត់សម្គាល់អំពីខនេះ','light')
  pair(context,v.note);pair(context,v.why)
  const t=block('ពាក្យដើមនេះក្នុង'+data.title+' · '+num(occ.length)+' ដង','search')

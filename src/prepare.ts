@@ -2,6 +2,7 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes} from './artifacts.js'
+import {createDictionary,type Dictionary} from './dictionary.js'
 import {shareHead} from './share.js'
 import {createStudy,type Book} from './study.js'
 
@@ -91,6 +92,32 @@ writeFileSync(resolve(dir,code+'.html'),html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
 assert.equal(verses,7959);assert.equal(chapters,260)
-const manifest={edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
+// Keep the full concordance out of individual book downloads.
+const d:Dictionary=JSON.parse(readFileSync(resolve(path,'../dictionary.json'),'utf8'))
+assert.deepEqual(Object.keys(d.books),codes)
+assert.equal(Object.keys(d.km).length,1046)
+assert.equal(Object.keys(d.greek).length,5460)
+const raw=JSON.stringify(d)+'\n'
+const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
+let page=asset('dictionary.html')
+function inject(key:string,value:string){
+ assert.equal(page.split(key).length,2,key)
+ page=page.replace(key,()=>value)
+}
+for(const font of ['kantumruy-pro','noto-serif-khmer']){
+ inject('FONT-'+font,readFileSync(resolve(project,'reader',font+'.woff2')).toString('base64'))
+ page+='\n<!--'+asset(font+'.license')+'-->'
+}
+const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
+inject('<!--ICON-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
+inject('/favicon.svg','data:image/svg+xml;base64,'+Buffer.from(brand('favicon')).toString('base64'))
+inject('/*STYLE*/',asset('dictionary.css'))
+inject('/*FACTORY*/',createDictionary.toString())
+inject('/*APP*/',asset('dictionary.js'))
+inject('/*DICTIONARY*/',JSON.stringify(d).replaceAll('<','\\u003c'))
+writeFileSync(resolve(dir,'dictionary.html'),page)
+writeFileSync(resolve(dir,'dictionary.json'),raw)
+const dictionary={data:hash(raw),html:hash(page)}
+const manifest={dictionary,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
 writeFileSync(resolve(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
 console.log('Built 27 books',chapters,verses,manifest.data)

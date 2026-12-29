@@ -73,13 +73,100 @@ function passageStudy(item){
  }
  box.append(nav)
 }
+function contextStudy(guide){
+ const en=lang==='en'
+ for(const [x,label] of [[guide.insight,en?'A closer look':'ស្វែងយល់បន្ថែម'],[guide.textual,en?'Text and readings':'អត្ថបទ និងសំណៅផ្សេងៗ']]){
+  if(!x)continue
+  const section=block(label,x===guide.textual?'split':'light')
+  section.classList.add(x===guide.textual?'textual':'insight')
+  pair(section,x.text)
+  if(x===guide.textual)section.append(btn(en?'Compare readings':'ប្រៀបធៀបសំណៅ',()=>go(current,'source',wi,false),'quiet','arrow'))
+  provider(section,x.citation)
+ }
+}
+function excerptStudy(guide){
+ const en=lang==='en',notes=guide.referenceNotes.filter(x=>lang==='both'||lang===x.language)
+ if(!notes.length)return
+ const section=block(en?'Translation reference notes':'កំណត់សម្គាល់ពីឯកសារយោង','note')
+ section.classList.add('referenceStudy')
+ section.append(el('small',en?'These source headings and readings can differ from Edition 8. Each language follows its own edition.':'ពាក្យ និងការបកស្រាយក្នុងឯកសារយោងអាចខុសពីសំណៅទី៨។ ឯកសារខ្មែរ និងអង់គ្លេសជាសំណៅផ្សេងគ្នា។'))
+ const immediate=notes.filter(x=>x.focus)
+ function excerpt(parent,x,open){
+  const d=fold((lang==='both'?(x.language==='km'?'ខ្មែរ · ':'EN · '):'')+x.title)
+  d.classList.add('extract')
+  d.open=open
+  d.lang=x.language
+  d.append(el('p',x.text))
+  showRange(d,x.range)
+  provider(d,x.citation)
+  parent.append(d)
+ }
+ immediate.forEach((x,i)=>excerpt(section,x,i===0&&!guide.insight&&!guide.textual&&!guide.passage.some(y=>y.refs.length===1)))
+ const wider=notes.filter(x=>!x.focus)
+ if(wider.length){
+  const d=fold((en?'Additional passage notes':'សេចក្ដីពន្យល់អំពីបទគម្ពីរនេះ')+' · '+num(wider.length))
+  d.className='passageRefs'
+  for(const x of wider)excerpt(d,x,false)
+  section.append(d)
+ }
+}
+function vocabularyStudy(guide){
+ if(lang==='en'||!guide.background.length)return
+ const box=block('វចនានុក្រមព្រះគម្ពីរ','book')
+ box.classList.add('bibleDictionary')
+ for(const x of guide.background){
+  const entry=fold(x.title)
+  entry.append(el('p',x.text))
+  const id=x.citation.id.match(/([^/]+)\.md/)?.[1]
+  if(id)entry.append(dictionaryLink(id,'អានអត្ថបទពេញ ›'))
+  provider(entry,x.citation)
+  box.append(entry)
+ }
+}
+function practiceStudy(guide){
+ if(lang==='en'||!guide.practice.length)return
+ const box=block('សំណួរសម្រាប់បទគម្ពីរនេះ','study')
+ box.classList.add('passageQuiz')
+ showRange(box,guide.practice[0].range)
+ for(const x of guide.practice){
+  const answer=fold('មើលចម្លើយ')
+  answer.append(el('p',x.answer))
+  provider(answer,x.citation)
+  box.append(el('p',x.question),answer)
+ }
+}
+function compareStudy(match){
+ if(!match)return
+ const en=lang==='en',box=block(en?'Compare the words':'ប្រៀបធៀបពាក្យ','split')
+ box.classList.add('compareWords')
+ const labels={
+  shared:{km:'ពាក្យក្រិកពីរផ្សេងគ្នាប្រែជាពាក្យខ្មែរតែមួយ។',en:'Two different Greek words share a Khmer rendering.'},
+  different:{km:'ពាក្យដើមក្រិកតែមួយមានសេចក្ដីប្រែខុសគ្នានៅទីតាំងទាំងពីរ។',en:'The same Greek lemma has different Khmer renderings here.'},
+  repeat:{km:'សូមមើលកន្លែងទាំងពីរដែលប្រើពាក្យដើមក្រិកដដែលក្នុងខនេះ។',en:'Notice two uses of the same Greek word in this verse.'},
+  address:{km:'កិរិយាសព្ទតែមួយប្រើសម្រាប់និយាយទៅកាន់មនុស្សម្នាក់នៅកន្លែងមួយ ហើយទៅកាន់មនុស្សច្រើននាក់នៅកន្លែងមួយទៀត។',en:'One form of the verb addresses an individual and the other addresses a group.'}
+ }
+ pair(box,labels[match.kind])
+ for(const side of [match.left,match.right]){
+  const b=btn('',()=>go(side.ref,'word',side.position),'wordExample')
+  const name=side.form+' · '+side.km
+  b.append(el('b',name),el('small',addr(side.ref)+' · '+(en?'word ':'ពាក្យទី')+num(side.position)))
+  const s=el('span')
+  s.append(side.verse.slice(0,side.start),el('mark',side.km),side.verse.slice(side.end))
+  b.append(s)
+  box.append(b)
+ }
+ box.append(el('small',en?'Draft word links. Select an example to inspect its Greek context.':'តំណភ្ជាប់នេះនៅជាសេចក្ដីព្រាង។ ចុចលើឧទាហរណ៍ដើម្បីមើលពាក្យក្រិកក្នុងបរិបទ។'))
+}
 function guidePanel(){
- const {translationNote,chapter,passage,sections,parallels,terms,reading}=study.studyGuide(current)
+ const guide=study.studyGuide(current)
+ const {translationNote,chapter,passage,sections,parallels,terms,reading}=guide
  const en=lang==='en'
  const intro=block(),bar=el('div',undefined,'row')
  bar.append(title(en?'Study guide':'ជំនួយសិក្សា','study'),langs())
  intro.append(bar,el('small',en?'Draft · adapted study resources':'សេចក្ដីព្រាង · ឯកសារសិក្សាដែលបានកែសម្រួល'))
- if(!passage.some(item=>item.refs.length===1)){
+ intro.append(dictionaryLink('',en?'Bible dictionary and Greek concordance ›':'វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'))
+ contextStudy(guide)
+ if(!guide.insight&&!guide.textual&&!passage.some(item=>item.refs.length===1)){
   const verse=block(en?'Translation note':'កំណត់សម្គាល់នៃការបកប្រែ','light')
   pair(verse,translationNote)
   verse.append(btn(en?'Translation details':'មើលការបកប្រែលម្អិត',()=>go(current,'notes',wi,false),'quiet','arrow'))
@@ -92,7 +179,11 @@ function guidePanel(){
   pair(box,note.text)
   note.citations.forEach(c=>provider(box,c))
  }
+ excerptStudy(guide)
+ compareStudy(guide.comparison)
+ vocabularyStudy(guide)
  for(const item of sections)passageStudy(item)
+ practiceStudy(guide)
  parallelSection(parallels)
  if(terms.length){
   const box=block(en?'Words in this verse':'ពាក្យក្នុងខនេះ','search')
