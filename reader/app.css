@@ -25,12 +25,10 @@ nav .bar,article{max-width:825px;margin:auto}
 #font{font-size:15px;font-weight:600;gap:2px;align-items:baseline}#font span{font-size:21px}
 .spacer{flex:1}
 article{padding:0 var(--pad) 80px;max-width:calc(825px + var(--pad)*2)}
-.scene{height:clamp(148px,14.6vw,200px);position:relative;overflow:hidden;isolation:isolate;border-radius:16px;margin:26px 0 30px;background:#f7f2e2;color:#164d43;display:flex;align-items:center}
-.scene>svg{position:absolute;width:100%;height:100%;z-index:-1;inset:0}
-.scene>div{margin-left:6%;line-height:1.5}.scene small{letter-spacing:.2px;font-size:16px;font-weight:550}
+.bookTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:32px 0 20px}
 h1,h2,h3,p{margin:0}
-h1{font:780 clamp(32px,3vw,49px)/1.7 N;margin:0 0 3px -2px}
-.sub{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}.sub:before{content:'';height:2px;width:26px;background:#b7893c}
+h1{font:720 clamp(23px,2vw,31px)/1.75 N;color:var(--ink)}
+#chapter{font:550 16px/1.8 K;color:var(--muted);white-space:nowrap}
 .section{font:680 20px/1.8 N;color:var(--jade);margin:27px 0 13px;display:flex;align-items:center;gap:15px}
 .section:after{content:'';height:1px;background:var(--line);flex:1}
 .verse{position:relative;margin:4px -16px;display:flex;align-items:flex-start;padding:8px 16px 8px 9px;border-left:3px solid transparent;border-radius:0 11px 11px 0}
@@ -95,12 +93,12 @@ input,textarea{border:1px solid var(--line);padding:10px 13px;border-radius:10px
 #query{position:sticky;top:0}
 #toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 18px;z-index:20}
 body:not(.open) aside{display:none}body:not(.open) main{display:block}body:not(.open) #reading{height:100%}
-@media(max-width:1030px){:root{--pad:27px;--sidepad:20px}#draft,.actions span{display:none}.actions #saved{padding:6px 10px}.actions #saved:after{display:none}.scene{height:140px}#tabs button{font-size:14px}}
-@media(max-width:820px){:root{--header:60px;--f:19px;--pad:22px;--sidepad:18px}header{gap:4px;padding:0 12px}#home{font-size:18px;gap:5px}#home svg{height:33px;width:34px}#search{position:static;transform:none;width:auto;background:none;border:none;margin-left:auto;color:var(--jade);padding:6px 9px}#search span,#search kbd{display:none}.actions{margin:0;gap:0}.actions button,.actions #saved{padding:6px 8px}
+@media(max-width:1030px){:root{--pad:27px;--sidepad:20px}#draft,.actions span{display:none}.actions #saved{padding:6px 10px}.actions #saved:after{display:none}#tabs button{font-size:14px}}
+@media(max-width:820px){:root{--header:60px;--f:19px;--pad:22px;--sidepad:18px}header{gap:4px;padding:0 12px}#home{font-size:18px;gap:5px}#home svg{height:33px;width:33px}#search{position:static;transform:none;width:auto;background:none;border:none;margin-left:auto;color:var(--jade);padding:6px 9px}#search span,#search kbd{display:none}.actions{margin:0;gap:0}.actions button,.actions #saved{padding:6px 8px}
 main{display:flex;flex-direction:column}#reading{flex:1;min-height:0}aside{flex:none;height:53dvh;border:0;border-top:1px solid var(--line);box-shadow:0 -6px 18px #1639370b;z-index:4}
-.bar{min-height:52px;gap:2px}.bar button{padding:6px 8px}#choose{gap:6px;font-size:16px}.scene{margin:17px 0 21px;height:clamp(108px,27vw,160px);border-radius:12px}.scene>div{margin-left:5%}.scene small,.sub{font-size:12px}.scene h1{font-size:27px}.section{font-size:17px;margin:19px 0 10px}.num{min-width:32px}.verse{padding:6px 10px 6px 5px;margin:3px -12px}
+.bar{min-height:52px;gap:2px}.bar button{padding:6px 8px}#choose{gap:6px;font-size:16px}.bookTitle{margin:22px 0 12px}h1{font-size:21px}#chapter{font-size:14px}.section{font-size:17px;margin:19px 0 10px}.num{min-width:32px}.verse{padding:6px 10px 6px 5px;margin:3px -12px}
 #tabs button{padding:2px 4px 8px}#detail{padding:14px 18px 40px}h2{font-size:17px}.wordcard{padding:11px 14px}.wordcard .gr{font-size:28px}.terms{margin-top:8px;padding-top:8px}
-body.open .scene{display:none}body.open .section{margin:10px 0 6px}
+body.open .bookTitle{display:none}body.open .section{margin:10px 0 6px}
 }
 @media(max-width:370px){#about{display:none}.bar button{padding:5px 6px}#tabs{gap:3px}#tabs button{font-size:13px;padding-inline:0}#choose svg:first-child{display:none}#panel{padding:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -110,3 +108,5 @@ body.open .scene{display:none}body.open .section{margin:10px 0 6px}
 @media(max-width:820px) and (max-height:590px){body.open #reading{display:none}body.open aside{height:100%}}
 
 .num.rp::after{content:'RP';display:block;font:600 10px/1.4 sans-serif;color:var(--accent)}
+
+@media(max-width:360px){h1{font-size:18px}#chapter{font-size:13px}}

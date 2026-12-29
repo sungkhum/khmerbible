@@ -1,3 +1,5 @@
+<img src="brand/khmerbible.svg" alt="Khmer Bible" width="84" height="84">
+
 # Khmer Bible · ព្រះគម្ពីរខ្មែរ
 
 [Read John](https://khmerbible.com) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)

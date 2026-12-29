@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="kb-title">
+  <title id="kb-title">Khmer Bible</title>
+  <defs>
+    <linearGradient id="kb-blue" x1=".24" y1="0" x2=".67" y2="1">
+      <stop stop-color="#25BDFF"/><stop offset=".48" stop-color="#177CFE"/><stop offset="1" stop-color="#4147EF"/>
+    </linearGradient>
+    <radialGradient id="kb-mint" cx=".99" cy="0" r=".82">
+      <stop stop-color="#57F3E6"/><stop offset="1" stop-color="#26CEFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="kb-iris" cx=".05" cy="1.08" r=".83">
+      <stop stop-color="#AC73FF"/><stop offset="1" stop-color="#6D63F7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="kb-cover" x1=".68" y1=".04" x2=".32" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset=".58" stop-color="#F7FBFF"/><stop offset="1" stop-color="#DFE9FC"/>
+    </linearGradient>
+    <linearGradient id="kb-spine">
+      <stop stop-color="#ADC1EE"/><stop offset=".18" stop-color="#E8F1FF"/><stop offset=".48" stop-color="#FFF"/>
+      <stop offset="1" stop-color="#F7FBFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="kb-leaves" x1="0" y1=".4" x2="1" y2=".55">
+      <stop stop-color="#809BE6"/><stop offset=".28" stop-color="#B1C7FF"/><stop offset=".8" stop-color="#F9FAFF"/><stop offset="1" stop-color="#CCD8FB"/>
+    </linearGradient>
+    <linearGradient id="kb-cross" x1=".24" y1="0" x2=".69" y2="1">
+      <stop stop-color="#12B2FB"/><stop offset=".48" stop-color="#177DF6"/><stop offset="1" stop-color="#4654EB"/>
+    </linearGradient>
+    <linearGradient id="kb-gold" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#D98919"/><stop offset=".32" stop-color="#FFC24E"/><stop offset=".8" stop-color="#FFE190"/><stop offset="1" stop-color="#FFD276"/>
+    </linearGradient>
+    <filter id="kb-shadow" x="-.6" y="-.6" width="2.2" height="2.4" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="kb-contact" x="-.3" y="-.3" width="1.8" height="1.7">
+      <feGaussianBlur stdDeviation="2.8"/>
+    </filter>
+    <path id="kb-tile" d="M128 0C178 0 201 0 218 9Q238 18 247 38C256 55 256 78 256 128S256 201 247 218Q238 238 218 247C201 256 178 256 128 256S55 256 38 247Q18 238 9 218C0 201 0 178 0 128S0 55 9 38Q18 18 38 9C55 0 78 0 128 0Z"/>
+    <clipPath id="kb-clip"><use href="#kb-tile"/></clipPath>
+  </defs>
+  <use href="#kb-tile" fill="url(#kb-blue)"/>
+  <g clip-path="url(#kb-clip)">
+    <use href="#kb-tile" fill="url(#kb-mint)"/>
+    <use href="#kb-tile" fill="url(#kb-iris)"/>
+    <g transform="rotate(-11 128 128)">
+      <path filter="url(#kb-shadow)" fill="#1024AE" opacity=".52" transform="translate(8 14)" d="M69 69Q69 52 88 52H169Q187 52 187 72V182Q187 201 167 201H69Z"/>
+      <path filter="url(#kb-contact)" fill="#132DAD" opacity=".44" d="M70 171H190V186Q188 204 169 204H79Q68 204 70 188Z"/>
+      <path fill="#788EEC" d="M67 154H187V184Q187 201 168 201H79Q67 201 67 190Z"/>
+      <path fill="url(#kb-leaves)" d="M68 151H188V178Q188 197 167 197H80Q68 197 68 186Z"/>
+      <path fill="none" stroke="#819FE4" stroke-opacity=".48" stroke-width="1.4" d="M79 188H165Q180 188 187 178M78 192H165Q180 192 187 182"/>
+      <path fill="#3549A8" opacity=".26" filter="url(#kb-contact)" d="M89 179H115V204H89Z"/>
+      <path fill="url(#kb-gold)" d="M86 179H109V217Q109 220 106 218L97.5 211.2L89 218Q86 220 86 217Z"/>
+      <path fill="#FFF7CD" opacity=".58" d="M86 180H88V218Q86 219 86 216Z"/>
+      <path fill="url(#kb-cover)" d="M67 188V68C67 54 76 46 90 46H166C179 46 188 55 188 68V155C188 169 178 178 164 178H84Q71 178 67 188Z"/>
+      <path fill="url(#kb-spine)" d="M67 188V68Q67 46 91 46H97V178H84Q71 178 67 188Z"/>
+      <path fill="none" stroke="#FFF" stroke-opacity=".78" stroke-width="1.7" d="M80 49Q84 47 91 47H166Q186 47 187 67"/>
+      <path fill="url(#kb-cross)" d="M126 74H132Q137 74 137 79V96H154Q159 96 159 101V107Q159 112 154 112H137V144Q137 149 132 149H126Q121 149 121 144V112H104Q99 112 99 107V101Q99 96 104 96H121V79Q121 74 126 74Z"/>
+    </g>
+  </g>
+</svg>

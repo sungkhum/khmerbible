@@ -49,7 +49,19 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.equal((await fetch(root+'/healthz')).status,200)
   const page=await fetch(root)
   assert.match(page.headers.get('content-security-policy'),/sha256-/)
-  assert.match(await page.text(),/askPanel/)
+  const html=await page.text()
+  assert.match(html,/askPanel/)
+  assert.match(html,/kb-tile/)
+  assert.match(html,/class="bookTitle"/)
+  assert.doesNotMatch(html,/class="scene"|id="grain"|<!--ART-->/)
+  assert.match(html,/data:image\/svg\+xml;base64,/)
+  for(const route of ['/logo.svg','/favicon.svg']){
+    const response=await fetch(root+route)
+    assert.equal(response.headers.get('content-type'),'image/svg+xml')
+    const svg=await response.text()
+    assert.match(svg,/^<svg/)
+    assert.doesNotMatch(svg,/<image|<script/)
+  }
   assert.equal((await fetch(root+'/study.json')).status,404)
   const url=root+'/mcp'
   const post=(body,headers={})=>fetch(url,{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream',...headers},body})

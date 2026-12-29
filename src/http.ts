@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib'
 import {createMcpHandler} from '@modelcontextprotocol/server'
 import {toNodeHandler} from '@modelcontextprotocol/node'
 import {server,manifest} from './mcp.js'
-import {dir,hash} from './artifacts.js'
+import {dir,hash,project} from './artifacts.js'
 
 const html=readFileSync(resolve(dir,'index.html'))
 if(hash(html)!==manifest.html)throw Error('Reader checksum mismatch')
@@ -15,6 +15,7 @@ if(!script)throw Error('Missing reader')
 const digest=createHash('sha256').update(script).digest('base64')
 const csp="default-src 'none'; script-src 'sha256-"+digest+"'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 const gzip=gzipSync(html)
+const logos=new Map(['/logo.svg','/favicon.svg'].map(route=>[route,readFileSync(resolve(project,'brand',route==='/logo.svg'?'khmerbible.svg':'favicon.svg'))]))
 const url=process.env.PUBLIC_ORIGIN
 const port=Number(process.env.PORT??8080)
 if(url&&(new URL(url).origin!==url||!url.startsWith('https://')))throw Error('Use an exact HTTPS PUBLIC_ORIGIN')
@@ -51,6 +52,13 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return
   }
   if(!read)return reject(405)
+  const logo=logos.get(path??'')
+  if(logo){
+    res.setHeader('Content-Type','image/svg+xml')
+    res.setHeader('Cache-Control','public, max-age=86400')
+    res.end(logo)
+    return
+  }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end('User-agent: *\nDisallow: /\n');return}
   if(path!=='/'&&path!=='/index.html')return reject(404)
   res.setHeader('Content-Security-Policy',csp)
