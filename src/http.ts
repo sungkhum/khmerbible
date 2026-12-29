@@ -9,9 +9,9 @@ import {server,manifest} from './mcp.js'
 import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
 
-const pages=new Map(codes.map(code=>{
+const pages=new Map([...codes,"dictionary"].map(code=>{
 const html=readFileSync(resolve(dir,code+'.html'))
-if(hash(html)!==manifest.books[code].html)throw Error('Reader checksum mismatch')
+if(hash(html)!==(code==='dictionary'?manifest.dictionary:manifest.books[code]).html)throw Error('Reader checksum mismatch')
 const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
 if(!scripts.length)throw Error('Missing reader')
 const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
@@ -82,7 +82,7 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return
   }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots);return}
-  const code=path==='/'||path==='/index.html'?'JHN':path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
+  const code=path==='/dictionary'||path==='/dictionary/'?'dictionary':path==='/'||path==='/index.html'?'JHN':path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
   const page=code&&pages.get(code)
   if(!page)return reject(404)
   const {html,csp,gzip}=page

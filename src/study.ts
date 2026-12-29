@@ -13,7 +13,16 @@ type Verse = {
 }
 type Source={source:string,id:string,title:string,version:string,url:string}
 type StudyItem={text:Pair,citation:Source}
+type Locator={path:string,line:number}
+type Extract=Locator & {start:string,end:string,title:string,text:string,focus?:string}
+type Quiz=Locator & {start:string,end:string,q:string,a:string}
+type Background=Locator & {title:string,text:string,refs:string[]}
+type FocusNote={text:Pair,source?:'km_tn'|'en_tn',path?:string,line?:number,url?:string}
 type Helps={
+  library:{km_tn:Extract[],en_tn:Extract[],km_tq:Quiz[],km_tw:Record<string,Background>}
+  focusNotes:Record<string,FocusNote>
+  textual:Record<string,FocusNote>
+  comparisons:Record<string,[number,string,number,'different'|'shared'|'repeat'|'address']>
   passages:Record<string,StudyItem & {range:string,question:Pair}>
   parallels:Record<string,{code:string,range:string,start:string,title:string,citation:Source}[]>
   chapters:Record<string,StudyItem & {range:string,quiz:{question:Pair,answer:Pair,range:string,citation:Source}}>
@@ -21,7 +30,7 @@ type Helps={
   words:Record<string,Record<string,string[]>>
   concepts:Record<string,StudyItem>
   reading:Record<string,string[]>,pointers:Record<string,Source>
-  credits:Record<string,{title:string,credit:string}>,license:string,changes:Pair
+  credits:Record<string,{title:string,credit:string,base?:string,version?:string}>,license:string,changes:Pair
 }
 export type Book = {
   headings:Record<string,Record<string,string>>
@@ -87,6 +96,56 @@ export function createStudy(book:Book) {
   function dictionary(ref:string,i:number){
     return (h.words[ref]?.[i]||[]).map(key=>h.concepts[key])
   }
+  function source(key:string,x:Locator):Source{
+    const entry=h.credits[key]
+    return {source:key,title:entry.title,id:x.path+' L'+x.line,version:entry.version!,url:entry.base!+x.path+'#L'+x.line}
+  }
+  function focus(ref:string,x:FocusNote|undefined,textual=false){
+    if(!x)return null
+    const id=book.book+' '+ref,v=rows[ref]
+    const evidence=cite(ref)
+    const apparatus=v.app.length?book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app[0]+(v.app.length>1?'-L'+v.app.at(-1):''):undefined
+    const citation=x.source?source(x.source,{path:x.path!,line:x.line!}):x.url?
+      {source:'uw',title:'1 John 5:7–8',id:'L27433',version:'c4cd0fa',url:x.url}:
+      {source:'edition',title:textual?'SBLGNT · apparatus':'SBLGNT',id,version:'8',url:(textual&&apparatus)||evidence.greek}
+    return {text:x.text,citation}
+  }
+  function scope(x:{start:string,end:string}){
+    return x.start+'-'+x.end.split(':')[1]
+  }
+  function libraryIndex(){
+    type Item={language:'km'|'en',range:string,title:string,text:string,citation:Source,focus?:string}
+    const byRef=new Map(keys.map(ref=>[ref,{referenceNotes:[] as Item[],practice:[] as {range:string,question:string,answer:string,citation:Source}[],background:[] as {title:string,text:string,citation:Source}[]}]))
+    function span(x:{start:string,end:string,focus?:string}){
+      if(x.focus)return [x.focus]
+      const [c,n]=x.start.split(':'),end=Number(x.end.split(':')[1])
+      return Array.from({length:end-Number(n)+1},(_,j)=>c+':'+(Number(n)+j))
+    }
+    for(const key of ['km_tn','en_tn'] as const)for(const x of h.library[key]){
+      const entry:Item={language:key==='km_tn'?'km':'en',range:scope(x),title:x.title,text:x.text,citation:source(key,x),focus:x.focus}
+      for(const r of span(x))byRef.get(r)!.referenceNotes.push(entry)
+    }
+    for(const x of h.library.km_tq){
+      const entry={range:scope(x),question:x.q,answer:x.a,citation:source('km_tq',x)}
+      for(const r of span(x))byRef.get(r)!.practice.push(entry)
+    }
+    for(const x of Object.values(h.library.km_tw)){
+      const entry={title:x.title,text:x.text,citation:source('km_tw',x)}
+      for(const r of x.refs)byRef.get(r)!.background.push(entry)
+    }
+    return byRef
+  }
+  let resources:ReturnType<typeof libraryIndex>|undefined
+  function comparison(ref:string){
+    const match=h.comparisons[ref]
+    if(!match)return null
+    const [i,other,j,kind]=match
+    function side(r:string,n:number){
+      const v=rows[r],w=v.g[n-1],link=wordLink(v,n)!
+      return {ref:r,position:n,form:w[0],lemma:w[2],morph:w[4],km:v.km.slice(link[0],link[1]),start:link[0],end:link[1],verse:v.km,source:cite(r).morphology}
+    }
+    return {kind,left:side(ref,i),right:side(other,j)}
+  }
   function studyGuide(ref:string){
     const chapter=h.chapters[ref.split(':')[0]]
     const entries=new Map<string,StudyItem & {positions:number[]}>()
@@ -97,11 +156,18 @@ export function createStudy(book:Book) {
     }
     const sections=(h.reading[ref]||[]).flatMap(id=>h.passages[id]?[h.passages[id]]:[])
     const passage=h.extras.filter(a=>a.refs.includes(ref)).sort((a,b)=>a.refs.length-b.refs.length)
-    return {translationNote:rows[ref].note,chapter,sections,parallels:h.parallels[ref]||[],passage,terms:[...entries.values()],
+    resources??=libraryIndex()
+    return {...resources.get(ref)!,insight:focus(ref,h.focusNotes[ref]),textual:focus(ref,h.textual[ref],true),comparison:comparison(ref),
+      translationNote:rows[ref].note,chapter,sections,parallels:h.parallels[ref]||[],passage,terms:[...entries.values()],
       reading:(h.reading[ref]||[]).map(id=>h.pointers[id])}
   }
   const positions=new Map<string,[string,number][]>()
-  const index=keys.map(ref=>{
+  for(const ref of keys)for(const [j,w] of rows[ref].g.entries())if(w[2]){
+    const l=w[2].normalize('NFC')
+    if(!positions.has(l))positions.set(l,[])
+    positions.get(l)!.push([ref,j+1])
+  }
+  function searchIndex(){return keys.map(ref=>{
     const v=rows[ref]
     const notes=[v.note,v.why,v.edit,v.decision,v.review,questions[ref]].filter(Boolean) as Pair[]
     // Prefer a verse's recorded explanation over a match in broader study material.
@@ -113,16 +179,18 @@ export function createStudy(book:Book) {
     if(chapter.range.split('-')[0]===ref)notes.push(chapter.text)
     if(chapter.quiz.range.split('-')[0]===ref)notes.push(chapter.quiz.question,chapter.quiz.answer)
     notes.push(...passage.map(item=>item.text),...terms.map(item=>item.text))
-    for(const [j,w] of v.g.entries())if(w[2]){
-      const l=w[2].normalize('NFC')
-      if(!positions.has(l))positions.set(l,[])
-      positions.get(l)!.push([ref,j+1])
-    }
-    return {ref,directEn,directKm,text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
+    for(const item of [guide.insight,guide.textual])if(item)notes.push(item.text)
+    const supplemental=guide.referenceNotes.filter(x=>x.focus===ref||x.range.split('-')[0]===ref)
+    const extraKm=[...supplemental.filter(x=>x.language==='km').map(x=>x.title+' '+x.text),
+      ...guide.practice.filter(x=>x.range.split('-')[0]===ref).map(x=>x.question+' '+x.answer),
+      ...guide.background.map(x=>x.title+' '+x.text)]
+    const extraEn=supplemental.filter(x=>x.language==='en').map(x=>x.title+' '+x.text)
+    return {ref,directEn,directKm,extraKm:compact(extraKm.join(" ")),extraEn:norm(extraEn.join(" ")),text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
       en:norm(notes.map(p=>p.en).join(' ')),
       mentioned:new Set(notes.flatMap(p=>(p.en.match(/[\u0370-\u03ff\u1f00-\u1fff]+/gu)||[]).flatMap(aliases))),
       greek:new Set(v.g.flatMap(w=>[...aliases(w[0]),...aliases(w[2]||'')]))}
-  })
+  })}
+  let index:ReturnType<typeof searchIndex>|undefined
   const stop=new Set('a an and are as he she him her we our us you my me your their his can was would could there here about explain text please bible tell that way between difference use used using say saying at be both by can did do does for from how i in is it john meaning mean of on or say says than that the this to translate translated translation was we what where which why word words you'.split(' '))
   function search(query:string,limit=6,offset=0) {
     const q=norm(query), flat=compact(query)
@@ -132,6 +200,7 @@ export function createStudy(book:Book) {
     const km=parts.join('').replace(/ហេតុអ្វីបានជា|ហេតុអ្វី|មានន័យថា|មានន័យអ្វី|ពាក្យ|ដូចម្តេច|យ៉ូហាន|បកប្រែ|តើ|ប្រើ|ថា|និង|ឬ/g,'')
     const grams=new Set<string>()
     for(let i=0;i<Math.min(km.length-2,48);i++)grams.add(km.slice(i,i+3))
+    index??=searchIndex()
     const hits=index.map(a=>{
       let score=0
       if(exact)score=a.ref===exact?100:0
@@ -140,6 +209,7 @@ export function createStudy(book:Book) {
         if(a.notes.includes(flat))score+=a.directKm.includes(flat)?34:22
         if(a.en.includes(q)&&!stop.has(q))score+=a.directEn.includes(q)?30:20
         if(a.greek.has(q))score+=60
+        if(!score&&flat.length>=3&&!stop.has(q)&&(a.extraKm.includes(flat)||a.extraEn.includes(q)))score+=8
         for(const t of tokens){
           if(a.greek.has(t)&&(!/^[a-z]+$/.test(t)||t.length>=4))score+=14
           if(a.mentioned.has(t))score+=18

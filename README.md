@@ -42,15 +42,22 @@ Include the book name or code with a reference, such as Luke 2:11 or 1CO.13.4. B
 | explain_translation | Inspect Khmer, Greek, decision fields, source lines and related verses |
 | study_word | Explain a one-based word position, see phrase alignments and page through lemma occurrences |
 | study_passage | Retrieve bilingual study material, discussion prompts, parallel passages, dictionary suggestions and credits |
+| lookup_dictionary | Search by Khmer, English, Greek form or Strong number. Supply an entry ID and optional book code for a paged concordance |
 | compare_readings | Compare the ULB, draft, earlier pilot editions where available and the Greek apparatus |
 | search_study | Find text, Greek forms or notes using keywords |
 | read_context | Read up to five verses before and after a verse |
 
 Read `khmerbible://john/method` and `khmerbible://john/credits` for scope and sources. Study links point to further reading. They do not establish that a particular resource informed a choice. John 5:4 and 7:53–8:11 are labeled separately as Robinson–Pierpont readings from the SBLGNT apparatus. They have no MorphGNT analysis here.
 
+## Dictionary and study sources
+
+Open [the dictionary](https://khmerbible.com/dictionary) from search, the study guide or a Greek word. There are 1,046 Khmer and 1,011 English translationWords articles. The two source editions have different coverage and wording. Only 166 Khmer articles have curated automatic links in the reader. The separate Greek index covers all 5,460 headwords with morphological data. Alternate passages without that analysis stay outside the concordance. Each result opens the exact position. Khmer frequency counts include only suggested direct links.
+
+The verse guide distinguishes bilingual draft insights, textual variants, questions, word comparisons and independently sourced notes. Check each source link and its range. A passage note can cover several verses. Definitions and background material cannot establish why a specific rendering was chosen.
+
 ## Local development
 
-Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json.
+Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json with dictionary.json in its parent directory.
 
 ```sh
 npm ci
@@ -61,8 +68,8 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Keep the 27 HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 27 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 28 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
 
-The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Omit the URL to check the offline files.
+The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

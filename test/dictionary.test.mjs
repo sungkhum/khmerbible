@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {codes,load,loadDictionary} from '../dist/artifacts.js'
+import {createDictionary} from '../dist/dictionary.js'
+import {createStudy} from '../dist/study.js'
+
+test('search, source articles, paging and every indexed Greek position',()=>{
+ const {manifest}=load(),d=loadDictionary(manifest),api=createDictionary(d)
+ assert(readFileSync('scripts/fetch-preview.mjs','utf8').includes("const expectedDictionary='"+manifest.dictionary.data+"'"))
+ assert.equal(api.search('','bible').total,1048)
+ assert.equal(Object.keys(d.km).length,1046)
+ assert.equal(Object.keys(d.en).length,1011)
+ assert.equal(api.search('','greek').total,5460)
+ for(const s of ['ជំនឿ','faith'])assert.equal(api.search(s,'bible').hits[0].id,'faith')
+ for(const s of ['λόγος','λογος','G3056','λόγου'])assert.equal(api.search(s,'greek').hits[0].id,'greek/λόγος')
+ assert.equal(api.lookup('__proto__'),null)
+ assert.equal(api.lookup('greek/toString'),null)
+ const logs=api.lookup('greek/λόγος',0,2,'JHN')
+ assert.deepEqual(logs.occurrences.map(o=>o.ref),['1:1','1:1'])
+ assert.deepEqual(api.lookup('greek/λόγος',1,1,'JHN').occurrences,[logs.occurrences[1]])
+ const rows=codes.map(c=>load(c).book.rows),seen=new Set()
+ for(const [lemma,x] of Object.entries(d.greek)){
+  assert(x.km&&x.gloss&&x.uses.length)
+  for(const [b,c,v,p,f] of x.uses){
+   const w=rows[b][c+':'+v].g[p-1]
+   assert.equal(w[2].normalize('NFC'),lemma)
+   assert.equal(w[0],x.forms[f])
+   seen.add([b,c,v,p].join('/'))
+  }
+ }
+ assert.equal(seen.size,137520)
+ for(const list of Object.values(d.links))for(const ref of list){
+  const [b,r]=ref.split(' ')
+  assert(rows[codes.indexOf(b)][r],ref)
+ }
+})
+
+test('each verse has focused study in both languages, independent of its translation note',()=>{
+ let insights=0,textual=0,comparisons=0,links=0,questions=0
+ for(const code of codes){
+  const {book}=load(code),study=createStudy(book)
+  questions+=book.helps.library.km_tq.length
+  for(const ref of Object.keys(book.rows)){
+   const g=study.studyGuide(ref)
+   if(g.insight)insights++
+   if(g.textual)textual++
+   if(g.comparison)comparisons++
+   links+=g.background.length
+   for(const l of ['km','en']){
+    assert(g.insight?.text[l]||g.textual?.text[l]||g.passage.some(x=>x.refs.length===1&&x.text[l])||
+      g.referenceNotes.some(x=>x.language===l&&(x.focus===ref||x.range===ref+'-'+ref.split(':')[1])),code+' '+ref+' '+l)
+   }
+   for(const x of g.referenceNotes){
+    if(x.focus)assert.equal(x.focus,ref)
+    assert.match(x.citation.url,/^https:.*#L\d+$/)
+   }
+  }
+ }
+ assert.deepEqual([insights,textual,comparisons,links,questions],[2416,70,4363,11563,3099])
+})

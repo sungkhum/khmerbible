@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 
 export async function exercise(url){
   const c=new Client({name:'study-check',version:'1.0'})
-  const transport=url?new StreamableHTTPClientTransport(new URL(url)):new StdioClientTransport({command:process.execPath,args:['dist/stdio.js']})
+  const transport=url?new StreamableHTTPClientTransport(new URL(url)):new StdioClientTransport({command:process.execPath,args:['dist/stdio.js'],...(process.env.STUDY_DIR?{env:{STUDY_DIR:process.env.STUDY_DIR}}:{})})
   try{
     await c.connect(transport)
     const tools=(await c.listTools()).tools
-    assert.equal(tools.length,7)
+    assert.equal(tools.length,8)
     assert(tools.every(t=>t.annotations.readOnlyHint&&t.outputSchema))
     async function call(name,args){
       const x=await c.callTool({name,arguments:args})
@@ -16,6 +16,13 @@ export async function exercise(url){
       assert.deepEqual(JSON.parse(x.content[0].text),x.structuredContent)
       return x.structuredContent.evidence
     }
+    const search=await call('lookup_dictionary',{query:'G3056'})
+    assert.equal(search.hits[0].id,'greek/λόγος')
+    const greek=await call('lookup_dictionary',{id:search.hits[0].id,book:'JHN',limit:1})
+    assert(greek.entry.km.includes('ព្រះបន្ទូល'))
+    assert.equal(greek.entry.occurrences[0].ref,'1:1')
+    const faith=await call('lookup_dictionary',{id:'faith'})
+    assert(faith.entry.km.body.length&&faith.entry.en.body.length)
     const a=await call('ask_translation',{question:'Does chosen mean anointed in John 1:34?'})
     assert.equal(a.record.focus.lemma,'ἐκλεκτός')
     assert(a.record.related.some(z=>z.ref==='1:41'))
@@ -54,6 +61,6 @@ export async function exercise(url){
     assert.match((await c.readResource({uri:'khmerbible://john/credits'})).contents[0].text,/Wycliffe/)
     assert.equal((await c.listPrompts()).prompts[0].name,'study_with_evidence')
     assert.match((await c.getPrompt({name:'study_with_evidence',arguments:{question:'How?'}})).messages[0].content.text,/ask_translation/)
-    console.log('Seven tools, resources and prompt verified',url||'stdio')
+    console.log('Eight tools, resources and prompt verified',url||'stdio')
   }finally{await c.close()}
 }

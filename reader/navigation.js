@@ -137,6 +137,11 @@ function searchRows(){
  if(!searchIndex)searchIndex=Object.entries(rows).map(([r,v])=>[r,normalize(v.km),normalize((v.g||[]).map(w=>w[0]).join(' ')),normalize((v.g||[]).map(w=>w[2]).join(' '))])
  return searchIndex
 }
+function dictionaryLink(id,label){
+ const a=el('a',label,'guideButton')
+ a.href=(location.protocol==='file:'?'dictionary.html':'/dictionary')+(id?'#'+encodeURIComponent(id).replace('%2F','/'):'')
+ return a
+}
 function find(){
  let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
  box.id='results'
@@ -152,7 +157,7 @@ function find(){
     else box.append(el('p','រកឃើញ ០ ខ','mini'))
     return
    }
-   if(!term){box.append(el('p','ខសម្រាប់សិក្សា','minor'));for(let r of ['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
+   if(!term){box.append(dictionaryLink('','វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'),el('p','ខសម្រាប់សិក្សា','minor'));for(let r of ['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
    const numOnly=/^[0-9]+(:[0-9]+)?$/.test(term)
    let hits=searchRows().filter(([r,...texts])=>numOnly?(r===term||r===term+':1'):texts.some(t=>t.includes(term)))
    box.append(el('div','រកឃើញ '+num(hits.length)+' ខ','mini'))
