@@ -30,7 +30,8 @@ for(const [ref,v] of Object.entries(book.rows)){
   const linked=new Set<number>()
   for(const [a,b,i] of v.wordLinks){
     assert([a,b,i].every(Number.isInteger)&&end<=a&&a<b&&b<=v.km.length,ref)
-    assert(!linked.has(i)&&v.g[i-1]?.[2],ref)
+    // Alternate readings have attested forms but may lack morphology.
+    assert(!linked.has(i)&&v.g[i-1]?.[0]&&(v.g[i-1][2]||v.alternate),ref)
     const groups=v.p.filter(g=>g[2].includes(i))
     assert(groups.length===1&&groups[0][0]<=a&&b<=groups[0][1],ref)
     assert(/^[ក-ឳ][ក-៓]*$/u.test(v.km.slice(a,b))&&v.km[a-1]!=='្'&&v.km[b-1]!=='្'&&!/[\u17b4-\u17d3\u200c\u200d]/u.test(v.km[b]||''),ref)

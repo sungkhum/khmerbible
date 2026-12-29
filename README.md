@@ -8,7 +8,7 @@ A Khmer-first reader and read-only Model Context Protocol server. The current pu
 
 ## Greek word links
 
-Select [Abraham in Matthew 1:1](https://khmerbible.com/MAT#1:1/word/8) or tap the Khmer name to follow the link in either direction. Draft word and compound suggestions come from Khmer segmentation and a Greek–Khmer term list constrained to the original phrase. Other Greek positions retain phrase-level highlighting. A highlight alone cannot establish a meaning or a translation decision.
+Select [Abraham in Matthew 1:1](https://khmerbible.com/MAT#1:1/word/8) or tap the Khmer name to follow the link in either direction. Draft word and compound links come from an agent-assisted pass over all 27 books. The pass uses Khmer segmentation, Greek forms and grammar, contextual rules and targeted review. The reader retains the original phrase wherever a narrower link is uncertain. A highlight alone cannot establish a meaning or a translation decision.
 
 ## Ask a question
 
@@ -42,6 +42,6 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Navigation between books requires the server. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v2 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Navigation between books requires the server. Deploy the 27 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

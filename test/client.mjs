@@ -34,6 +34,8 @@ export async function exercise(url){
     const abraham=await call('study_word',{reference:'Matthew 1:1',position:8})
     assert.deepEqual(abraham.word.khmer,['អប្រាហាំ'])
     assert.match(abraham.word.contextPhrases[0],/ពូជពង្ស/)
+    const peter=await call('study_word',{reference:'Luke 22:32',position:5})
+    assert.deepEqual(peter.word.khmer,['អ្នកផ្ទាល់'])
     const romans=await call('ask_translation',{question:'What does Romans 8:1 say?'})
     assert.match(romans.record.citation.reader,/\/ROM#8:1\//)
     assert.equal((await call('explain_translation',{reference:'១ យ៉ូហាន ១:១'})).citation.book,'1JN')
