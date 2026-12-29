@@ -55,7 +55,7 @@ function choose(step){
   for(const [key,text] of [['book','កណ្ឌ'],['chapter','ជំពូក'],['verse','ខ']]){
    steps.append(on(btn(text,()=>page(key)),step===key))
   }
-  $('navTitle').textContent=step==='book'?'សញ្ញាថ្មី':step==='recent'?'ខគម្ពីរថ្មីៗ':label(code,step==='verse'?c:'')
+  $('navTitle').textContent=step==='book'?'កណ្ឌគម្ពីរ':step==='recent'?'ខគម្ពីរថ្មីៗ':label(code,step==='verse'?c:'')
   read.hidden=step==='book'||step==='recent'
   read.textContent='អាន '+label(code,c)
   read.append(icon('right'))
@@ -131,7 +131,7 @@ function modal(name){
  $('panel').scrollTop=0;return $('panel')
 }
 function dismiss(){$('modal').close()}
-const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200d\s]/g,'').replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[០-៩]/g,c=>c.charCodeAt(0)-6112).toLowerCase().replaceAll('ς','σ')
+const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u200b-\u200d\s]/g,'').replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[០-៩]/g,c=>c.charCodeAt(0)-6112).toLowerCase().replaceAll('ς','σ')
 let searchIndex
 function searchRows(){
  if(!searchIndex)searchIndex=Object.entries(rows).map(([r,v])=>[r,normalize(v.km),normalize((v.g||[]).map(w=>w[0]).join(' ')),normalize((v.g||[]).map(w=>w[2]).join(' '))])
@@ -145,7 +145,7 @@ function dictionaryLink(id,label){
 function find(){
  let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
  box.id='results'
- q.type='search';q.id='query';q.placeholder=book.title+' ១:១ · ពន្លឺ · λόγος';q.ariaLabel='ស្វែងរក'
+ q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(isHebrew?' ១:១ · רות':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
  p.append(q,box);q.focus()
  function results(){
    const target=study.target(q.value)
@@ -157,13 +157,19 @@ function find(){
     else box.append(el('p','រកឃើញ ០ ខ','mini'))
     return
    }
-   if(!term){box.append(dictionaryLink('','វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'),el('p','ខសម្រាប់សិក្សា','minor'));for(let r of ['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
+   if(!term){box.append(dictionaryLink('',dictionaryTitle),el('p','ខសម្រាប់សិក្សា','minor'));for(let r of isHebrew?['1:1','1:16','2:12','3:9','4:17']:['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
+   // Unprefixed numbers are chapter references. An OSHB code is an exact word lookup.
+   const code=isHebrew&&term.match(/^oshb(\d+[a-z+]?|[a-z])$/)?.[1]
    const numOnly=/^[0-9]+(:[0-9]+)?$/.test(term)
-   let hits=searchRows().filter(([r,...texts])=>numOnly?(r===term||r===term+':1'):texts.some(t=>t.includes(term)))
+   const matchesCode=w=>normalize(w[2])===code
+   const hits=searchRows().filter(([r,...texts])=>{
+    if(code)return rows[r].g?.some(matchesCode)
+    return numOnly?(r===term||r===term+':1'):texts.some(t=>t.includes(term))
+   })
    box.append(el('div','រកឃើញ '+num(hits.length)+' ខ','mini'))
    let i=0,more=btn('បង្ហាញបន្ថែម',add,'quiet')
    function add(){more.remove();for(let k=0;k<30&&i<hits.length;k++,i++){
-    let r=hits[i][0],v=rows[r],j=(v.g||[]).findIndex(w=>[w[0],w[2]].some(t=>t&&normalize(t).includes(term)))
+    let r=hits[i][0],v=rows[r],j=(v.g||[]).findIndex(code?matchesCode:w=>[w[0],w[2]].some(t=>t&&normalize(t).includes(term)))
     box.append(reference(r,v.km,()=>{dismiss();go(r,j>=0?'word':'notes',j>=0?j+1:v.focus)}))
    }if(i<hits.length)box.append(more)}
    add()
@@ -214,7 +220,7 @@ function go(r,t='notes',i=rows[r]?.focus,scroll=true,remember=true){
  let c=+r.split(':')[0]
  if(chapter!==c)drawChapter(c)
  show(true);light();render();route()
- if(scroll||mobile.matches)reveal()
+ if(scroll||mobile.matches||isHebrew&&tab==='word')reveal()
 }
 function jump(c){
  if(c<1||c>chapters.length){

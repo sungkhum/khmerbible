@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 const root=resolve(__dirname,'..')
 const asset=file=>readFileSync(resolve(root,file))
-const {catalog}=JSON.parse(asset('bundle/JHN.json'))
+const {catalog}=JSON.parse(asset('input/nt/JHN.json'))
 
 // Each half of the open book is a stack of individually lit leaves.
 function pages(side){
@@ -49,6 +49,7 @@ const design=`<!doctype html><html lang="km"><meta charset="utf-8">
   await page.setContent(design)
   await page.evaluate(()=>document.fonts.ready)
   for(const [code,meta] of Object.entries(catalog)){
+   if(process.argv[2]&&process.argv[2]!==code)continue
    const home=code==='JHN'
    await page.evaluate(({home,meta})=>{
     const title=document.querySelector('h1')

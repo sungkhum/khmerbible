@@ -5,6 +5,7 @@ const num=x=>String(x).replace(/\d/g,c=>'០១២៣៤៥៦៧៨៩'[c])
 const node=(tag,s,cls)=>{const e=document.createElement(tag);if(s)e.textContent=s;if(cls)e.className=cls;return e}
 const button=(s,fn)=>{const b=node('button',s);b.onclick=fn;return b}
 const link=(s,u)=>{const a=node('a',s);a.href=u;return a}
+const hebrew=s=>Object.assign(node('bdi',s),{lang:'he',dir:'rtl'})
 const key=id=>'#'+encodeURIComponent(id).replace('%2F','/')
 const path=(code,ref,pos)=> (location.protocol==='file:'?code+'.html':'/'+(code==='JHN'?'':code))+'#'+ref+(pos?'/word/'+pos:'/guide')
 const phone=matchMedia('(max-width:740px)')
@@ -33,7 +34,9 @@ function results(){
    const a=link('',key(x.id))
    a.dataset.key=x.id
    a.setAttribute('aria-current',String(x.id===shown))
-   a.append(node('b',x.title),node('small',x.subtitle))
+   const title=node('b')
+   title.append(x.category==='hebrew'?hebrew(x.title):x.title)
+   a.append(title,node('small',x.subtitle))
    a.onclick=()=>{active=a;if(location.hash===a.hash)openEntry(x.id)}
    list.append(a)
   }
@@ -84,9 +87,12 @@ function referenceList(box,id){
  function more(){
   const x=api.lookup(id,offset,30,picker.value)
   if(!x.total)return
-  heading.textContent=(greek?'ការប្រើពាក្យនេះក្នុងសញ្ញាថ្មី':'ខគម្ពីរសម្រាប់សិក្សា')+' · '+num(x.total)
-  if(greek)for(const {book,ref,position,form} of x.occurrences){
-   refs.append(link(d.books[book]+' '+num(ref)+' · '+form+' · ទី'+num(position),path(book,ref,position)))
+  heading.textContent=(greek?'ការប្រើពាក្យនេះក្នុងសញ្ញាថ្មី':x.type==='hebrew'?'ការប្រើពាក្យនេះក្នុងកណ្ឌ'+d.books.RUT:'ខគម្ពីរសម្រាប់សិក្សា')+' · '+num(x.total)
+  if(x.type!=='topic')for(const {book,ref,position,form} of x.occurrences){
+   const a=link('',path(book,ref,position)),label=node('span')
+   label.append(d.books[book]+' '+num(ref)+' · ',greek?form:hebrew(form),' · ទី'+num(position))
+   a.append(label)
+   refs.append(a)
   }
   else for(const ref of x.references){
    const [c,r]=ref.split(' ')
@@ -116,21 +122,36 @@ function openEntry(id,move=true){
   paragraphs(box,x.en,'en')
   referenceList(box,id)
  }else{
-  box.append(node('div','ពាក្យដើមក្រិក'+(x.strong?' · '+x.strong:''),'label'),node('h2',x.lemma),node('p',x.km))
+  const isHebrew=x.type==='hebrew'
+  const title=node('h2')
+  title.append(isHebrew?hebrew(x.lemma):x.lemma)
+  const label=isHebrew?'ពាក្យហេព្រើរ · OSHB '+x.code:'ពាក្យដើមក្រិក'+(x.strong?' · '+x.strong:'')
+  box.append(node('div',label,'label'),title,node('p',x.km))
   const english=node('p',x.gloss);english.lang='en';box.append(english)
-  box.append(node('small',x.source+' · '+x.id))
+  if(isHebrew){
+   box.append(node('small','សេចក្ដីព្រាងនេះបង្ហាញន័យតាមបរិបទក្នុងកណ្ឌ'+d.books.RUT+'។ ពាក្យដែលមានលេខសម្គាល់ OSHB ដូចគ្នាត្រូវបានដាក់ជាក្រុម។ ចំណងជើងបង្ហាញទម្រង់ដំបូងដែលឃើញក្នុងកណ្ឌនេះ។'))
+  }else box.append(node('small',x.source+' · '+x.id))
   if(x.renderings.length){
    box.append(node('h3','សេចក្ដីប្រែខ្មែរដែលភ្ជាប់ជាញឹកញាប់'),node('p',x.renderings.map(([s,n])=>s+' ('+num(n)+')').join(' · ')),node('small','រាប់តែពាក្យដែលភ្ជាប់ដោយផ្ទាល់។ សូមអានបរិបទដើម្បីយល់ន័យក្នុងខនីមួយៗ។'))
   }
   const forms=node('details')
-  forms.append(node('summary','ទម្រង់ពាក្យ · '+num(x.forms.length)),node('p',x.forms.join(' · ')))
+  const spellings=node('p',x.forms.join(' · '))
+  if(isHebrew)Object.assign(spellings,{lang:'he',dir:'rtl'})
+  forms.append(node('summary','ទម្រង់ពាក្យ · '+num(x.forms.length)),spellings)
   box.append(forms)
   referenceList(box,id)
  }
  const footer=node('footer')
- footer.append(node('p','សេចក្ដីព្រាងសម្រាប់សិក្សា។ ប្រភពខ្មែរ និងអង់គ្លេសមានការកែសម្រួល ហើយអាចខុសគ្នា។ សេចក្ដីពន្យល់ត្រូវការការពិនិត្យបន្ថែម។'))
- footer.append(node('p','Wycliffe Associates Inc. · Door43 World Missions Community. Original work available at https://door43.org/. Adapted and normalized for this draft. No endorsement implied.'))
- footer.append(link('CC BY-SA 4.0 ↗','https://creativecommons.org/licenses/by-sa/4.0/'),link('Dodson · public domain ↗',d.lexSources.Dodson.base),link('UBS · CC BY-SA 4.0 ↗',d.lexSources.UBS.base),node('p',d.ubsCredit),link('SBLGNT · Michael W. Holmes ↗','https://sblgnt.com/'),link('MorphGNT · James Tauber and contributors ↗',d.morph),link('CC BY-SA 3.0 ↗','https://creativecommons.org/licenses/by-sa/3.0/'))
+ if(x?.type==='hebrew'){
+  const note=node('p','Draft contextual glosses for Ruth, grouped by the final OSHB code. The heading shows the first written form in Ruth. Read each verse for its sense.')
+  note.lang='en'
+  footer.append(note,link('Open Scriptures Hebrew Bible · WLC ↗',x.source),link('OSHB · CC BY 4.0 ↗','https://creativecommons.org/licenses/by/4.0/'),
+   link('Khmer ULB 12.1 · Wycliffe Associates and contributors ↗','https://content.bibletranslationtools.org/WA-Catalog/km_ulb'),link('Revised Khmer draft · CC BY-SA 4.0 ↗','https://creativecommons.org/licenses/by-sa/4.0/'))
+ }else{
+  footer.append(node('p','សេចក្ដីព្រាងសម្រាប់សិក្សា។ ប្រភពខ្មែរ និងអង់គ្លេសមានការកែសម្រួល ហើយអាចខុសគ្នា។ សេចក្ដីពន្យល់ត្រូវការការពិនិត្យបន្ថែម។'))
+  footer.append(node('p','Wycliffe Associates Inc. · Door43 World Missions Community. Original work available at https://door43.org/. Adapted and normalized for this draft. No endorsement implied.'))
+  footer.append(link('CC BY-SA 4.0 ↗','https://creativecommons.org/licenses/by-sa/4.0/'),link('Dodson · public domain ↗',d.lexSources.Dodson.base),link('UBS · CC BY-SA 4.0 ↗',d.lexSources.UBS.base),node('p',d.ubsCredit),link('SBLGNT · Michael W. Holmes ↗','https://sblgnt.com/'),link('MorphGNT · James Tauber and contributors ↗',d.morph),link('CC BY-SA 3.0 ↗','https://creativecommons.org/licenses/by-sa/3.0/'))
+ }
  box.append(footer)
  entry.replaceChildren(box)
  shown=id

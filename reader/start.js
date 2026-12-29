@@ -1,7 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id)
 const mobile=matchMedia('(max-width:820px)'), num=x=>String(x).replace(/\d/g,c=>'០១២៣៤៥៦៧៨៩'[c]),addr=r=>book.title+' '+num(r)
-const codes=Object.keys(book.catalog),bookIndex=codes.indexOf(book.book)
+const isHebrew=book.language==='he',languageName=isHebrew?'ហេព្រើរ':'ក្រិក'
+const dictionaryTitle=isHebrew?'វចនានុក្រមព្រះគម្ពីរ និងពាក្យហេព្រើរ ›':'វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'
+// The catalog keeps its stable export order. Read the Old Testament first.
+const codes=Object.keys(book.catalog).sort((a,b)=>Number(b==='RUT')-Number(a==='RUT')),bookIndex=codes.indexOf(book.book)
+$('search').ariaLabel='ស្វែងរកខគម្ពីរ ឬពាក្យ'+languageName
+$('parallel').ariaLabel='អានអត្ថបទ'+languageName+'ស្របគ្នា'
 const bookURL=(code,ref='1:1')=>(location.protocol==='file:'?code+'.html':'/'+(code==='JHN'?'':code))+'#'+ref
 const savedKey=book.book==='JHN'?'saved':'saved.'+book.book
 const paths={
@@ -38,8 +43,23 @@ function appearance(){
  $('theme').replaceChildren(icon(dark?'sun':'moon'))
 }
 const chapters=Array.from({length:book.catalog[book.book].chapters},(_,i)=>i+1)
-const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសាក្រិក',links:'ខពាក់ព័ន្ធ',source:'ប្រភព',ask:'សួរ'}
+const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសា'+languageName,links:'ខពាក់ព័ន្ធ',source:'ប្រភព',ask:'សួរ'}
+// A verse can fill several screens above the mobile study sheet. Follow
+// just the linked Khmer span, leaving the viewport alone when it fits.
+function revealHebrewLink(){
+ if(!isHebrew||tab!=='word'||!openStudy||!ready)return false
+ const target=$('v'+current).querySelector('.passage .chosen')
+ if(!target)return false
+ const pane=$('reading'),bounds=pane.getBoundingClientRect(),rect=target.getBoundingClientRect()
+ const top=bounds.top+(mobile.matches?0:pane.querySelector('nav').offsetHeight)
+ if(bounds.bottom<=top)return true
+ if(rect.top<top&&rect.bottom>=bounds.bottom)return true
+ if(rect.top<top)pane.scrollTop+=rect.top-top-10
+ else if(rect.bottom>bounds.bottom)pane.scrollTop+=Math.min(rect.bottom-bounds.bottom+10,rect.top-top)
+ return true
+}
 function reveal(top=false){
+ if(!top&&revealHebrewLink())return
  let p=$('reading'),n=$('v'+current),a=n.getBoundingClientRect(),b=p.getBoundingClientRect()
  if(!top&&+current.split(':')[1]===1&&!mobile.matches&&p.scrollTop===0)return
  const inset=mobile.matches?12:80
@@ -84,7 +104,7 @@ function drawChapter(c,verses=rows){
   if(ready)linkPassage(p,v,r)
   else p.append(v.km)
   line.append(number,p);$('text').append(line)
-  if(parallel){let g=el('div',undefined,'gline');greek(g,r);p.append(g)}
+  if(parallel){let g=el('div',undefined,'gline');originalText(g,r);p.append(g)}
  }
  $('foot').replaceChildren()
  for(let j of [c-1,c+1])if(j>0&&j<=chapters.length)$('foot').append(btn('ជំពូកទី'+num(j),()=>jump(j),'',j<c?'left':'right'))
@@ -110,7 +130,7 @@ function selectionFromHash(){
  selectTab()
 }
 for(const [key,label] of Object.entries(tabLabels)){
- const button=btn(label,()=>{tab=key;render();route()})
+ const button=btn(label,()=>{tab=key;render();route();revealHebrewLink()})
  button.dataset.tab=key
  $('tabs').append(button)
 }

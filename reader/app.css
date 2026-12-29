@@ -152,6 +152,10 @@ code{display:block;font:12px/1.7 ui-monospace,monospace;overflow-wrap:anywhere;c
 #star[aria-pressed=true] svg,.num.stored svg{fill:currentColor}
 .quiet{padding:4px 0;font-weight:600;color:var(--blue);font-size:15px}
 .gr{font:21px/1.65 Georgia,serif}
+.hebrew{text-align:start}
+.hebrew .word,.gr[lang=he],.wordcard .gr[lang=he],.qWord .gr[lang=he]{font-family:"Times New Roman",serif;line-height:1.85}
+.hebrew .word{min-width:36px;margin:0 0 5px 2px}
+.hebrew .word:active{background:var(--wash)}
 dialog{overscroll-behavior:contain;color:var(--ink);background:var(--paper);border:none;border-radius:19px;box-shadow:0 16px 62px #101f4640;width:min(560px,94vw);padding:0}
 dialog::backdrop{background:#0e1a3580;backdrop-filter:blur(3px)}
 dialog>.bar{padding:0 22px;border-bottom:1px solid var(--line)}

@@ -1,0 +1,50 @@
+// Exercise real public Hebrew positions in the online or standalone reader.
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+const url=process.argv[2]?process.argv[2]+'/RUT':pathToFileURL('bundle/RUT.html').href
+async function check(browser,width,colorScheme){
+ const touch=width<821
+ const page=await browser.newPage({viewport:{width,height:850},isMobile:touch,hasTouch:touch,colorScheme,reducedMotion:touch?'reduce':'no-preference'})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(6000)
+ const choose=async el=>touch?el.tap():el.press('Enter')
+ const fits=async()=>assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#detail,#detail section,.hebrew,.verse.current')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.className)),[])
+ await page.addInitScript(()=>{localStorage.setItem('jn8.scale','6');localStorage.setItem('jn8.lang','"both"')})
+ await page.goto(url+'#1:16/word/17')
+ await page.evaluate(()=>document.fonts.ready)
+ assert.equal(await page.locator('#detail .hebrew').first().getAttribute('dir'),'rtl')
+ assert.equal(await page.locator('.verse.current .chosen').innerText(),'ជនជាតិ')
+ assert.equal(await page.locator('.verse.current .gramChosen').innerText(),'របស់')
+ await choose(page.locator('#detail [data-g="1:16/19"]'))
+ assert.equal(await page.locator('.verse.current .chosen').innerText(),'ព្រះជាម្ចាស់')
+ await fits()
+ if(process.env.RUTH_SCREENSHOTS)await page.screenshot({path:'/tmp/rut-'+width+colorScheme+'.png'})
+ await choose(page.locator('#tabs [data-tab=guide]'))
+ await page.locator('.studyPassage .exercise summary').click()
+ for(const lang of ['km','en'])assert(await page.locator('.exercise details p[lang='+lang+']').isVisible())
+ await fits()
+ await choose(page.locator('#tabs [data-tab=notes]'))
+ for(const name of ['EN','ខ្មែរ','ទាំងពីរ'])await page.getByRole('button',{name,exact:true}).first().click()
+ await page.goto(url+'#4:5/source/13')
+ await page.reload()
+ assert.match(await page.locator('#detail').innerText(),/OSHB/)
+ assert.ok(await page.locator('#detail a[href*="Ruth.xml#L"]').count())
+ await fits()
+ await page.goto(url+'#1:1/word/10')
+ await page.reload()
+ const link=page.locator('#detail a[href*="hebrew/1035%2B"]')
+ await link.click()
+ await page.waitForSelector('#entry h2')
+ assert.match(await page.locator('#entry').innerText(),/1035\+/)
+ await fits()
+ assert.deepEqual(errors,[])
+ await page.close()
+ console.log('Ruth passed',width,colorScheme)
+}
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ try{for(const width of [390,1280,320])for(const scheme of ['dark','light'])await check(browser,width,scheme)}
+ finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

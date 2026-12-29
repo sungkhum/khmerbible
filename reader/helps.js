@@ -35,7 +35,7 @@ function dictionaryCard(parent,item,i){
  parent.append(term)
 }
 function showRange(box,range){
- const [start,end]=range.split('-'),label=addr(start)+(start.split(':')[1]===end?'':'–'+num(end))
+ const [start,end]=range.split('-'),label=addr(start)+(!end||start.split(':')[1]===end?'':'–'+num(end))
  box.append(btn(label,()=>go(start,'notes'),'quiet','book'))
 }
 function parallelSection(parallels){
@@ -53,6 +53,11 @@ function parallelSection(parallels){
  if(parallels.some(p=>!data.catalog[p.code]))box.append(el('small',lang==='en'?'Old Testament references follow UBS numbering.':'លេខខគម្ពីរសញ្ញាចាស់យោងតាម UBS។'))
  for(const source of sources.values())provider(box,source)
 }
+function answerFold(item){
+ const answer=fold(lang==='en'?'Show answer':'មើលចម្លើយ')
+ pair(answer,item.answer)
+ return answer
+}
 function passageStudy(item){
  const en=lang==='en',box=block(en?'This passage':'បទគម្ពីរនេះ','book')
  box.classList.add('studyPassage')
@@ -61,10 +66,15 @@ function passageStudy(item){
  const prompt=el('div',undefined,'exercise')
  prompt.append(el('strong',en?'For discussion':'សំណួរពិភាក្សា'))
  pair(prompt,item.question)
+ if(item.answer)prompt.append(answerFold(item))
  box.append(prompt)
  provider(box,item.citation)
- const order=Object.values(data.helps.passages).sort((a,b)=>refs.indexOf(a.range.split('-')[0])-refs.indexOf(b.range.split('-')[0]))
- const idx=order.indexOf(item),nav=el('div',undefined,'row')
+ // Ruth indexes the same passage under each of its verses.
+ const passages=Object.values(data.helps.passages)
+ const unique=isHebrew?[...new Map(passages.map(p=>[p.range,p])).values()]:passages
+ const order=unique.sort((a,b)=>refs.indexOf(a.range.split('-')[0])-refs.indexOf(b.range.split('-')[0]))
+ const idx=isHebrew?order.findIndex(p=>p.range===item.range):order.indexOf(item)
+ const nav=el('div',undefined,'row')
  for(const step of [-1,1]){
   const next=order[idx+step]
   if(!next)continue
@@ -164,7 +174,7 @@ function guidePanel(){
  const intro=block(),bar=el('div',undefined,'row')
  bar.append(title(en?'Study guide':'ជំនួយសិក្សា','study'),langs())
  intro.append(bar,el('small',en?'Draft · adapted study resources':'សេចក្ដីព្រាង · ឯកសារសិក្សាដែលបានកែសម្រួល'))
- intro.append(dictionaryLink('',en?'Bible dictionary and Greek concordance ›':'វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'))
+ intro.append(dictionaryLink('',en?(isHebrew?'Bible dictionary and Hebrew concordance ›':'Bible dictionary and Greek concordance ›'):dictionaryTitle))
  contextStudy(guide)
  if(!guide.insight&&!guide.textual&&!passage.some(item=>item.refs.length===1)){
   const verse=block(en?'Translation note':'កំណត់សម្គាល់នៃការបកប្រែ','light')
@@ -190,6 +200,25 @@ function guidePanel(){
   box.append(el('small',en?'Possible senses and background. Compare each with its context.':'ន័យដែលអាចមាន និងបរិបទ។ សូមផ្ទៀងផ្ទាត់នឹងខគម្ពីរនេះ។'))
   for(const item of terms)dictionaryCard(box,item,item.positions[0])
  }
+ if(guide.senses?.length){
+  const box=block(en?'Words in this verse':'ពាក្យក្នុងខនេះ','search')
+  for(const item of guide.senses){
+   const term=el('div',undefined,'sense'),head=el('div',undefined,'senseHead')
+   const start=item.positions[0]
+   const b=btn('',()=>go(current,'word',start,false),'quiet','arrow')
+   b.append(originalForm(item.positions.map(i=>rows[current].g[i-1][0]).join(' ')),el('span',item.khmer))
+   head.append(b);term.append(head)
+   pair(term,item.sense);box.append(term)
+  }
+ }
+ if(chapter)chapterStudy(chapter,sections)
+ if(reading.length){
+  const box=block(en?'Further reading in English':'អានបន្ថែមជាភាសាអង់គ្លេស','link')
+  for(const item of reading)box.append(link(data.helps.credits[item.source].title+' · '+item.title+' ↗',item.url))
+ }
+}
+function chapterStudy(chapter,sections){
+ const en=lang==='en'
  const section=block(en?'Chapter study':'សិក្សាជំពូកនេះ','book')
  const more=fold(en?'Chapter reflection':'ពិចារណាអំពីជំពូកនេះ')
  more.open=!sections.some(x=>x.citation.id===chapter.citation.id)
@@ -201,13 +230,7 @@ function guidePanel(){
  exercise.append(el('strong',en?'Check your understanding':'សាកល្បងឆ្លើយ'))
  showRange(exercise,quiz.range)
  pair(exercise,quiz.question)
- const answer=fold(en?'Show answer':'មើលចម្លើយ')
- pair(answer,quiz.answer)
- exercise.append(answer)
+ exercise.append(answerFold(quiz))
  provider(exercise,quiz.citation)
  section.append(exercise)
- if(reading.length){
-  const box=block(en?'Further reading in English':'អានបន្ថែមជាភាសាអង់គ្លេស','link')
-  for(const item of reading)box.append(link(data.helps.credits[item.source].title+' · '+item.title+' ↗',item.url))
- }
 }

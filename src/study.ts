@@ -1,6 +1,6 @@
 type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
-type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'
+type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'|'other'
 type Verse = {
   grammarNotes?:Record<string,Pair>,
   grammarLinks:[number,number,number[],GrammarKind][],
@@ -9,6 +9,8 @@ type Verse = {
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
   ulb:string, line:number, history?:Record<string,string>, links:[string,string,number][],
+  readings?:{written:string,read:string}[], supplied?:{start:number,marker:string,reason:Pair}[],
+  issues?:{alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
 type Source={source:string,id:string,title:string,version:string,url:string}
@@ -23,7 +25,7 @@ type Helps={
   focusNotes:Record<string,FocusNote>
   textual:Record<string,FocusNote>
   comparisons:Record<string,[number,string,number,'different'|'shared'|'repeat'|'address']>
-  passages:Record<string,StudyItem & {range:string,question:Pair}>
+  passages:Record<string,StudyItem & {range:string,question:Pair,answer?:Pair}>
   parallels:Record<string,{code:string,range:string,start:string,title:string,citation:Source}[]>
   chapters:Record<string,StudyItem & {range:string,quiz:{question:Pair,answer:Pair,range:string,citation:Source}}>
   extras:{refs:string[],range:string,text:Pair,citations:Source[]}[]
@@ -39,17 +41,20 @@ export type Book = {
   catalog:Record<string,{title:string,name:string,abbr:string,chapters:number,verses:number}>,
   rows:Record<string,Verse>, terms:Record<string,string>, lex:Record<string,[number,string]>,
   resources:Record<string,{base:string,title:string}>, ulb:{url:string,commit:string,file:string},
+  language?:'he'|'grc', hebrew?:string, hebrewGloss?:Record<string,string>,
   greek:string, credits:string, extra:Record<string,{url:string, words:string[],label:string}>
 }
 
 // Keep this factory self-contained. The browser and the MCP tools use the same code.
 export function createStudy(book:Book) {
   const {rows}=book
+  const hebrew=book.language==='he'
   const keys=Object.keys(rows)
   const has=(r:string)=>Object.hasOwn(rows,r)
   const digits=(s:string)=>s.replace(/[០-៩]/g,c=>String(c.charCodeAt(0)-6112))
   const norm=(s:string)=>digits(s).normalize('NFD').toLowerCase()
-    .replace(/[\u0300-\u036f\u200b-\u200d]/gu,'').replaceAll('ς','σ')
+    .replace(/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u200b-\u200d]/gu,'')
+    .replace(/([א-ת])\/(?=[א-ת])/gu,'$1').replaceAll('ς','σ')
     .replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
   const compact=(s:string)=>norm(s).replaceAll(' ','')
   const names=Object.entries(book.catalog).flatMap(([code,m])=>[code,m.title,m.name,m.abbr].map(n=>[code,digits(n).toLowerCase().replace(/\s/g,'')])).sort((a,b)=>b[1].length-a[1].length)
@@ -74,7 +79,7 @@ export function createStudy(book:Book) {
     const t=target(text)
     return t?.code===book.book&&has(t.ref)?t.ref:null
   }
-  const basis=(v:Verse)=>v.alternate?v.alternate+' apparatus':v.bracketed||'SBLGNT'
+  const basis=(v:Verse)=>hebrew?'WLC · OSHB':v.alternate?v.alternate+' apparatus':v.bracketed||'SBLGNT'
   const questions:Record<string,Pair>=book.book!=='JHN'?{}:{
     '1:1':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «គង់នៅស្រាប់ហើយ»?',en:'Why say the Word already existed?'},
     '1:18':{km:'ហេតុអ្វីបានជាប្រើទាំង «ព្រះបុត្រា» និង «ព្រះជាម្ចាស់»?',en:'Why do we read both “Son” and “God”?'},
@@ -104,6 +109,7 @@ export function createStudy(book:Book) {
     if(!x)return null
     const id=book.book+' '+ref,v=rows[ref]
     const evidence=cite(ref)
+    if(hebrew)return {text:x.text,citation:{source:'edition',title:basis(v),id,version:'8',url:evidence.hebrew!}}
     const apparatus=v.app.length?book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app[0]+(v.app.length>1?'-L'+v.app.at(-1):''):undefined
     const citation=x.source?source(x.source,{path:x.path!,line:x.line!}):x.url?
       {source:'uw',title:'1 John 5:7–8',id:'L27433',version:'c4cd0fa',url:x.url}:
@@ -154,10 +160,10 @@ export function createStudy(book:Book) {
       item.positions.push(Number(pos))
       entries.set(id,item)
     }
-    const sections=(h.reading[ref]||[]).flatMap(id=>h.passages[id]?[h.passages[id]]:[])
+    const sections=hebrew?[h.passages[ref]]:(h.reading[ref]||[]).flatMap(id=>h.passages[id]?[h.passages[id]]:[])
     const passage=h.extras.filter(a=>a.refs.includes(ref)).sort((a,b)=>a.refs.length-b.refs.length)
     resources??=libraryIndex()
-    return {...resources.get(ref)!,insight:focus(ref,h.focusNotes[ref]),textual:focus(ref,h.textual[ref],true),comparison:comparison(ref),
+    return {...resources.get(ref)!,senses:rows[ref].senses,insight:focus(ref,h.focusNotes[ref]),textual:focus(ref,h.textual[ref],true),comparison:comparison(ref),
       translationNote:rows[ref].note,chapter,sections,parallels:h.parallels[ref]||[],passage,terms:[...entries.values()],
       reading:(h.reading[ref]||[]).map(id=>h.pointers[id])}
   }
@@ -167,17 +173,33 @@ export function createStudy(book:Book) {
     if(!positions.has(l))positions.set(l,[])
     positions.get(l)!.push([ref,j+1])
   }
+  // Keep the final OSHB code intact. In particular 1035 and 1035+ are distinct.
+  function oshbCode(query:string){
+    if(!hebrew)return
+    const raw=digits(query).trim().toLowerCase()
+    const code=raw.match(/\boshb\s*(\d+\s+[a-z]\b|\d+\+?|[bl]\b)/)?.[1]||raw
+    return positions.has(code)?code:undefined
+  }
   function searchIndex(){return keys.map(ref=>{
     const v=rows[ref]
     const notes=[v.note,v.why,v.edit,v.decision,v.review,questions[ref]].filter(Boolean) as Pair[]
+    if(hebrew){
+      for(const item of v.issues||[])notes.push(item.alternative,item.reason)
+      for(const item of v.senses||[])notes.push(item.sense)
+      for(const item of v.supplied||[])notes.push(item.reason)
+      notes.push(...Object.values(v.grammarNotes||{}))
+    }
     // Prefer a verse's recorded explanation over a match in broader study material.
     const directEn=' '+norm(notes.map(p=>p.en).join(' '))+' '
     const directKm=compact(notes.map(p=>p.km).join(' '))
     const guide=studyGuide(ref)
     const {chapter,passage,terms,sections}=guide
-    for(const item of sections)if(item.range.split('-')[0]===ref)notes.push(item.text,item.question)
-    if(chapter.range.split('-')[0]===ref)notes.push(chapter.text)
-    if(chapter.quiz.range.split('-')[0]===ref)notes.push(chapter.quiz.question,chapter.quiz.answer)
+    for(const item of sections)if(item.range.split('-')[0]===ref){
+      notes.push(item.text,item.question)
+      if(item.answer)notes.push(item.answer)
+    }
+    if(chapter?.range.split('-')[0]===ref)notes.push(chapter.text)
+    if(chapter?.quiz.range.split('-')[0]===ref)notes.push(chapter.quiz.question,chapter.quiz.answer)
     notes.push(...passage.map(item=>item.text),...terms.map(item=>item.text))
     for(const item of [guide.insight,guide.textual])if(item)notes.push(item.text)
     const supplemental=guide.referenceNotes.filter(x=>x.focus===ref||x.range.split('-')[0]===ref)
@@ -188,13 +210,13 @@ export function createStudy(book:Book) {
     return {ref,directEn,directKm,extraKm:compact(extraKm.join(" ")),extraEn:norm(extraEn.join(" ")),text:compact(v.km),notes:compact(notes.map(p=>p.km).join(' ')),
       en:norm(notes.map(p=>p.en).join(' ')),
       mentioned:new Set(notes.flatMap(p=>(p.en.match(/[\u0370-\u03ff\u1f00-\u1fff]+/gu)||[]).flatMap(aliases))),
-      greek:new Set(v.g.flatMap(w=>[...aliases(w[0]),...aliases(w[2]||'')]))}
+      forms:new Set(v.g.flatMap(w=>hebrew?aliases(w[0]):[...aliases(w[0]),...aliases(w[2]||'')]))}
   })}
   let index:ReturnType<typeof searchIndex>|undefined
   const stop=new Set('a an and are as he she him her we our us you my me your their his can was would could there here about explain text please bible tell that way between difference use used using say saying at be both by can did do does for from how i in is it john meaning mean of on or say says than that the this to translate translated translation was we what where which why word words you'.split(' '))
   function search(query:string,limit=6,offset=0) {
     const q=norm(query), flat=compact(query)
-    const exact=reference(query)
+    const exact=reference(query),code=oshbCode(query)
     const tokens=[...new Set(q.split(' ').filter(t=>t.length>1&&!stop.has(t)))].slice(0,14)
     const parts=flat.match(/[\u1780-\u17ff]+/gu)||[]
     const km=parts.join('').replace(/ហេតុអ្វីបានជា|ហេតុអ្វី|មានន័យថា|មានន័យអ្វី|ពាក្យ|ដូចម្តេច|យ៉ូហាន|បកប្រែ|តើ|ប្រើ|ថា|និង|ឬ/g,'')
@@ -208,10 +230,10 @@ export function createStudy(book:Book) {
         if(a.text.includes(flat))score+=40
         if(a.notes.includes(flat))score+=a.directKm.includes(flat)?34:22
         if(a.en.includes(q)&&!stop.has(q))score+=a.directEn.includes(q)?30:20
-        if(a.greek.has(q))score+=60
+        if(a.forms.has(q)||code&&rows[a.ref].g.some(w=>w[2]===code))score+=60
         if(!score&&flat.length>=3&&!stop.has(q)&&(a.extraKm.includes(flat)||a.extraEn.includes(q)))score+=8
         for(const t of tokens){
-          if(a.greek.has(t)&&(!/^[a-z]+$/.test(t)||t.length>=4))score+=14
+          if(a.forms.has(t)&&(!/^[a-z]+$/.test(t)||t.length>=4))score+=14
           if(a.mentioned.has(t))score+=18
           if(/^[a-z]+$/.test(t)&&(' '+a.en+' ').includes(' '+t+' '))score+=a.directEn.includes(' '+t+' ')?5:2
         }
@@ -228,24 +250,29 @@ export function createStudy(book:Book) {
   const fields=['note','why','decision','edit','review','flow'] as const
   function cite(ref:string){
     const v=rows[ref]
+    const xml=hebrew?book.hebrew+'#L'+v.xml:undefined
     return {book:book.book,ref,id:v.id,sha256:v.hash,basis:basis(v),sourceRef:v.sourceRef||ref,
       sourcePositions:v.sourcePositions,offset:v.offset,explicitContext:v.explicitContext,
       adjacentGreek:v.adjacentSource?book.greek+'sblgnt/xml/'+book.xmlName+'.xml#L'+v.adjacentSource.xml:undefined,
       reader:'https://khmerbible.com/'+(book.book==='JHN'?'':book.book)+'#'+ref+'/notes/'+v.focus,
-      greek:book.greek+(v.alternate?'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app.at(-1):'sblgnt/xml/'+book.xmlName+'.xml#L'+v.xml),
-      morphology:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
+      hebrew:xml,greek:hebrew?undefined:book.greek+(v.alternate?'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app.at(-1):'sblgnt/xml/'+book.xmlName+'.xml#L'+v.xml),
+      morphology:hebrew?xml:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
       ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
   }
   // Offsets point into the untouched verse. A phrase can include several
-  // Greek words and can also have a narrower link for just one of them.
+  // original words and can also have a narrower link for just one of them.
   function wordLink(v:Verse,i:number) {
     return v.wordLinks.find(link=>link[2]===i)
   }
-  // A function word can reflect the grammar of several Greek words, even
+  // A function word can reflect the grammar of several original words, even
   // across a phrase boundary. Never promote a grammar marker to a gloss.
   function grammarLinks(v:Verse,i?:number) {
     return v.grammarLinks.filter(([,,ids])=>i===undefined||ids.includes(i)).map(([start,end,positions,kind])=>{
       const forms=positions.map(j=>v.g[j-1][0])
+      const link={start,end,marker:v.km.slice(start,end),positions,forms,kind,status:'draft'}
+      const note=v.grammarNotes?.[start]
+      if(note)return {...link,explanation:note}
+      if(hebrew||kind==='other')throw Error('Missing grammar note in '+v.id)
       const morph=v.g[positions[0]-1][4]!
       const person=morph[0]==='1'
         ? (morph[5]==='P'?['យើង','we']:['ខ្ញុំ','I'])
@@ -260,7 +287,7 @@ export function createStudy(book:Book) {
         future:['កិរិយាសព្ទក្រិកនេះមានទម្រង់អនាគតកាល។','The Greek verb has a future form.'],
         passive:['ប្រធាននៃកិរិយាសព្ទនេះជាអ្នក ឬជាអ្វីដែលទទួលរងអំពើ។','The Greek verb is passive. Its subject receives the action.']
       }[kind]
-      return {start,end,marker:v.km.slice(start,end),positions,forms,kind,explanation:v.grammarNotes?.[start]??{km,en},status:'draft'}
+      return {...link,explanation:{km,en}}
     })
   }
   function aligned(v:Verse,i:number) {
@@ -273,36 +300,43 @@ export function createStudy(book:Book) {
   }
   function token(ref:string,i:number) {
     const v=rows[ref],w=v.g[i-1]
-    if(!w)throw Error('No such Greek position in this verse.')
-    const lemma=w[2]?.normalize('NFC')
-    const def=lemma?book.lex[lemma]:null
-    return {position:i,form:w[0],lemma:lemma??null,pos:w[3]??null,morph:w[4]??null,
+    if(!w)throw Error('No such source position in this verse.')
+    const key=w[2]?.normalize('NFC')
+    const word={position:i,form:w[0],morph:w[4]??null,
       khmer:aligned(v,i),grammar:grammarLinks(v,i),alignment:wordLink(v,i)?'word-or-compound':'phrase',
-      contextPhrases:contextPhrases(v,i),generalGlossKm:lemma?book.terms[lemma]??null:null,
-      dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}
+      contextPhrases:contextPhrases(v,i),generalGlossKm:key?book.terms[key]??null:null}
+    if(hebrew)return {...word,code:key,oshbId:w[3],generalGlossEn:book.hebrewGloss?.[key!],
+      senses:v.senses?.filter(s=>s.positions.includes(i))}
+    const def=key?book.lex[key]:null
+    return {...word,lemma:key??null,pos:w[3]??null,dodson:def?{strong:'G'+def[0],generalGlossEn:def[1]}:null}
   }
   function explain(ref:string) {
     const v=rows[ref]
-    const greek=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
+    const text=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
+    const original=hebrew?{hebrew:text,readings:v.readings,issues:v.issues,senses:v.senses,supplied:v.supplied}:{greek:text}
     const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
-    return {citation: cite(ref),km:v.km,greek,records,grammar:grammarLinks(v),supplement:v.supplement,focus:token(ref,v.focus),related,
+    return {citation: cite(ref),km:v.km,...original,records,grammar:grammarLinks(v),supplement:v.supplement,focus:token(ref,v.focus),related,
       furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/'+book.number+'.content.json#L'+line})),
-      pilotSources:v.evidence?.map(({entry,url,locator})=>({entry,url,locator}))||[]}
+      pilotSources:v.evidence?.map(({entry,url,locator,source})=>({entry,url,locator,source}))||[]}
   }
   function studyWord(ref:string,position?:number,offset=0,limit=6){
     const v=rows[ref],t=token(ref,position??v.focus)
-    const all=t.lemma?positions.get(t.lemma)!:[]
-    return {citation:cite(ref),word:t,dictionary:dictionary(ref,t.position),verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
+    const key='code' in t?t.code:t.lemma
+    const all=key?positions.get(key)!:[]
+    const counts=hebrew?{codeCountInBook:all.length}:{lemmaCountInBook:key?all.length:null,lemmaCountInJohn:book.book==='JHN'?(key?all.length:null):undefined}
+    return {citation:cite(ref),word:t,dictionary:dictionary(ref,t.position),verseNote:v.note,...counts,
       positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1),grammar:grammarLinks(v,j+1),alignment:wordLink(v,j+1)?'word-or-compound':'phrase'})),
-      scope:book.catalog[book.book].name+' only. Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.',
+      scope:book.catalog[book.book].name+' only. '+(hebrew
+        ?'Written positions grouped by final OSHB code after prefix separation. Glosses suggest possible senses in this book.'
+        :'Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.'),
       offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:contextPhrases(rows[r],i),khmer:aligned(rows[r],i),grammar:grammarLinks(rows[r],i),km:rows[r].km}))}
   }
   function compare(ref:string){
     const v=rows[ref]
     return {citation:cite(ref),edition8:v.km,revision:v.revision,previous:v.previous?.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
-      apparatus:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+line})),
+      readings:v.readings,apparatus:hebrew?undefined:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+line})),
       note:v.note,editorial:v.decision??v.edit??null}
   }
   function context(ref:string,radius=2) {
@@ -331,10 +365,15 @@ export function createStudy(book:Book) {
     const v=rows[ref]
     const quoted=[...query.matchAll(/[«“‘"]([^»”’"]+)[»”’"]/g)].map(m=>compact(m[1])).filter(Boolean)
     const terms=norm(query).split(' ').filter(t=>!stop.has(t)&&t.length>1)
-    const relatedTokens=v.g.flatMap((w,i)=>[w[0],w[2]].some(t=>t&&aliases(t).some(x=>terms.includes(x)))?[i+1]:[])
+    const code=oshbCode(query)
+    const relatedTokens=v.g.flatMap((w,i)=>{
+      if(hebrew)return terms.includes(norm(w[0]))||w[2]===code?[i+1]:[]
+      return [w[0],w[2]].some(t=>t&&aliases(t).some(x=>terms.includes(x)))?[i+1]:[]
+    })
     const phraseIDs=quoted.flatMap(t=>{
       const direct=v.wordLinks.filter(([a,b])=>compact(v.km.slice(a,b))===t)
       const markers=v.grammarLinks.flatMap(([a,b,ids])=>compact(v.km.slice(a,b))===t?ids:[])
+      if(v.supplied?.some(x=>compact(x.marker)===t)&&!direct.length&&!markers.length)return []
       return direct.length||markers.length?[...direct.map(link=>link[2]),...markers]:v.p.flatMap(([a,b,ids])=>compact(v.km.slice(a,b)).includes(t)?ids:[])
     })
     const words=[...new Set([...relatedTokens,...phraseIDs])]
@@ -348,5 +387,6 @@ export function createStudy(book:Book) {
     return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
       matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
-  return {studyGuide,dictionary,target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink,grammarLinks}
+  const rights=h&&{bookCredits:book.credits,credits:h.credits,license:h.license,changes:h.changes}
+  return {hebrew,rights,studyGuide,dictionary,target,reference,questions,search,explain,studyWord,compare,context,ask,aligned,wordLink,grammarLinks}
 }

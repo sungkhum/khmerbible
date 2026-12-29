@@ -2,15 +2,21 @@
 
 # Khmer Bible · ព្រះគម្ពីរខ្មែរ
 
-[Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)
+[Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)
 
-A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
+A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Ruth and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
 
 ## Finding a passage
 
 Tap the reference between the chapter arrows to open the current book. On phones the arrows are at the bottom. Choose កណ្ឌ for the full book list, ជំពូក for chapters or ខ for verses. After selecting a chapter, use the blue reading button to start from the beginning or tap a verse number to open its study notes. You can also enter a reference such as យ៉ូហាន ៣:១៦ or John 3:16.
 
 Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
+
+## Hebrew word links
+
+Open [Ruth 1:16](https://khmerbible.com/RUT#1:16/word/19) and select a Hebrew word to see its Khmer equivalent. The dashed underline on របស់ shows how the suffix on the Hebrew word expresses the relationship. The guide offers a question and answer for each of 18 passages. The source tab shows written and read forms separately, including additions and omissions.
+
+The Ruth concordance groups 1,294 written positions under 319 OSHB codes. The first form in the book identifies the group. Draft glosses give possible contextual senses. Search with or without Hebrew vowel points. [Ruth’s name](https://khmerbible.com/dictionary#hebrew/7327) is one example.
 
 ## Greek word links
 
@@ -57,7 +63,7 @@ The verse guide distinguishes bilingual draft insights, textual variants, questi
 
 ## Local development
 
-Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json with dictionary.json in its parent directory.
+Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and RUT.json with dictionary.json in its parent directory.
 
 ```sh
 npm ci
@@ -68,8 +74,8 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 27 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 28 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 28 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 29 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v3 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
 
-The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
+The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/ruth.cjs http://127.0.0.1:8080` for Hebrew and `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

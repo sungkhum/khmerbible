@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {codes,load} from '../dist/artifacts.js'
+import {codes,ntCodes,load} from '../dist/artifacts.js'
 import {createStudy} from '../dist/study.js'
 
 test('NT coverage, named references, source citations and draft boundaries',()=>{
   const resolver=createStudy(load().book)
   let chapters=0,verses=0,words=0,alternate=0
-  for(const code of codes){
+  for(const code of ntCodes){
     const {book}=load(code),s=createStudy(book),meta=book.catalog[code]
     chapters+=meta.chapters
     for(const name of [code,meta.name,meta.title,meta.abbr]){
@@ -24,7 +24,7 @@ test('NT coverage, named references, source citations and draft boundaries',()=>
       verses++;words+=v.g.length;if(v.alternate) alternate++
     }
   }
-  assert.deepEqual([codes.length,chapters,verses,words,alternate],[27,260,7959,137969,30])
+  assert.deepEqual([ntCodes.length,chapters,verses,words,alternate],[27,260,7959,137969,30])
   assert.equal(resolver.ask('John 1:1 and 1JN 1:1').status,'outside')
   assert.equal(resolver.target('Genesis 1:1'),null)
 })
@@ -84,7 +84,7 @@ test('grammar identifies Khmer markers separately from lexical words and phrase 
   assert.deepEqual(john.studyWord('1:39',5).word.grammar.map(x=>x.kind),['person','future'])
   assert.equal(john.studyWord('1:11',3).word.grammar[0].kind,'possessive')
   assert.deepEqual(john.explain('8:11').grammar,[])
-  for(const code of codes){
+  for(const code of ntCodes){
     const {book}=load(code),s=createStudy(book)
     let count=0
     for(const v of Object.values(book.rows)){
@@ -100,7 +100,7 @@ test('grammar identifies Khmer markers separately from lexical words and phrase 
 })
 
 test('Study ranges, bilingual content, source anchors, Greek positions and parallels',()=>{
- const books=Object.fromEntries(codes.map(c=>[c,load(c).book]))
+ const books=Object.fromEntries(ntCodes.map(c=>[c,load(c).book]))
  const checkPair=p=>{
   assert.match(p.km,/[ក-ឳ]/u)
   assert.doesNotMatch(p.km,/ឱ្យ|អោយ|\u200b|\ufffd/u)

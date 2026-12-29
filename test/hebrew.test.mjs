@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Client} from '@modelcontextprotocol/client'
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+import {load} from '../dist/artifacts.js'
+import {createStudy} from '../dist/study.js'
+
+const {book}=load('RUT'),study=createStudy(book)
+const pair=p=>{assert.match(p.km,/[ក-ឳ]/u);assert.match(p.en,/[a-z]/i)}
+
+test('Ruth uses written OSHB positions, distinct readings and bilingual passage studies',()=>{
+  let words=0,grammar=0,supplied=0,readings=0,issues=0,senses=0
+  const passages=new Set()
+  for(const [ref,v] of Object.entries(book.rows)){
+    const record=study.explain(ref),guide=study.studyGuide(ref),comparison=study.compare(ref)
+    assert.match(record.citation.hebrew,/\/morphhb\/blob\/[a-f0-9]{40}\/wlc\/Ruth\.xml#L\d+$/)
+    assert.equal(record.citation.morphology,record.citation.hebrew)
+    assert.match(record.citation.ulb,/08-RUT\.usfm#L\d+$/)
+    assert.equal(record.hebrew,v.g.map(w=>w[0]).join(' '))
+    assert.equal(record.greek,undefined)
+    assert.equal(comparison.apparatus,undefined)
+    assert.deepEqual(comparison.readings,record.readings)
+    for(const item of record.readings){assert(item.written&&item.read);readings++}
+    for(const item of record.issues){pair(item.alternative);pair(item.reason);issues++}
+    for(const item of record.senses){pair(item.sense);assert(item.positions.every(i=>v.g[i-1]));senses++}
+    for(const g of record.grammar){
+      assert.deepEqual(g.explanation,v.grammarNotes[g.start])
+      assert.deepEqual(g.forms,g.positions.map(i=>v.g[i-1][0]))
+      pair(g.explanation);grammar++
+    }
+    for(const item of record.supplied){
+      assert.equal(v.km.slice(item.start,item.start+item.marker.length),item.marker)
+      assert(!record.grammar.some(g=>g.start===item.start))
+      pair(item.reason);supplied++
+    }
+    for(const [i,[form,,code,id,morph]] of v.g.entries()){
+      const {word,codeCountInBook}=study.studyWord(ref,i+1)
+      assert.deepEqual([word.form,word.code,word.oshbId,word.morph],[form,code,id,morph])
+      assert(word.generalGlossKm&&word.generalGlossEn&&word.khmer.length&&codeCountInBook)
+      assert.equal(word.pos,undefined)
+      words++
+    }
+    pair(guide.insight.text)
+    assert.equal(guide.insight.citation.url,record.citation.hebrew)
+    const [section]=guide.sections
+    pair(section.question);pair(section.answer);pair(section.text)
+    passages.add(section.range)
+  }
+  assert.deepEqual([words,grammar,supplied,readings,issues,senses,passages.size],[1294,149,4,13,64,60,18])
+})
+
+test('Ruth search ignores Hebrew pointing and preserves OSHB code distinctions',()=>{
+  for(const name of ['RUT','Ru','Ruth','នាងរស់'])assert.equal(study.ask(name+' ១:១៦').record.citation.book,'RUT')
+  assert.equal(study.ask('Ruth 1:16 and John 1:16').status,'outside')
+  assert.equal(study.ask('Ruth 4:23').status,'outside')
+  assert.deepEqual(study.search('רוּת֙'),study.search('רות'))
+  assert.deepEqual(study.ask('רות in Ruth 1:16').matchedPositions,[2])
+  assert.deepEqual(study.ask('នាងរស់ ១:១៦ «រស់»').matchedPositions,[2])
+  assert.deepEqual(study.ask('Ruth 1:16 «គឺជា»').matchedPositions,[])
+  assert.deepEqual(study.ask('OSHB 1035+ in Ruth 1:1').matchedPositions,[10])
+  assert.deepEqual(study.ask('OSHB 1035 in Ruth 1:1').matchedPositions,[11])
+  assert.equal(study.search('OSHB 7327').total,12)
+})
+
+test('MCP routes Ruth references, glosses and citations to the Hebrew book',async()=>{
+  const client=new Client({name:'ruth-check',version:'1.0'})
+  const transport=new StdioClientTransport({command:process.execPath,args:['dist/stdio.js'],
+    ...(process.env.STUDY_DIR?{env:{STUDY_DIR:process.env.STUDY_DIR}}:{})})
+  async function call(name,args){
+    const result=await client.callTool({name,arguments:args})
+    assert(!result.isError,result.content[0].text.slice(0,150))
+    return result.structuredContent.evidence
+  }
+  try{
+    await client.connect(transport)
+    const reference='Ruth 1:16'
+    const answer=await call('ask_translation',{question:'What does רות mean in Ruth 1:16?'})
+    assert.deepEqual(answer.matchedPositions,[2])
+    assert.equal(answer.record.citation.book,'RUT')
+    const word=await call('study_word',{reference,position:2,limit:1})
+    assert.equal(word.word.code,'7327')
+    assert.equal(word.occurrences.length,1)
+    const results=await call('lookup_dictionary',{category:'hebrew',query:word.word.code})
+    const lookup=await call('lookup_dictionary',{book:'RUT',id:results.hits[0].id})
+    assert.equal(lookup.entry.total,word.codeCountInBook)
+    assert.match(lookup.bookCredits,/Open Scriptures Hebrew Bible/)
+    const guide=await call('study_passage',{reference:'នាងរស់ ១:១៦'})
+    assert.deepEqual(guide.sections[0].answer,book.helps.passages['1:16'].answer)
+    assert.match(guide.bookCredits,/Open Scriptures Hebrew Bible/)
+    assert.equal((await call('compare_readings',{reference:'RUT.3.3'})).readings.length,2)
+    assert.equal((await call('search_study',{book:'Ruth',query:'רות'})).total,study.search('רות').total)
+  }finally{await client.close()}
+})

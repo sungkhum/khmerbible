@@ -8,7 +8,7 @@ function askPanel(v,w){
  const section=block(), head=el('div',undefined,'row')
  head.append(title('សួរអំពីការបកប្រែ','ask'),langs())
  const form=el('form',undefined,'askBox'), input=el('textarea')
- input.id='question';input.maxLength=500;input.rows=2
+ input.id='question';input.dir='auto';input.maxLength=500;input.rows=2
  input.ariaLabel='សំណួរអំពីការបកប្រែ';input.placeholder=lang==='en'?'Ask about this verse or search this book…':'សួរអំពីខនេះ ឬស្វែងរកក្នុងកណ្ឌនេះ…'
  const bar=el('div',undefined,'row'), scope=el('select')
  scope.ariaLabel='ជ្រើសរើសផ្នែកសម្រាប់ស្វែងរក'
@@ -31,7 +31,8 @@ function askPanel(v,w){
  }
  form.onsubmit=e=>{e.preventDefault();submit()}
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}
- const result=state?.result, q=study.questions[current]
+ const item=isHebrew?data.helps.passages[current]:null
+ const result=state?.result, q=item?.question||study.questions[current]
  let box=block()
  box.id='askResult';box.tabIndex=-1;box.setAttribute('aria-live','polite')
  if(result&&result.status!=='verse'){
@@ -46,9 +47,13 @@ function askPanel(v,w){
    const r=result?.record||study.explain(current)
    const matched=result?.matchedPositions||[]
    const suggested=matched.find(i=>['N-','V-','A-'].includes(v.g[i-1][3]))||matched[0]||v.focus
-   if(q&&!state){let h=el('div',undefined,'questionTitle');pair(h,q);box.append(h)}
+   if(q&&!state){
+     let h=el('div',undefined,'questionTitle')
+     pair(h,q);box.append(h)
+     if(item?.answer)box.append(answerFold(item))
+   }
    const line=el('div',undefined,'row')
-   line.append(el('b',(lang==='en'?'Verse record · ':'កំណត់សម្គាល់ · ')+addr(current),'noteTitle'),el('small',v.rp?'RP':'SBLGNT'))
+   line.append(el('b',(lang==='en'?'Verse record · ':'កំណត់សម្គាល់ · ')+addr(current),'noteTitle'),el('small',isHebrew?'WLC · OSHB':v.rp?'RP':'SBLGNT'))
    box.append(line)
    if(state){
      const caution=el('div',undefined,'caution')
@@ -64,16 +69,17 @@ function askPanel(v,w){
      pair(more,v.why);box.append(more)
    }
    if(v.edit)pair(box,v.edit)
+   if(state)translationChoices(box,v)
    const word=v.g[suggested-1]
    const linkWord=btn('',()=>go(current,'word',suggested,false),'qWord')
    const aligned=study.aligned(v,suggested).join(' … ')
-   linkWord.append(el('span',word[0],'gr'),el('span',aligned),icon('arrow'))
+   linkWord.append(originalForm(word[0]),el('span',aligned),icon('arrow'))
    box.append(linkWord)
    if(state&&matched.length)grammarDetails(box,study.grammarLinks(v).filter(g=>g.positions.some(i=>matched.includes(i))))
    if(matched.length>1&&word[2]){
      for(const i of matched.filter(i=>i!==suggested&&v.g[i-1][2]===word[2])){
        const nextWord=btn('',()=>go(current,'word',i,false),'qWord')
-       nextWord.append(el('span',v.g[i-1][0],'gr'),el('span',study.aligned(v,i).join(' … ')),icon('arrow'))
+       nextWord.append(originalForm(v.g[i-1][0]),el('span',study.aligned(v,i).join(' … ')),icon('arrow'))
        box.append(nextWord)
      }
    }

@@ -35,6 +35,7 @@ assert.equal(book.book,code)
 assert.deepEqual(book.catalog,all.JHN.catalog)
 assert.deepEqual(Object.keys(book.catalog),codes)
 const meta=book.catalog[code]
+assert.equal(book.language==='he',code==='RUT')
 assert.equal(Object.keys(book.rows).length,meta.verses)
 for(let c=1;c<=meta.chapters;c++)assert(book.rows[c+':1'])
 verses+=meta.verses;chapters+=meta.chapters
@@ -63,8 +64,8 @@ for(const [ref,v] of Object.entries(book.rows)){
     assert(v.p.some(([x,y])=>x<=a&&b<=y),ref)
     assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(x<=a&&b<=y&&ids.includes(i))),ref)
     assert(ids.length&&ids.every(i=>Number.isInteger(i)&&v.g[i-1]?.[4]),ref)
-    if(kind==='clause')assert(v.grammarNotes?.[a]?.km&&v.grammarNotes[a].en,ref)
-    assert(['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
+    if(kind==='clause'||book.language==='he')assert(v.grammarNotes?.[a]?.km&&v.grammarNotes[a].en,ref)
+    assert((book.language==='he'&&kind==='other')||['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
     lastMarker=b
   }
   assert(v.xml||v.app.length)
@@ -85,7 +86,7 @@ patch('/*CSS*/',asset('app.css')+'\n'+read('ask.css'))
 // Keep the text available before the much larger study payload arrives.
 const inline=(value:unknown)=>JSON.stringify(value).replaceAll('<','\\u003c')
 const {title,catalog,headings}=book
-patch('/*BOOK*/',inline({book:code,title,catalog,headings,counts}))
+patch('/*BOOK*/',inline({book:code,language:book.language,title,catalog,headings,counts}))
 patch('/*START*/',asset('start.js'))
 patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{km,alternate,bracketed}])=>[ref,{km,alternate,bracketed}]))))
 patch('/*STUDY*/',createStudy.toString())
@@ -99,12 +100,13 @@ books[code]={data:hash(raw),html:hash(html)}
 writeFileSync(resolve(dir,code+'.html'),html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
-assert.equal(verses,7959);assert.equal(chapters,260)
+assert.equal(verses,8044);assert.equal(chapters,264)
 // Keep the full concordance out of individual book downloads.
 const d:Dictionary=JSON.parse(readFileSync(resolve(path,'../dictionary.json'),'utf8'))
 assert.deepEqual(Object.keys(d.books),codes)
 assert.equal(Object.keys(d.km).length,1046)
 assert.equal(Object.keys(d.greek).length,5460)
+assert.equal(Object.keys(d.hebrew).length,319)
 const raw=JSON.stringify(d)+'\n'
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
 let page=asset('dictionary.html')
@@ -128,4 +130,4 @@ writeFileSync(resolve(dir,'dictionary.json'),raw)
 const dictionary={data:hash(raw),html:hash(page)}
 const manifest={dictionary,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
 writeFileSync(resolve(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
-console.log('Built 27 books',chapters,verses,manifest.data)
+console.log('Built',codes.length,'books',chapters,verses,manifest.data)

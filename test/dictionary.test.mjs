@@ -57,5 +57,24 @@ test('each verse has focused study in both languages, independent of its transla
    }
   }
  }
- assert.deepEqual([insights,textual,comparisons,links,questions],[2416,70,4363,11563,3099])
+ assert.deepEqual([insights,textual,comparisons,links,questions],[2501,70,4363,11563,3099])
+})
+
+test('every Hebrew concordance entry points to the indexed OSHB word',()=>{
+ const {manifest,book}=load('RUT'),d=loadDictionary(manifest),api=createDictionary(d)
+ const seen=new Set()
+ for(const [id,item] of Object.entries(d.hebrew)){
+  const key='hebrew/'+id
+  assert.equal(api.search('OSHB '+id,'hebrew').hits[0].id,key)
+  const entry=api.lookup(key,0,2000,'RUT')
+  assert.equal(entry.total,item.uses.length)
+  for(const {book:code,ref,position,form} of entry.occurrences){
+   assert.equal(code,'RUT')
+   const word=book.rows[ref].g[position-1]
+   assert.equal(word[0],form)
+   assert.equal(word[2],id)
+   seen.add(ref+'/'+position)
+  }
+ }
+ assert.equal(seen.size,1294)
 })
