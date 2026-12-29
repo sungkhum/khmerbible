@@ -43,7 +43,7 @@ async function check(browser,width,colorScheme){
  for(const [n,id] of [3,6,8].entries()){
   await marker.nth(n).click()
   assert.equal(new URL(page.url()).hash,'#1:1/word/'+id)
-  assert.equal(await passage.locator('.chosen').getAttribute('data-word'),String(id))
+  assert.equal(await passage.locator('.chosen').count(),0)
   assert.deepEqual(await passage.locator('.gramChosen').allTextContents(),['របស់'])
   assert.equal(await page.locator('#detail .grammarNote').count(),1)
  }
@@ -100,13 +100,14 @@ async function selection(browser,width,colorScheme){
  await selected('ទាក់ទងនឹង')
  assert.match(page.url(),/#1:1\/word\/19$/)
  await choose(end.locator('.marker'))
- await selected('ជីវិត')
+ assert.equal(await passage.locator('.chosen').count(),0)
  assert.equal(await passage.locator('.gramChosen').textContent(),'នៃ')
  // Two separate pieces lead to the same phrase-only source position.
  const middle=passage.locator('.phrase').nth(2)
  for(const text of ['បាន','ផ្ទាល់នឹង']){
   await choose(middle.getByText(text,{exact:true}))
   await selected(text)
+  assert.equal(await page.locator('#detail .selection').textContent(),text)
   assert.match(page.url(),/#1:1\/word\/9$/)
  }
  await choose(page.locator('#parallel'))
@@ -121,6 +122,50 @@ async function selection(browser,width,colorScheme){
  assert.equal(await passage.locator('.phrase.chosen').count(),1)
  await choose(page.locator('#detail > button.quiet').first())
  await selected('បាន')
+ assert.equal(await page.locator('#detail .selection').textContent(),'បាន')
+
+ // The last two pieces in John 1:5 open the same verb. Only one is a tense marker.
+ const john=process.argv[2]?process.argv[2]+'/JHN':pathToFileURL('bundle/JHN.html').href
+ await page.goto(john+'#1:5/read')
+ const first=page.locator('#detail section').first()
+ const checkWord=async()=>{
+  await selected('យកឈ្នះ')
+  assert.equal(await passage.locator('.gramChosen').count(),0)
+  assert.equal(await first.locator('.selection').textContent(),'យកឈ្នះ')
+  assert.equal(await first.locator('.tag').textContent(),'មិនបានយកឈ្នះ')
+  assert.match(await first.innerText(),/«យកឈ្នះ».*«យល់»/)
+  assert.equal(await first.locator('.gr').textContent(),'κατέλαβεν')
+  assert.equal(await page.locator('#detail .grammarNote:visible').count(),0)
+  assert.equal(await page.locator('#detail').evaluate(n=>n.scrollWidth<=n.clientWidth+2),true)
+ }
+ await choose(passage.getByText('យកឈ្នះ',{exact:true}))
+ await checkWord()
+ await choose(page.locator('#detail details:has(.grammarNote) summary'))
+ assert.equal(await page.locator('#detail .grammarNote:visible strong').textContent(),'បាន')
+ await choose(passage.getByText('បាន',{exact:true}))
+ assert.equal(await passage.locator('.chosen').count(),0)
+ assert.equal(await passage.locator('.gramChosen').textContent(),'បាន')
+ assert.equal(await first.locator('.grammarHead strong').textContent(),'បាន')
+ assert.match(await first.innerText(),/អតីតកាល/)
+ await choose(passage.getByText('យកឈ្នះ',{exact:true}))
+ await checkWord()
+ await choose(page.locator('#detail [data-g="1:5/13"]'))
+ await selected('មិនបានយកឈ្នះ')
+ assert.equal(await passage.locator('.gramChosen').textContent(),'បាន')
+
+ // A subject and tense can both belong to a verb with a direct Khmer link.
+ await page.goto(john+'#1:14/word/11')
+ const verb=passage.locator('[data-word="11"]')
+ await choose(verb)
+ await selected('ឃើញ')
+ assert.equal(await first.locator('.selection').textContent(),'ឃើញ')
+ assert.equal(await passage.locator('.gramChosen').count(),0)
+ for(const text of ['បាន','យើង']){
+  await choose(passage.locator('[data-grammar="11"]').filter({hasText:text}))
+  assert.deepEqual(await passage.locator('.gramChosen').allTextContents(),[text])
+  assert.equal(await passage.locator('.chosen').count(),0)
+  assert.deepEqual(await page.locator('#detail .grammarHead strong').allTextContents(),[text])
+ }
  await page.close()
  console.log('Khmer selection passed',width,colorScheme)
 }

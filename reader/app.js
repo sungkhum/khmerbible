@@ -44,6 +44,7 @@ function linkPassage(p,v,r){
      if(targets.length){
       const marker=i?el('em',v.km.slice(x,y),'marker'):piece(x,y,targets[0],'marker')
       marker.dataset.grammar=targets.join(' ')
+      marker.dataset.markerStart=start
       parent.append(marker)
      }else parent.append(piece(x,y,null,'supplied'))
      cursor=y
@@ -68,8 +69,17 @@ function msg(t){
  toast.textContent=t;toast.classList.add('visible')
  clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('visible'),2400)
 }
-function companions(v,i){
- return new Set(v.grammarLinks.flatMap(([,,ids])=>ids.includes(i)?ids:[]))
+// A source word can explain several Khmer markers. A Khmer tap selects
+// just one piece, even when adjacent pieces share that source position.
+function selectedGrammar(v,links=study.grammarLinks(v,wi)){
+ if(khmerStart===null)return links
+ // A compound can contain its own marker, e.g. រាល់គ្នា in អ្នករាល់គ្នា.
+ const word=study.wordLink(v,wi)
+ if(word&&word[0]===khmerStart)return links.filter(({start,end})=>word[0]<=start&&end<=word[1])
+ return links.filter(({start,end})=>start<=khmerStart&&khmerStart<end)
+}
+function companions(links){
+ return new Set(links.flatMap(link=>link.positions))
 }
 function originalForm(text){
  const form=el('bdi',text,'gr')
@@ -84,7 +94,7 @@ function originalText(parent,r){
   parent.append(line)
   parent=line
  }
- const group=r===current?companions(rows[r],wi):new Set()
+ const group=r===current?companions(selectedGrammar(rows[r])):new Set()
  for(let [j,w] of rows[r].g.entries()){
   let b=btn(w[0]+w[1].replace(/[⸃⸅]/g,''),()=>go(r,'word',j+1,false,{start:null}),'word')
   b.dataset.g=r+'/'+(j+1);b.lang=isHebrew?(w[4]?.startsWith('A')?'arc':'he'):'grc';b.classList.toggle('active',r===current&&wi===j+1)
@@ -101,12 +111,14 @@ function light(){
  document.querySelectorAll('.verse.current,.phrase.chosen,.piece.chosen,.gline .active').forEach(n=>n.classList.remove('current','chosen','active'))
  const line=$('v'+current),v=rows[current]
  line.classList.add('current')
- // Keep direct links and grammar markers distinct from a tapped phrase fragment.
- const target=line.querySelector('[data-word="'+wi+'"]')||tappedPiece(line)
+ const target=tappedPiece(line)||line.querySelector('[data-word="'+wi+'"]')
  if(!target)line.querySelectorAll('.phrase').forEach(m=>m.classList.toggle('chosen',v.p[+m.dataset.index][2].includes(wi)))
  else if(!target.classList.contains('marker'))target.classList.add('chosen')
- line.querySelectorAll('[data-grammar~="'+wi+'"]').forEach(n=>n.classList.add('gramChosen'))
- const group=companions(v,wi)
+ const links=selectedGrammar(v)
+ for(const {start} of links){
+  line.querySelectorAll('[data-marker-start="'+start+'"]').forEach(n=>n.classList.add('gramChosen'))
+ }
+ const group=companions(links)
  line.querySelectorAll('.word').forEach((b,j)=>{
   b.classList.toggle('active',j+1===wi)
   b.classList.toggle('companion',j+1!==wi&&group.has(j+1))
@@ -182,7 +194,7 @@ function occurrence(r,i){
   offset=end
  }
  excerpt(body,offset,v.km.length)
- const b=reference(r,body,()=>go(r,'word',i))
+ const b=reference(r,body,()=>go(r,'word',i,true,{start:null}))
  b.firstChild.append(' · ',isHebrew?originalForm(v.g[i-1][0]):v.g[i-1][0])
  if(!link)b.firstChild.append(el('small',lang==='en'?'Phrase':'ឃ្លា','scope'))
  return b
@@ -243,46 +255,81 @@ function grammarDetails(parent,links){
   seen.add(key)
   const card=el('div',undefined,'grammarNote')
   const heading=el('div',undefined,'grammarHead')
-  heading.append(el('strong',marker,'gramChosen'),el('span','↔'),originalForm(forms.map((f,j)=>j&&positions[j]!==positions[j-1]+1?'… '+f:f).join(' ')))
+  heading.append(el('strong',marker,'gramChosen'),originalForm(forms.map((f,j)=>j&&positions[j]!==positions[j-1]+1?'… '+f:f).join(' ')))
   const [km,en]=grammarLabels[kind]
   card.append(heading,el('small',lang==='en'?en+' · draft':km+' · សេចក្ដីព្រាង'))
   pair(card,explanation)
   parent.append(card)
  }
 }
-function words(v,w){
+function originalSection(v){
  const box=block('អត្ថបទ'+languageName+' · '+(isHebrew?'WLC · OSHB':v.alternate||'SBLGNT'),'book')
  originalText(box,current)
- const s=block(),row=el('div',undefined,'row')
- row.append(originalForm(w[0]))
- if(!isHebrew)row.append(el('span',trans(w[0]),'trans'))
- row.append(el('span',phrase(v),'tag'))
- s.append(row)
- if(isHebrew)s.append(langs())
+}
+function words(v,w){
+ const piece=tappedPiece($('v'+current))
+ const marker=piece?.classList.contains('marker')
+ const selected=piece?.textContent.trim()
+ const links=study.grammarLinks(v,wi),active=selectedGrammar(v,links)
+ // Only bring a verse note forward when it explicitly quotes the selection.
+ // A phrase fallback alone is not evidence of a word-for-word match.
+ const quoted=selected&&!marker&&v.note.km.includes('«'+selected+'»')
  const narrow=study.wordLink(v,wi)
- s.append(el('small',narrow
+ // Lead with the side the reader chose. Keep source navigation at the top
+ // when moving between original words or opening a source-position URL.
+ if(!piece)originalSection(v)
+ const summary=block()
+ if(marker){
+  grammarDetails(summary,active)
+ }else if(selected){
+  const row=el('div',undefined,'row wordHeading')
+  row.append(el('h3',selected,'selection'))
+  if(!narrow&&selected!==phrase(v)){
+   const context=el('span',lang==='en'?'In the phrase ':'ក្នុងឃ្លា ','mini')
+   context.append(el('span',phrase(v),'tag'))
+   row.append(context)
+  }
+  summary.append(row)
+  if(quoted)pair(summary,v.note)
+ }
+ if(piece)originalSection(v)
+ const s=piece?block():summary
+ const info=marker?s:summary
+ const source=el('div',undefined,'row wordHeading')
+ source.append(originalForm(w[0]))
+ if(!isHebrew)source.append(el('span',trans(w[0]),'trans'))
+ if(!selected||marker)source.append(el('span',phrase(v),'tag'))
+ info.append(source)
+ if(isHebrew)info.append(langs())
+ info.append(el('small',narrow
   ?(lang==='en'?'Suggested word or compound · draft':'តំណពាក្យ ឬពាក្យផ្សំ · សេចក្ដីព្រាង')
   :(lang==='en'?'Linked to the phrase as a whole.':'ពាក្យនេះភ្ជាប់ទៅឃ្លាទាំងមូល។'),'mini'))
- grammarDetails(s,study.grammarLinks(v,wi))
+ const gloss=data.terms[w[2]?.normalize('NFC')]
+ if(gloss)info.append(el('div','ន័យទូទៅ · '+gloss,'gloss'))
+ if(!piece)grammarDetails(s,links)
+ else if(!marker&&links.length){
+  const related=fold(lang==='en'?'Related grammar':'វេយ្យាករណ៍ពាក់ព័ន្ធ')
+  related.open=active.length>0
+  grammarDetails(related,links)
+  s.append(related)
+ }
  if(isHebrew){
   const code=w[2]
   if(w[4].startsWith('A'))s.append(el('strong',lang==='en'?'Aramaic':'ភាសាអារ៉ាម'))
   s.append(el('code','OSHB '+code+' · '+w[4]+' · '+w[3]))
-  if(data.terms[code])s.append(el('div','ន័យទូទៅ · '+data.terms[code],'gloss'))
   pair(s,{en:data.hebrewGloss[code]})
   for(const item of (v.senses||[]).filter(item=>item.positions.includes(wi))){
    s.append(el('b',(lang==='en'?'In this verse':'ន័យក្នុងខនេះ')+' · '+item.khmer))
    pair(s,item.sense)
   }
   s.append(dictionaryLink('hebrew/'+code,lang==='en'?'Hebrew dictionary ›':'វចនានុក្រមភាសាហេព្រើរ ›'))
-  wordContext(v,lemmas.get(code))
+  wordContext(v,lemmas.get(code),quoted)
   return
  }
  if(v.sourcePositions){const [r,n]=v.sourcePositions[wi-1];s.append(el('p','ទីតាំងក្នុងអត្ថបទក្រិក · '+addr(r)+' · '+num(n),'mini'))}
- if(!w[2]){s.append(el('p','អត្ថបទបន្ថែមនេះគ្មានទិន្នន័យវេយ្យាករណ៍ក្នុង MorphGNT ទេ។'));pair(s,v.note);s.append(btn('មើលប្រភព · '+v.alternate,()=>go(current,'source',wi,false),'quiet','book'));return}
+ if(!w[2]){s.append(el('p','អត្ថបទបន្ថែមនេះគ្មានទិន្នន័យវេយ្យាករណ៍ក្នុង MorphGNT ទេ។'));if(!quoted)pair(s,v.note);s.append(btn('មើលប្រភព · '+v.alternate,()=>go(current,'source',wi,false),'quiet','book'));return}
  const l=w[2].normalize('NFC'),lex=data.lex[l],occ=lemmas.get(l)
  s.append(el('p','ពាក្យដើម · '+l+'  ('+trans(l)+')'),el('p',[pos[w[3]],...w[4].split('').map((c,i)=>grammar[i][c]).filter(Boolean)].join(' · ')),el('code','MorphGNT   '+w[3]+' '+w[4]+'   ·   '+v.id+'.w'+wi))
- if(data.terms[l])s.append(el('div','ន័យទូទៅ · '+data.terms[l],'gloss'))
  const senses=study.dictionary(current,wi)
  if(senses.length){
   const box=block(lang==='en'?'Dictionary':'ន័យពាក្យ','book')
@@ -294,11 +341,14 @@ function words(v,w){
    d.append(el('p',lex[1]),el('div','ន័យទូទៅតាមវចនានុក្រម Dodson។ ន័យក្នុងខនេះអាស្រ័យលើបរិបទ។','mini'),link('Dodson ↗',data.resources.dodson.base));s.append(d)
  }
  s.append(dictionaryLink('greek/'+l,lang==='en'?'Study this word across the New Testament ›':'សិក្សាពាក្យនេះក្នុងសញ្ញាថ្មីទាំងមូល ›'))
- wordContext(v,occ)
+ wordContext(v,occ,quoted)
 }
-function wordContext(v,occ){
- const context=block('កំណត់សម្គាល់អំពីខនេះ','light')
- pair(context,v.note);pair(context,v.why)
+function wordContext(v,occ,noteShown){
+ if(!noteShown||v.why){
+  const context=block('កំណត់សម្គាល់អំពីខនេះ','light')
+  if(!noteShown)pair(context,v.note)
+  pair(context,v.why)
+ }
  const group=isHebrew?'OSHB '+v.g[wi-1][2]+' ក្នុង':'ពាក្យដើមនេះក្នុង'
  const t=block(group+data.title+' · '+num(occ.length)+' ដង','search')
  if(!isHebrew)t.append(el('small','រាប់តែក្នុងអត្ថបទគោល SBLGNT។'))
