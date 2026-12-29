@@ -6,6 +6,14 @@ import {createDictionary,type Dictionary} from './dictionary.js'
 import {shareHead} from './share.js'
 import {createStudy,type Book} from './study.js'
 
+// Keep the SVG embedded for standalone offline pages and prefer it over ICO.
+const favicon=readFileSync(resolve(project,'brand/favicon.svg')).toString('base64')
+const icons=`<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,${favicon}">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ព្រះគម្ពីរ">
+<link rel="manifest" href="/site.webmanifest">`
+
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
 const books:Record<string,{html:string,data:string}>={}
@@ -85,7 +93,7 @@ patch('/*NAVIGATION*/',asset('navigation.js'))
 patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
 const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
 patch('<!--BRAND-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
-patch('FAVICON-DATA','data:image/svg+xml;base64,'+Buffer.from(brand('favicon')).toString('base64'))
+patch('<!--APP-ICONS-->',icons)
 patch('/*DATA*/',JSON.stringify(book).replaceAll('</','<\\/'))
 books[code]={data:hash(raw),html:hash(html)}
 writeFileSync(resolve(dir,code+'.html'),html)
@@ -110,7 +118,7 @@ for(const font of ['kantumruy-pro','noto-serif-khmer']){
 }
 const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
 inject('<!--ICON-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
-inject('/favicon.svg','data:image/svg+xml;base64,'+Buffer.from(brand('favicon')).toString('base64'))
+inject('<!--APP-ICONS-->',icons)
 inject('/*STYLE*/',asset('dictionary.css'))
 inject('/*FACTORY*/',createDictionary.toString())
 inject('/*APP*/',asset('dictionary.js'))

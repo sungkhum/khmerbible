@@ -5,5 +5,7 @@
 !src/**
 !brand/
 !brand/*.svg
+!brand/icons/
+!brand/icons/*
 !brand/share/
 !brand/share/*.jpg

@@ -13,6 +13,7 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules node_modules/
 COPY --from=build /app/dist dist/
 COPY brand/*.svg brand/
+COPY brand/icons/ brand/icons/
 COPY brand/share/*.jpg brand/share/
 USER node
 EXPOSE 8080

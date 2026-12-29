@@ -15,7 +15,7 @@ if(hash(html)!==(code==='dictionary'?manifest.dictionary:manifest.books[code]).h
 const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
 if(!scripts.length)throw Error('Missing reader')
 const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
-const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
 }))
 const images=new Map(codes.map(code=>{
@@ -29,7 +29,17 @@ const robots=[
   ...['facebookexternalhit','Twitterbot','WhatsApp','TelegramBot','LinkedInBot','Slackbot-LinkExpanding','Discordbot'].map(bot=>'User-agent: '+bot),
   'Disallow: /mcp','Disallow: /healthz','Allow: /','',
 ].join('\n')
-const logos=new Map(['/logo.svg','/favicon.svg'].map(route=>[route,readFileSync(resolve(project,'brand',route==='/logo.svg'?'khmerbible.svg':'favicon.svg'))]))
+// The public app manifest is separate from the private study bundle manifest.
+const assets=new Map([
+  ['/logo.svg','khmerbible.svg','image/svg+xml'],
+  ['/favicon.svg','favicon.svg','image/svg+xml'],
+  ['/favicon.ico','icons/favicon.ico','image/x-icon'],
+  ['/apple-touch-icon.png','icons/apple-touch-icon.png','image/png'],
+  ['/icon-192.png','icons/icon-192.png','image/png'],
+  ['/icon-512.png','icons/icon-512.png','image/png'],
+  ['/icon-maskable-512.png','icons/icon-maskable-512.png','image/png'],
+  ['/site.webmanifest','icons/site.webmanifest','application/manifest+json'],
+].map(([route,file,type])=>[route,{type,bytes:readFileSync(resolve(project,'brand',file))}] as const))
 const url=process.env.PUBLIC_ORIGIN
 const port=Number(process.env.PORT??8080)
 if(url&&(new URL(url).origin!==url||!url.startsWith('https://')))throw Error('Use an exact HTTPS PUBLIC_ORIGIN')
@@ -74,11 +84,12 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     res.end(image)
     return
   }
-  const logo=logos.get(path??'')
-  if(logo){
-    res.setHeader('Content-Type','image/svg+xml')
-    res.setHeader('Cache-Control','public, max-age=86400')
-    res.end(logo)
+  const asset=assets.get(path??'')
+  if(asset){
+    res.setHeader('Content-Type',asset.type)
+    res.setHeader('Content-Length',asset.bytes.length)
+    res.setHeader('Cache-Control',asset.type==='application/manifest+json'?'no-cache':'public, max-age=86400')
+    res.end(asset.bytes)
     return
   }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots);return}

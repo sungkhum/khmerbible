@@ -51,6 +51,7 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.match(page.headers.get('content-security-policy'),/sha256-/)
   const html=await page.text()
   await t.test('Open Graph and X cards for every reader route',()=>checkSharing(root,page,html))
+  await t.test('browser and home-screen icons',()=>checkIcons(root))
   assert.match(html,/askPanel/)
   assert.match(html,/kb-tile/)
   assert.match(html,/class="bookTitle"/)
@@ -73,6 +74,41 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.match(await legacy.text(),/2025-11-25/)
   await exercise(url)
 })
+async function checkIcons(root){
+  for(const path of ['/','/dictionary']){
+    const response=await fetch(root+path)
+    const csp=response.headers.get('content-security-policy')
+    assert.match(csp,/manifest-src 'self';/)
+    assert.match(csp,/img-src 'self' data:;/)
+    const head=(await response.text()).split('<script>',1)[0]
+    assert.ok(head.includes('rel="manifest" href="/site.webmanifest"'))
+    assert.ok(head.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'))
+    assert.ok(head.includes('rel="icon" href="/favicon.ico"'))
+    assert.ok(head.includes('href="data:image/svg+xml;base64,'))
+  }
+  assert.equal((await fetch(root+'/manifest.json')).status,404)
+  const manifest=await fetch(root+'/site.webmanifest')
+  assert.equal(manifest.headers.get('content-type'),'application/manifest+json')
+  const app=await manifest.json()
+  assert.equal(app.start_url,'/')
+  assert.equal(app.display,'standalone')
+  assert.deepEqual(app.icons.map(i=>[i.sizes,i.purpose]),[
+    ['192x192','any'],['512x512','any'],['512x512','maskable']
+  ])
+  for(const icon of [...app.icons,{src:'/apple-touch-icon.png',sizes:'180x180'}]){
+    const response=await fetch(root+icon.src)
+    assert.equal(response.headers.get('content-type'),'image/png')
+    const png=Buffer.from(await response.arrayBuffer())
+    assert.equal(png.readUInt32BE(0),0x89504e47)
+    assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes)
+  }
+  const response=await fetch(root+'/favicon.ico')
+  assert.equal(response.headers.get('content-type'),'image/x-icon')
+  const ico=Buffer.from(await response.arrayBuffer())
+  assert.equal(ico.readUInt16LE(2),1)
+  assert.equal(ico.readUInt16LE(4),3)
+  assert.deepEqual([ico[6],ico[22],ico[38]],[16,32,48])
+}
 async function checkSharing(root,page,html){
   assert.match(html,/property="og:title" content="ព្រះគម្ពីរខ្មែរ · Khmer Bible"/)
   assert.match(page.headers.get('x-robots-tag'),/noindex/)
@@ -83,6 +119,7 @@ async function checkSharing(root,page,html){
   for(const code of codes){
     const response=await fetch(root+'/'+code,{headers:{'user-agent':'facebookexternalhit/1.1'}})
     const head=(await response.text()).split('<script>',1)[0]
+    assert.ok(head.includes('rel="manifest" href="/site.webmanifest"'),code)
     const tags=Object.fromEntries([...head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)">/g)].map(([,k,v])=>[k,v]))
     const origin=process.env.PUBLIC_ORIGIN||'https://khmerbible.com'
     assert.equal(tags['og:url'],origin+'/'+(code==='JHN'?'':code))

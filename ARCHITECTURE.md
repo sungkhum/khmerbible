@@ -52,3 +52,7 @@ The book pages include [Open Graph](https://ogp.me/) and X card tags before the 
 Set PUBLIC_ORIGIN at build time as well as runtime for any domain other than https://khmerbible.com. The build versions each image URL using the JPEG content. Deploy the reader bundle and Docker image from the same revision, since the bundle contains the tags and the container serves the images.
 
 The 1200 × 630 JPEGs in [brand/share](brand/share/) are ready to use. To refresh the artwork after a logo, font or catalog change, run `npm run build`, then `node scripts/share-images.cjs` with the same Playwright setup as the navigation tests, then `npm test` to rebuild the pages and check the image URLs.
+
+## Browser and home-screen icons
+
+Run `node scripts/icons.cjs` with the Playwright setup from the README to regenerate [the icon files](brand/icons/) after changing either SVG mark. The small tab icon supplies the ICO fallback. The full logo supplies the Apple and Android artwork. The maskable version leaves room for launcher cropping. The public [web app manifest](brand/icons/site.webmanifest) opens the reader at the site root. It does not provide offline caching. Keep the study bundle's checksum manifest outside the HTTP routes.
