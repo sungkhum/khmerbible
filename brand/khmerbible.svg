@@ -23,8 +23,8 @@
     <linearGradient id="kb-cross" x1=".24" y1="0" x2=".69" y2="1">
       <stop stop-color="#12B2FB"/><stop offset=".48" stop-color="#177DF6"/><stop offset="1" stop-color="#4654EB"/>
     </linearGradient>
-    <linearGradient id="kb-gold" x1="0" y1="0" x2=".35" y2="1">
-      <stop stop-color="#D98919"/><stop offset=".32" stop-color="#FFC24E"/><stop offset=".8" stop-color="#FFE190"/><stop offset="1" stop-color="#FFD276"/>
+    <linearGradient id="kb-silk" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#8194D4"/><stop offset=".32" stop-color="#CCD9FF"/><stop offset=".8" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EEF3FF"/>
     </linearGradient>
     <filter id="kb-shadow" x="-.6" y="-.6" width="2.2" height="2.4" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="9"/>
@@ -45,9 +45,9 @@
       <path fill="#788EEC" d="M67 154H187V184Q187 201 168 201H79Q67 201 67 190Z"/>
       <path fill="url(#kb-leaves)" d="M68 151H188V178Q188 197 167 197H80Q68 197 68 186Z"/>
       <path fill="none" stroke="#819FE4" stroke-opacity=".48" stroke-width="1.4" d="M79 188H165Q180 188 187 178M78 192H165Q180 192 187 182"/>
-      <path fill="#3549A8" opacity=".26" filter="url(#kb-contact)" d="M89 179H115V204H89Z"/>
-      <path fill="url(#kb-gold)" d="M86 179H109V217Q109 220 106 218L97.5 211.2L89 218Q86 220 86 217Z"/>
-      <path fill="#FFF7CD" opacity=".58" d="M86 180H88V218Q86 219 86 216Z"/>
+      <path fill="#3549A8" opacity=".40" filter="url(#kb-contact)" d="M89 179H115V204H89Z"/>
+      <path fill="url(#kb-silk)" d="M86 179H109V217Q109 220 106 218L97.5 211.2L89 218Q86 220 86 217Z"/>
+      <path fill="#F9FAFF" opacity=".58" d="M86 180H88V218Q86 219 86 216Z"/>
       <path fill="url(#kb-cover)" d="M67 188V68C67 54 76 46 90 46H166C179 46 188 55 188 68V155C188 169 178 178 164 178H84Q71 178 67 188Z"/>
       <path fill="url(#kb-spine)" d="M67 188V68Q67 46 91 46H97V178H84Q71 178 67 188Z"/>
       <path fill="none" stroke="#FFF" stroke-opacity=".78" stroke-width="1.7" d="M80 49Q84 47 91 47H166Q186 47 187 67"/>

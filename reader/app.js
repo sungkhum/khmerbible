@@ -29,11 +29,12 @@ function fold(t){let d=el('details');d.append(el('summary',t));return d}
 function title(t,ic){let h=el('h3',t);if(ic)h.prepend(icon(ic));return h}
 function pair(p,z){if(!z)return;for(let l of lang==='both'?['km','en']:[lang])if(z[l]){let a=el('p',z[l]);a.lang=l;p.append(a)}}
 function prefs(key,val){try{if(val===undefined)return JSON.parse(localStorage.getItem('jn8.'+key));localStorage.setItem('jn8.'+key,JSON.stringify(val));return true}catch{return false}}
-let marked=new Set((prefs('saved')||[]).filter(r=>rows[r])),lang=prefs('lang')||'km',dark=!!prefs('dark'),scale=prefs('scale')||0,loose=!!prefs('loose'),plain=!!prefs('plain')
+let marked=new Set((prefs('saved')||[]).filter(r=>rows[r])),lang=prefs('lang')||'km',dark=prefs('dark')??matchMedia('(prefers-color-scheme: dark)').matches,scale=prefs('scale')||0,loose=!!prefs('loose'),plain=!!prefs('plain')
 let current='1:1',wi=5,tab='notes',chapter=0,parallel=false,openStudy=!mobile.matches,trail=[],timer
 function msg(t){let b=$('toast');b.hidden=false;b.textContent=t;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,2400)}
 function appearance(){
  let root=document.documentElement;root.classList.toggle('dark',dark)
+ document.querySelector('meta[name=theme-color]').content=dark?'#101622':'#ffffff'
  root.style.setProperty('--face',plain?'K':'N');root.style.setProperty('--f',((mobile.matches?19:21)+scale)+'px')
  root.style.setProperty('--lineheight',loose?'2.5':'2.12')
  $('theme').replaceChildren(icon(dark?'sun':'moon'))

@@ -72,3 +72,19 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.match(await legacy.text(),/2025-11-25/)
   await exercise(url)
 })
+test('reader text retains contrast in both palettes',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const css=readFileSync('reader/app.css','utf8')
+  function luminance(hex){
+    if(hex.length===3)hex=hex.replace(/./g,c=>c+c)
+    const rgb=hex.match(/../g).map(t=>parseInt(t,16)/255)
+    return rgb.map(t=>t<=.04045?t/12.92:((t+.055)/1.055)**2.4).reduce((sum,t,i)=>sum+t*[.2126,.7152,.0722][i],0)
+  }
+  for(const name of [':root{',':root.dark{']){
+    const values=Object.fromEntries([...css.split(name)[1].split('}')[0].matchAll(/--(\w+):#([\da-f]+)/gi)].map(m=>[m[1],luminance(m[2])+.05]))
+    for(const fg of ['ink','muted','accent','blue'])for(const bg of ['paper','tint','surface','wash']){
+      assert(Math.max(values[fg]/values[bg],values[bg]/values[fg])>=4.5,name+fg+bg)
+    }
+    assert(Math.max(values.ink/values.highlight,values.highlight/values.ink)>=4.5)
+  }
+})
