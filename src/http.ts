@@ -6,15 +6,17 @@ import {gzipSync} from 'node:zlib'
 import {createMcpHandler} from '@modelcontextprotocol/server'
 import {toNodeHandler} from '@modelcontextprotocol/node'
 import {server,manifest} from './mcp.js'
-import {dir,hash,project} from './artifacts.js'
+import {dir,hash,project,codes} from './artifacts.js'
 
-const html=readFileSync(resolve(dir,'index.html'))
-if(hash(html)!==manifest.html)throw Error('Reader checksum mismatch')
+const pages=new Map(codes.map(code=>{
+const html=readFileSync(resolve(dir,code+'.html'))
+if(hash(html)!==manifest.books[code].html)throw Error('Reader checksum mismatch')
 const script=html.toString().match(/<script>([\s\S]+?)<\/script>/)?.[1]
 if(!script)throw Error('Missing reader')
 const digest=createHash('sha256').update(script).digest('base64')
 const csp="default-src 'none'; script-src 'sha256-"+digest+"'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-const gzip=gzipSync(html)
+return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
+}))
 const logos=new Map(['/logo.svg','/favicon.svg'].map(route=>[route,readFileSync(resolve(project,'brand',route==='/logo.svg'?'khmerbible.svg':'favicon.svg'))]))
 const url=process.env.PUBLIC_ORIGIN
 const port=Number(process.env.PORT??8080)
@@ -60,7 +62,10 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return
   }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end('User-agent: *\nDisallow: /\n');return}
-  if(path!=='/'&&path!=='/index.html')return reject(404)
+  const code=path==='/'||path==='/index.html'?'JHN':path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
+  const page=code&&pages.get(code)
+  if(!page)return reject(404)
+  const {html,csp,gzip}=page
   res.setHeader('Content-Security-Policy',csp)
   res.setHeader('Content-Type','text/html; charset=utf-8')
   res.setHeader('Cache-Control','public, max-age=120, no-transform')

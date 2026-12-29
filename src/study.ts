@@ -1,6 +1,7 @@
 type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
 type Verse = {
+  alternate?:string,bracketed?:string,sourceRef?:string,offset?:number,sourcePositions?:[string,number][],adjacentSource?:{ref:string,xml:number,m:number},review?:Pair,flow?:Pair,supplement?:{note:Pair,km:string,g:Word[]},explicitContext?:unknown,
   km:string, id:string, hash:string, note:Pair, why?:Pair, decision?:Pair, edit?:Pair,
   g:Word[], p:[number,number,number[]][], focus:number, refs:[string,Pair|null][],
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
@@ -8,8 +9,10 @@ type Verse = {
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
 export type Book = {
+  book:string,title:string,xmlName:string,morphFile:string,number:number,
+  catalog:Record<string,{title:string,name:string,abbr:string,chapters:number,verses:number}>,
   rows:Record<string,Verse>, terms:Record<string,string>, lex:Record<string,[number,string]>,
-  resources:Record<string,{base:string,title:string}>, ulb:{url:string,commit:string},
+  resources:Record<string,{base:string,title:string}>, ulb:{url:string,commit:string,file:string},
   greek:string, credits:string, extra:Record<string,{url:string, words:string[],label:string}>
 }
 
@@ -23,12 +26,30 @@ export function createStudy(book:Book) {
     .replace(/[\u0300-\u036f\u200b-\u200d]/gu,'').replaceAll('ς','σ')
     .replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
   const compact=(s:string)=>norm(s).replaceAll(' ','')
-  function reference(text:string) {
-    const match=digits(text.trim()).match(/^(?:(?:John|Jn|JHN|យ៉ូហាន)\s*[. ]?\s*)?(\d{1,2})\s*[:៖.]\s*(\d{1,2})$/i)
-    const key=match?Number(match[1])+':'+Number(match[2]):''
-    return has(key)?key:null
+  const names=Object.entries(book.catalog).flatMap(([code,m])=>[code,m.title,m.name,m.abbr].map(n=>[code,digits(n).toLowerCase().replace(/\s/g,'')])).sort((a,b)=>b[1].length-a[1].length)
+  function target(text:string,embedded=false){
+    const raw=digits(text.trim()).toLowerCase()
+    const m=raw.match(/(\d{1,2})\s*[:៖.]\s*(\d{1,2})(?!\d)/)
+    if(!m||(!embedded&&m.index!+m[0].length!==raw.length))return null
+    const prefix=raw.slice(0,m.index).replace(/[.\s\u200b]+$/g,'')
+    const name=names.find(([,n])=>{
+      const simple=prefix.replace(/[\s\u200b]/g,'')
+      if(!embedded)return simple===n
+      if(!simple.endsWith(n))return false
+      if(/[ក-ឳ]/.test(n))return true
+      let start=prefix.length,j=n.length
+      while(j>0&&start>0)if(!/[\s\u200b]/.test(prefix[--start]))j--
+      return !start||!/[a-z0-9]/.test(prefix[start-1])
+    })
+    if(!embedded&&prefix&&!name)return null
+    return {code:name?.[0]||book.book,ref:Number(m[1])+':'+Number(m[2]),named:!!name}
   }
-  const questions:Record<string,Pair>={
+  function reference(text:string){
+    const t=target(text)
+    return t?.code===book.book&&has(t.ref)?t.ref:null
+  }
+  const basis=(v:Verse)=>v.alternate?v.alternate+' apparatus':v.bracketed||'SBLGNT'
+  const questions:Record<string,Pair>=book.book!=='JHN'?{}:{
     '1:1':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «គង់នៅស្រាប់ហើយ»?',en:'Why say the Word already existed?'},
     '1:18':{km:'ហេតុអ្វីបានជាប្រើទាំង «ព្រះបុត្រា» និង «ព្រះជាម្ចាស់»?',en:'Why do we read both “Son” and “God”?'},
     '1:34':{km:'តើ «អ្នកដែលព្រះជាម្ចាស់បានជ្រើសរើស» មានន័យថា «ព្រះគ្រីស្ទ» ឬ?',en:'Does “chosen” mean “anointed”?'},
@@ -48,7 +69,7 @@ export function createStudy(book:Book) {
   const positions=new Map<string,[string,number][]>()
   const index=keys.map(ref=>{
     const v=rows[ref]
-    const notes=[v.note,v.why,v.edit,v.decision,questions[ref]].filter(Boolean) as Pair[]
+    const notes=[v.note,v.why,v.edit,v.decision,v.review,questions[ref]].filter(Boolean) as Pair[]
     for(const [j,w] of v.g.entries())if(w[2]){
       const l=w[2].normalize('NFC')
       if(!positions.has(l))positions.set(l,[])
@@ -91,14 +112,16 @@ export function createStudy(book:Book) {
     }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score)
     return {total:hits.length,offset,hits:hits.slice(offset,offset+limit).map(({ref})=>({ref,km:rows[ref].km,note:rows[ref].note}))}
   }
-  const fields=['note','why','decision','edit'] as const
+  const fields=['note','why','decision','edit','review','flow'] as const
   function cite(ref:string){
     const v=rows[ref]
-    return {ref,id:v.id,sha256:v.hash,basis:v.rp?'RP apparatus':'SBLGNT',
-      reader:'https://khmerbible.com/#'+ref+'/notes/'+v.focus,
-      greek:book.greek+(v.rp?'sblgntapp/xml/John.xml#L'+v.app.at(-1):'sblgnt/xml/John.xml#L'+v.xml),
-      morphology:v.m?book.resources.morph.base+'64-Jn-morphgnt.txt#L'+v.m:null,
-      ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/44-JHN.usfm#L'+v.line}
+    return {book:book.book,ref,id:v.id,sha256:v.hash,basis:basis(v),sourceRef:v.sourceRef||ref,
+      sourcePositions:v.sourcePositions,offset:v.offset,explicitContext:v.explicitContext,
+      adjacentGreek:v.adjacentSource?book.greek+'sblgnt/xml/'+book.xmlName+'.xml#L'+v.adjacentSource.xml:undefined,
+      reader:'https://khmerbible.com/'+(book.book==='JHN'?'':book.book)+'#'+ref+'/notes/'+v.focus,
+      greek:book.greek+(v.alternate?'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app.at(-1):'sblgnt/xml/'+book.xmlName+'.xml#L'+v.xml),
+      morphology:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
+      ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
   }
   function aligned(v:Verse,i:number) {
     return v.p.filter(g=>g[2].includes(i)).map(([a,b])=>v.km.slice(a,b).trim())
@@ -118,30 +141,38 @@ export function createStudy(book:Book) {
     const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
-    return {citation: cite(ref),km:v.km,greek,records,focus:token(ref,v.focus),related,
-      furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/43.content.json#L'+line})),
+    return {citation: cite(ref),km:v.km,greek,records,supplement:v.supplement,focus:token(ref,v.focus),related,
+      furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/'+book.number+'.content.json#L'+line})),
       pilotSources:v.evidence?.map(({entry,url,locator})=>({entry,url,locator}))||[]}
   }
   function studyWord(ref:string,position?:number,offset=0,limit=6){
     const v=rows[ref],t=token(ref,position??v.focus)
     const all=t.lemma?positions.get(t.lemma)!:[]
-    return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInJohn:t.lemma?all.length:null,
+    return {citation:cite(ref),word:t,verseNote:v.note,lemmaCountInBook:t.lemma?all.length:null,lemmaCountInJohn:book.book==='JHN'?(t.lemma?all.length:null):undefined,
       positions:v.g.map((w,j)=>({i:j+1,form:w[0],khmer:aligned(v,j+1)})),
-      scope:'SBLGNT John only. RP has no MorphGNT parsing. Glosses describe possible senses.',
+      scope:book.catalog[book.book].name+' only. Apparatus additions lack MorphGNT parsing. Glosses describe possible senses.',
       offset,occurrences:all.slice(offset,offset+limit).map(([r,i])=>({ref:r,i,form:rows[r].g[i-1][0],phrase:aligned(rows[r],i),km:rows[r].km}))}
   }
   function compare(ref:string){
     const v=rows[ref]
     return {citation:cite(ref),edition8:v.km,revision:v.revision,previous:v.previous?.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
-      apparatus:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/John.xml#L'+line})),
+      apparatus:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+line})),
       note:v.note,editorial:v.decision??v.edit??null}
   }
   function context(ref:string,radius=2) {
     const center=keys.indexOf(ref)
-    return {center:ref,passage:keys.slice(Math.max(center-radius,0),center+radius+1).map(r=>({ref:r,km:rows[r].km,basis:rows[r].rp?'RP':'SBLGNT'}))}
+    return {center:ref,passage:keys.slice(Math.max(center-radius,0),center+radius+1).map(r=>({ref:r,km:rows[r].km,basis:basis(rows[r])}))}
   }
   function ask(question:string,selected?:string) {
-    const q=digits(question)
+    const requested=digits(question).matchAll(/\d{1,3}\s*[:៖.]\s*\d{1,3}/g)
+    let start=0
+    for(const match of requested){
+      const end=match.index+match[0].length
+      const passage=target(digits(question).slice(start,end),true)
+      if(passage?.named&&passage.code!==book.book)return {status:'outside',refs:[]}
+      start=end
+    }
+    const q=digits(question).replace(/([123]?\s*[a-zA-Zក-៿]+)\s*\.?\s*(\d{1,2}[:៖.]\d{1,2})/g,(whole,name,num)=>target(whole,true)?.code===book.book&&target(whole,true)?.named?' '+num:whole)
     const matches=[...q.matchAll(/(?:(?:john|jn|jhn|យ៉ូហាន)\s*\.?)?\s*\d{1,3}\s*[:៖.]\s*\d{1,3}/gi)]
     const refs=[...new Set(matches.map(m=>reference(m[0])))]
     const other=/(?:\b(?:[123]\s*(?:john|jn|jhn)|gen|ex|lev|num|deut|josh|judg|rut|sam|kgs|chr|neh|est|ps|prov|eccl|song|isa|jer|lam|ezek|dan|hos|obad|mic|nah|hab|zeph|hag|zech|mal|matt|mt|mk|lk|rom|cor|gal|eph|phil|col|thess|tim|phlm|heb|jas|pet|rev|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|proverbs|ecclesiastes|song of (?:songs|solomon)|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|colossians|thessalonians|timothy|titus|philemon|james|peter|jude|genesis|isaiah|matthew|mark|luke|romans|acts|psalms?|exodus|hebrews|revelation|corinthians|galatians|ephesians|philippians)|លូកា|ម៉ាថាយ|ម៉ាកុស|ទំនុកតម្កើង|រ៉ូម|លោកុប្បត្តិ|សុភាសិត|អេសាយ|វិវរណៈ|កិច្ចការ|អេភេសូរ|កូរិនថូស|[123]\s*យ៉ូហាន)\s*\.?\s*\d/i.test(q)
@@ -167,5 +198,5 @@ export function createStudy(book:Book) {
     return {status:'verse',refs:[ref],record:explain(ref),matchedPositions:words,
       matchingRecordFields:fieldsMatched,also:hits.filter(r=>r!==ref).slice(0,3)}
   }
-  return {reference,questions,search,explain,studyWord,compare,context,ask}
+  return {target,reference,questions,search,explain,studyWord,compare,context,ask}
 }

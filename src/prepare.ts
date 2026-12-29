@@ -1,23 +1,33 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-import {dir,project,hash} from './artifacts.js'
+import {dir,project,hash,codes} from './artifacts.js'
 import {createStudy,type Book} from './study.js'
 
-const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/study.json'))
-const source=readFileSync(path,'utf8').replace('Private reader prototype. No publication approval.','Public preview. This draft has not received final editorial approval.')
-const book:Book=JSON.parse(source)
-const raw=JSON.stringify(book,null,1)+"\n"
+const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
+const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
+const books:Record<string,{html:string,data:string}>={}
+mkdirSync(dir,{recursive:true})
+let verses=0,chapters=0
+for(const code of codes){
+const book=all[code],raw=JSON.stringify(book)+'\n'
+assert.equal(book.book,code)
+assert.deepEqual(book.catalog,all.JHN.catalog)
+assert.deepEqual(Object.keys(book.catalog),codes)
+const meta=book.catalog[code]
+assert.equal(Object.keys(book.rows).length,meta.verses)
+for(let c=1;c<=meta.chapters;c++)assert(book.rows[c+':1'])
+verses+=meta.verses;chapters+=meta.chapters
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
-let html=asset('index.html')
-const counts=[51,25,36,54,47,71,53,59,41,42,57,50,38,31,27,33,26,40,42,31,25]
-assert.deepEqual(Object.keys(book.rows),counts.flatMap((n,c)=>Array.from({length:n},(_,i)=>(c+1)+':'+(i+1))))
+let html=asset('index.html').replaceAll('ដំណឹងល្អតាមយ៉ូហាន',code==='JHN'?'ដំណឹងល្អតាមយ៉ូហាន':meta.title)
 for(const [ref,v] of Object.entries(book.rows)){
   assert.equal(hash(v.km),v.hash,ref)
-  assert.equal(v.id,'ed8.JHN.'+ref.replace(':','.'),ref)
-  assert(v.note.en&&v.note.km&&v.g[v.focus-1]&&v.refs.every(([r])=>book.rows[r]||book.extra[r]),ref)
+  assert.equal(v.id,'ed8.'+code+'.'+ref.replace(':','.'),ref)
+  assert(v.note.en&&v.note.km&&v.g[v.focus-1]&&v.refs.every(([r])=>book.rows[r]||book.extra[r]||all[r.split(' ')[0]]?.rows[r.split(' ')[1]]),ref)
   assert.deepEqual(new Set(v.p.flatMap(g=>g[2])),new Set(v.g.map((_,i)=>i+1)),ref)
-  assert.equal(Boolean(v.rp),ref==='5:4'||ref==='7:53'||/^8:([1-9]|10|11)$/.test(ref))
+  assert(!v.km.includes('ឱ្យ')&&!v.note.km.includes('ឱ្យ'))
+  assert(v.xml||v.app.length)
+  assert(!('editorial' in v||'firstDraft' in v||'pilot' in v))
 }
 // Keep the original offline pilot untouched. Fail on incompatible reader changes.
 function patch(from:string,to:string){
@@ -42,8 +52,11 @@ patch("source:'ប្រភព'}","source:'ប្រភព',ask:'សួរ'}")
 patch("['notes','word','links','source'].includes(t)","Object.hasOwn(tabLabels,t)")
 patch("links,source:sources})[tab]", "links,source:sources,ask:askPanel})[tab]")
 patch('appearance();initial()', 'const study=('+createStudy.toString()+')(data)\n'+read('ask.js')+'\nappearance();initial()')
-const manifest={book:'JHN',edition:8,status:'draft',data:hash(raw),html:hash(html)}
-mkdirSync(dir,{recursive:true})
-for(const [file,contents] of Object.entries({'index.html':html,'study.json':raw,'manifest.json':JSON.stringify(manifest,null,2)+'\n'}))
-  writeFileSync(resolve(dir,file),contents)
-console.log('Built reader and MCP data',manifest.data)
+books[code]={data:hash(raw),html:hash(html)}
+writeFileSync(resolve(dir,code+'.html'),html)
+writeFileSync(resolve(dir,code+'.json'),raw)
+}
+assert.equal(verses,7959);assert.equal(chapters,260)
+const manifest={edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
+writeFileSync(resolve(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
+console.log('Built 27 books',chapters,verses,manifest.data)

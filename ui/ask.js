@@ -3,16 +3,16 @@ const qState = new Map()
 $('openAsk').onclick=()=>{go(current,'ask',wi);$('question').focus()}
 $('draft').textContent='សេចក្ដីព្រាងទី៨'
 $('draft').title='សម្រាប់ការពិនិត្យ · មិនទាន់អនុម័ត'
-document.title='ព្រះបន្ទូល · យ៉ូហាន · សេចក្ដីព្រាងទី៨'
+document.title='ព្រះបន្ទូល · '+data.title+' · សេចក្ដីព្រាងទី៨'
 function askPanel(v,w){
  const section=block(), head=el('div',undefined,'row')
  head.append(title('សួរអំពីការបកប្រែ','ask'),langs())
  const form=el('form',undefined,'askBox'), input=el('textarea')
  input.id='question';input.maxLength=500;input.rows=2
- input.ariaLabel='សំណួរអំពីការបកប្រែ';input.placeholder=lang==='en'?'Ask about this verse or search John…':'សួរអំពីខនេះ ឬស្វែងរកក្នុងយ៉ូហាន…'
+ input.ariaLabel='សំណួរអំពីការបកប្រែ';input.placeholder=lang==='en'?'Ask about this verse or search this book…':'សួរអំពីខនេះ ឬស្វែងរកក្នុងកណ្ឌនេះ…'
  const bar=el('div',undefined,'row'), scope=el('select')
  scope.ariaLabel='ជ្រើសរើសផ្នែកសម្រាប់ស្វែងរក'
- for(let [k,t] of [['verse',addr(current)],['book','យ៉ូហានទាំងមូល']])scope.add(new Option(t,k))
+ for(let [k,t] of [['verse',addr(current)],['book',data.title+'ទាំងមូល']])scope.add(new Option(t,k))
  const send=el('button',lang==='en'?'Ask':'សួរ','submitQ');send.append(icon('arrow'))
  bar.append(scope,send);form.append(input,bar)
  section.append(head,form,el('small','ស្វែងរកក្នុងកំណត់សម្គាល់ · សំណួររបស់អ្នកនៅតែលើឧបករណ៍នេះ។','privacy'))
@@ -36,8 +36,8 @@ function askPanel(v,w){
  box.id='askResult';box.tabIndex=-1;box.setAttribute('aria-live','polite')
  if(result&&result.status!=='verse'){
    const outside=result.status==='outside'
-   const s=result.refs.length?'សូមជ្រើសខដែលអ្នកចង់សិក្សា':outside?'សំណៅនេះមានតែដំណឹងល្អតាមយ៉ូហាន។':'រកមិនឃើញកំណត់សម្គាល់ដែលត្រូវនឹងសំណួរនេះទេ។'
-   const t=result.refs.length?'Choose a passage to inspect.':outside?'Only John is available in this draft.':'No matching record. Try a verse or a shorter phrase.'
+   const s=result.refs.length?'សូមជ្រើសខដែលអ្នកចង់សិក្សា':outside?'សូមពិនិត្យលេខខ ឬប្ដូរកណ្ឌគម្ពីរ។':'រកមិនឃើញកំណត់សម្គាល់ដែលត្រូវនឹងសំណួរនេះទេ។'
+   const t=result.refs.length?'Choose a passage to inspect.':outside?'Check the reference or switch books.':'No matching record. Try a verse or a shorter phrase.'
    pair(box,{km:s,en:t})
    for(const r of result.refs.slice(0,5))box.append(reference(r,rows[r].km,()=>{
      qState.delete(r);go(r,'ask')
@@ -56,7 +56,7 @@ function askPanel(v,w){
      else pair(caution,{km:'នេះជាកំណត់សម្គាល់សម្រាប់ខនេះ។ កំណត់សម្គាល់អាចមិនឆ្លើយតបគ្រប់ចំណុចនៃសំណួររបស់អ្នកទេ។',en:'These are the existing notes for this verse. They may cover only part of your question.'})
      box.append(caution)
    }
-   pair(box,v.note)
+   pair(box,v.note);pair(box,v.review);pair(box,v.flow)
    if(v.why){
      const more=fold(lang==='en'?'Why this rendering?':'ហេតុអ្វីបានជាប្រែដូច្នេះ?')
      more.open=current.split(':')[0]!=='1' || !!result?.matchingRecordFields.includes('why')
@@ -90,6 +90,7 @@ function askPanel(v,w){
      box.append(more)
    }
  }
+ if(!Object.keys(study.questions).length)return
  const other=block('សាកល្បងសំណួរផ្សេងទៀត','book')
  for(const ref of ['1:18','1:34','3:8','3:3','3:16','21:17','1:1'].filter(r=>r!==current).slice(0,4)){
    const b=btn('',()=>{qState.delete(ref);go(ref,'ask')},'tryQ')

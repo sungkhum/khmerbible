@@ -44,3 +44,10 @@
  #openAsk{padding-inline:9px}
 }
 @media(min-width:821px) and (max-width:880px){#openAsk svg{display:none}#search{width:30vw}#search kbd{display:none}}
+.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding-block:18px;border-top:1px solid var(--line);margin-top:20px}
+.books button{text-align:left;justify-content:start;font-size:15px;min-height:42px}
+.books button[aria-pressed=true]{font-weight:650}
+#chName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#choose{min-width:0}
+#choose i{flex:none}
+@media(max-width:480px){.books{grid-template-columns:repeat(2,minmax(0,1fr))}.chapters{grid-template-columns:repeat(6,1fr)}.bar button:not(#choose){flex:none}#choose{padding-inline:2px}#choose i svg{width:14px}}
