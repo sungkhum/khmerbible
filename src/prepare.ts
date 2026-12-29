@@ -2,6 +2,7 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes} from './artifacts.js'
+import {shareHead} from './share.js'
 import {createStudy,type Book} from './study.js'
 
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
@@ -65,6 +66,7 @@ function patch(from:string,to:string){
   assert.equal(html.split(from).length,2,'Check reader integration hook '+from)
   html=html.replace(from,()=>to)
 }
+patch('<!--SHARE-->',shareHead(book))
 for(const font of ['kantumruy-pro','noto-serif-khmer']){
   patch('FONT-'+font,readFileSync(resolve(project,'reader',font+'.woff2')).toString('base64'))
   html+='\n<!--'+asset(font+'.license')+'-->'

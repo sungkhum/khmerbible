@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {load} from '../dist/artifacts.js'
+import {codes,hash,load} from '../dist/artifacts.js'
 import {createStudy} from '../dist/study.js'
 import {exercise} from './client.mjs'
 const {book}=load(),s=createStudy(book)
@@ -50,6 +50,7 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   const page=await fetch(root)
   assert.match(page.headers.get('content-security-policy'),/sha256-/)
   const html=await page.text()
+  await t.test('Open Graph and X cards for every reader route',()=>checkSharing(root,page,html))
   assert.match(html,/askPanel/)
   assert.match(html,/kb-tile/)
   assert.match(html,/class="bookTitle"/)
@@ -72,6 +73,44 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.match(await legacy.text(),/2025-11-25/)
   await exercise(url)
 })
+async function checkSharing(root,page,html){
+  assert.match(html,/property="og:title" content="ព្រះគម្ពីរខ្មែរ · Khmer Bible"/)
+  assert.match(page.headers.get('x-robots-tag'),/noindex/)
+  const robots=await (await fetch(root+'/robots.txt')).text()
+  assert.match(robots,/User-agent: \*\nDisallow: \//)
+  assert.match(robots,/User-agent: facebookexternalhit[\s\S]+User-agent: Twitterbot[\s\S]+Allow: \//)
+  const images=new Set()
+  for(const code of codes){
+    const response=await fetch(root+'/'+code,{headers:{'user-agent':'facebookexternalhit/1.1'}})
+    const head=(await response.text()).split('<script>',1)[0]
+    const tags=Object.fromEntries([...head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)">/g)].map(([,k,v])=>[k,v]))
+    const origin=process.env.PUBLIC_ORIGIN||'https://khmerbible.com'
+    assert.equal(tags['og:url'],origin+'/'+(code==='JHN'?'':code))
+    assert.ok(head.includes('<link rel="canonical" href="'+tags['og:url']+'">'))
+    if(code!=='JHN')assert.ok(tags['og:title'].includes(book.catalog[code].title))
+    assert.equal(tags['twitter:card'],'summary_large_image')
+    assert.equal(tags['og:locale'],'km_KH')
+    for(const key of ['title','description','image','image:alt']){
+      assert.ok(tags['og:'+key])
+      assert.equal(tags['og:'+key],tags['twitter:'+key])
+    }
+    const url=new URL(tags['og:image'])
+    assert.equal(url.origin,origin)
+    const image=await fetch(root+url.pathname+url.search)
+    assert.equal(image.status,200)
+    assert.equal(image.headers.get('content-type'),'image/jpeg')
+    const bytes=Buffer.from(await image.arrayBuffer())
+    assert.equal(url.searchParams.get('v'),hash(bytes).slice(0,12))
+    assert.equal(bytes.readUInt16BE(0),0xffd8)
+    const frame=bytes.indexOf(Buffer.from([0xff,0xc0]))
+    assert.ok(frame>0)
+    assert.equal(bytes.readUInt16BE(frame+5),630)
+    assert.equal(bytes.readUInt16BE(frame+7),1200)
+    images.add(url.href)
+  }
+  assert.equal(images.size,codes.length)
+  assert.equal((await fetch(root+'/share/unknown.jpg')).status,404)
+}
 test('reader text retains contrast in both palettes',async()=>{
   const {readFileSync}=await import('node:fs')
   const css=readFileSync('reader/app.css','utf8')

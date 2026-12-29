@@ -6,6 +6,7 @@ import {gzipSync} from 'node:zlib'
 import {createMcpHandler} from '@modelcontextprotocol/server'
 import {toNodeHandler} from '@modelcontextprotocol/node'
 import {server,manifest} from './mcp.js'
+import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
 
 const pages=new Map(codes.map(code=>{
@@ -17,6 +18,17 @@ const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(scr
 const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
 }))
+const images=new Map(codes.map(code=>{
+  const {path,bytes}=shareImage(code)
+  return [path,bytes] as const
+}))
+// Let messaging clients fetch shared pages and images while retaining the
+// general crawl restriction and noindex policy for this review draft.
+const robots=[
+  'User-agent: *','Disallow: /','',
+  ...['facebookexternalhit','Twitterbot','WhatsApp','TelegramBot','LinkedInBot','Slackbot-LinkExpanding','Discordbot'].map(bot=>'User-agent: '+bot),
+  'Disallow: /mcp','Disallow: /healthz','Allow: /','',
+].join('\n')
 const logos=new Map(['/logo.svg','/favicon.svg'].map(route=>[route,readFileSync(resolve(project,'brand',route==='/logo.svg'?'khmerbible.svg':'favicon.svg'))]))
 const url=process.env.PUBLIC_ORIGIN
 const port=Number(process.env.PORT??8080)
@@ -54,6 +66,14 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return
   }
   if(!read)return reject(405)
+  const image=images.get(path??'')
+  if(image){
+    res.setHeader('Content-Type','image/jpeg')
+    res.setHeader('Content-Length',image.length)
+    res.setHeader('Cache-Control','public, max-age=86400')
+    res.end(image)
+    return
+  }
   const logo=logos.get(path??'')
   if(logo){
     res.setHeader('Content-Type','image/svg+xml')
@@ -61,7 +81,7 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     res.end(logo)
     return
   }
-  if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end('User-agent: *\nDisallow: /\n');return}
+  if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots);return}
   const code=path==='/'||path==='/index.html'?'JHN':path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
   const page=code&&pages.get(code)
   if(!page)return reject(404)
