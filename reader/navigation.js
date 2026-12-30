@@ -243,15 +243,8 @@ function themeMark(name){
  s.setAttribute('viewBox','0 0 40 40');s.setAttribute('aria-hidden','true');use.setAttribute('href','#mark-'+name)
  s.append(use);return s
 }
-function settings(){
- const p=modal('របៀបអាន')
- function set(k,v){
-  const button=[...p.querySelectorAll('button')].indexOf(document.activeElement)
-  const top=p.scrollTop
-  prefs(k,v);keepPlace(appearance);settings();p.scrollTop=top
-  p.querySelectorAll('button')[button]?.focus({preventScroll:true})
- }
- const colors=el('div',undefined,'themes'),light=el('div',undefined,'lighting')
+function themePicker(p){
+ const colors=el('div',undefined,'themes'),light=el('div',undefined,'segments lighting')
  for(const [box,label] of [[colors,'ពណ៌'],[light,'ពន្លឺ']]){box.role='group';box.ariaLabel=label}
  for(const [name,label] of Object.entries(themes)){
   const b=btn(label,()=>setTheme(name));b.dataset.name=name
@@ -260,16 +253,53 @@ function settings(){
  for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){
   const b=btn(label,()=>setLighting(value));b.dataset.dark=value;light.append(b)
  }
- p.append(title('ពណ៌'),colors,light);themeControls()
- let s=el('div',undefined,'row')
- s.append(btn('ក −',()=>set('scale',scale=Math.max(-4,scale-2))),el('span',num((mobile.matches?19:21)+scale)+' px'),btn('ក +',()=>set('scale',scale=Math.min(10,scale+2))))
- p.append(title('ទំហំអក្សរ'),s,el('p','ព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់។','passage'),title('ពុម្ពអក្សរ'))
- for(let [x,v] of [['អក្សរមានជើង',false],['អក្សរធម្មតា',true]])p.append(on(btn(x,()=>set('plain',plain=v)),plain===v))
- p.append(title('គម្លាតបន្ទាត់'))
- for(let [x,v] of [['ធម្មតា',false],['ទូលាយ',true]])p.append(on(btn(x,()=>set('loose',loose=v)),loose===v))
+ p.append(colors,light);themeControls()
+}
+// A stepped slider between a small and a large letter. The page itself is
+// the preview, so controls update in place and a drag is never interrupted.
+function textPicker(p){
+ const set=(key,value)=>{prefs(key,value);keepPlace(appearance)}
+ const size=el('div',undefined,'segments size'),track=el('div',undefined,'track'),range=el('input')
+ size.role='group';size.ariaLabel=range.ariaLabel='ទំហំអក្សរ'
+ Object.assign(range,{type:'range',min:-4,max:10,step:2,value:scale})
+ const resize=value=>{
+  range.value=value;scale=+range.value
+  range.setAttribute('aria-valuetext',num((mobile.matches?19:21)+scale))
+  set('scale',scale)
+ }
+ range.setAttribute('aria-valuetext',num((mobile.matches?19:21)+scale))
+ range.oninput=()=>resize(range.value)
+ const smaller=btn('ក',()=>resize(scale-2)),larger=btn('ក',()=>resize(scale+2))
+ smaller.ariaLabel='បង្រួមអក្សរ';larger.ariaLabel='ពង្រីកអក្សរ'
+ for(let i=0;i<8;i++)track.append(el('i'))
+ track.append(range);size.append(smaller,track,larger);p.append(size)
+ function choices(label,current,items){
+  const box=el('div',undefined,'segments')
+  box.role='group';box.ariaLabel=label
+  for(const [name,value,change,face,ic] of items){
+   const b=on(btn(name,()=>{change(value);for(const other of box.children)on(other,other===b)},'',ic),value===current)
+   if(face)b.style.fontFamily=face
+   box.append(b)
+  }
+  p.append(box)
+ }
+ const type=v=>set('plain',plain=v),space=v=>set('loose',loose=v)
+ choices('ពុម្ពអក្សរ',plain,[['អក្សរមានជើង',false,type,'N'],['អក្សរធម្មតា',true,type,'K']])
+ choices('គម្លាតបន្ទាត់',loose,[['ធម្មតា',false,space,'','lines'],['ទូលាយ',true,space,'','spaced']])
+}
+// The cog shows every setting. The text button goes straight to size and type.
+function settings(all){
+ const p=modal(all?'ការកំណត់':'របៀបអាន'),box=el('div',undefined,'preferences'+(all?'':' textOnly'))
+ const near=$('font').getBoundingClientRect()
+ $('modal').style.setProperty('--below',near.bottom+12+'px')
+ $('modal').style.setProperty('--right',Math.max(12,innerWidth-near.right-60)+'px')
+ p.append(box)
+ if(all)themePicker(box)
+ textPicker(box)
 }
 $('theme').onclick=()=>setLighting(!dark)
-$('search').onclick=find;$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=settings
+$('settings').onclick=()=>settings(true)
+$('search').onclick=find;$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=()=>settings()
 $('dismiss').onclick=dismiss
 $('modal').onclick=e=>{const a=$('modal').getBoundingClientRect();if(e.target===$('modal')&&(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom))dismiss()}
 $('home').onclick=()=>jump(1);$('prev').onclick=()=>jump(chapter-1);$('next').onclick=()=>jump(chapter+1)

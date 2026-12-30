@@ -1,8 +1,6 @@
 // Reader extension. Typed questions stay in this tab and out of URLs.
 const qState = new Map()
 $('openAsk').onclick=()=>{go(current,'ask',wi);$('question').focus()}
-$('draft').textContent='សេចក្ដីព្រាងទី៨'
-$('draft').title='សម្រាប់ការពិនិត្យ · មិនទាន់អនុម័ត'
 document.title='ព្រះបន្ទូល · '+data.title+' · សេចក្ដីព្រាងទី៨'
 function askPanel(v,w){
  const section=block(), head=el('div',undefined,'row')

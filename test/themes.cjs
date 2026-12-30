@@ -39,8 +39,14 @@ async function choose(browser,width){
  const y=()=>page.locator('.verse.current').evaluate(n=>n.getBoundingClientRect().top)
  const before=await y(),papers=new Set()
  // page.click would scroll the sticky toolbar's pane before pressing.
- const font=await page.locator('#font').boundingBox()
- await page.mouse.click(font.x+font.width/2,font.y+font.height/2)
+ const open=await page.locator('#settings').boundingBox()
+ assert(open.width>=36&&open.height>=36)
+ await page.mouse.click(open.x+open.width/2,open.y+open.height/2)
+ await page.waitForTimeout(300)
+ const panel=await page.locator('#modal').boundingBox()
+ assert(panel.x>=0&&panel.y>=0&&panel.x+panel.width<=width&&panel.y+panel.height<=(width<821?780:900),JSON.stringify(panel))
+ assert(width===320||await page.locator('#panel').evaluate(n=>n.scrollHeight<=n.clientHeight),'settings need no scrolling')
+ assert(await page.locator('.segments button').evaluateAll(all=>all.every(n=>n.scrollWidth<=n.clientWidth&&n.offsetHeight<50)),'settings labels')
  for(const name of names){
   const button=page.locator('.themes [data-name='+name+']')
   const box=await button.boundingBox()
@@ -61,19 +67,31 @@ async function choose(browser,width){
  await page.keyboard.press('Enter')
  await expect(page,'berry',false)
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.name),'berry')
- // Recoloring never moves the verse being read.
- assert(Math.abs(await y()-before)<2)
- // Changing the font keeps this longer panel in place.
- await page.locator('#panel').evaluate(n=>n.scrollTop=n.scrollHeight)
- const top=await page.locator('#panel').evaluate(n=>n.scrollTop)
- const plain=page.locator('#panel > button').nth(1)
- await plain.click()
- // The sample text can get shorter, which lowers the furthest scroll position.
- const [now,furthest]=await page.locator('#panel').evaluate(n=>[n.scrollTop,n.scrollHeight-n.clientHeight])
- assert(Math.abs(now-Math.min(top,furthest))<3,[now,top,furthest].join())
- await page.locator('#panel > button').first().click()
+ // Text settings change the page behind them in place and keep focus too.
+ const size=()=>page.locator('.verse.current .passage').evaluate(n=>parseFloat(getComputedStyle(n).fontSize)),normal=await size()
+ const range=page.locator('.size input'),place=await range.boundingBox()
+ await range.focus();await page.keyboard.press('ArrowRight')
+ assert.equal(await size(),normal+2)
+ assert.equal(await page.evaluate(()=>document.activeElement.type),'range')
+ await page.locator('.size button').first().click()
+ assert.equal(await size(),normal)
+ await page.locator('.size button').first().focus()
+ for(let i=0;i<5;i++)await page.keyboard.press('Enter')
+ assert.equal(await size(),normal-4)
+ // One continuous drag passes through every size.
+ await page.mouse.move(place.x+14,place.y+place.height/2);await page.mouse.down()
+ const sizes=new Set()
+ for(let i=0;i<=20;i++){await page.mouse.move(place.x+14+(place.width-28)*i/20,place.y+place.height/2);sizes.add(await size())}
+ await page.mouse.up()
+ assert.deepEqual([...sizes],Array.from({length:8},(_,i)=>normal-4+2*i))
+ await range.focus();await page.keyboard.press('Home');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight')
+ assert.equal(await size(),normal)
  await page.keyboard.press('Escape')
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+ // The draft notice lives in the information panel.
+ await page.click('#about')
+ assert.match(await page.locator('#panel').textContent(),/សេចក្ដីព្រាងទី៨/)
+ await page.keyboard.press('Escape')
  await page.reload();await ready(page)
  await expect(page,'berry',false)
  // Chrome gives each offline file its own storage, so sharing needs the server.
@@ -88,7 +106,7 @@ async function choose(browser,width){
   // An open tab follows another one.
   const other=await context.newPage()
   await other.goto(origin+'/dictionary')
-  await page.bringToFront();await page.click('#theme')
+  await page.bringToFront();await page.evaluate(()=>setLighting(false))
   await other.waitForFunction(()=>!document.documentElement.classList.contains('dark'))
  }
  assert.deepEqual(errors,[])
@@ -104,7 +122,7 @@ async function preferences(browser){
  await expect(page,'sky',false)
  await page.evaluate(()=>{setTheme('ember');setLighting(true)})
  await expect(page,'ember',true)
- await page.click('#font');await page.click('.lighting [data-dark=null]')
+ await page.click('#settings');await page.click('.lighting [data-dark=null]')
  await expect(page,'ember',false)
  await page.emulateMedia({colorScheme:'dark'})
  await expect(page,'ember',true)
@@ -120,7 +138,7 @@ async function preferences(browser){
  const blocked=await start(browser,390)
  await blocked.page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError')}}))
  await blocked.page.goto(reader);await ready(blocked.page)
- await blocked.page.click('#font');await blocked.page.click('.themes [data-name=aurora]')
+ await blocked.page.click('#settings');await blocked.page.click('.themes [data-name=aurora]')
  await expect(blocked.page,'aurora',false)
  assert.deepEqual(blocked.errors,[])
  await blocked.context.close()

@@ -41,7 +41,7 @@ Maintain a bilingual regression set including John 1:1, 1:18, 1:34, 3:8, 5:4, 7:
 
 ## Reading theme
 
-Readers choose from five color themes, Sky, Sunrise, Berry, Ember and Aurora, under របៀបអាន. Each has light and dark palettes and its own mark in [brand](brand/). Sky is the default and keeps the original blue values. Light, dark or the device setting is a separate choice.
+Readers choose from five color themes, Sky, Sunrise, Berry, Ember and Aurora, from the settings cog. Each has light and dark palettes and its own mark in [brand](brand/). Sky is the default and keeps the original blue values. Light, dark or the device setting is a separate choice. Settings leave the page undimmed so readers can judge the colors and text size on the passage itself. The draft notice is in the information panel, one tap from every page. On the desktop side rail the book appears without its tile.
 
 The Khmer text stays on near-white or near-black paper in every theme. The tinted pane keeps the current verse in view alongside its evidence, informed by the [Logos Insights panel](https://support.logos.com/hc/en-us/articles/25352521268109-Using-the-Insights-Panel). As in [Readwise Reader's appearance controls](https://docs.readwise.io/reader/docs/faqs/appearance), reading text, highlights and surfaces change together.
 

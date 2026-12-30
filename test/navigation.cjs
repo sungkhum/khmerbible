@@ -237,7 +237,12 @@ async function check(browser,width,reducedMotion){
  await page.click('#tabs [data-tab=guide]')
  await page.click('#tabs [data-tab=word]')
  assert.equal(await page.locator('#tabs [aria-pressed=true]').getAttribute('data-tab'),'word')
- await page.click('#theme')
+ if(await page.locator('#theme').isVisible())await page.click('#theme')
+ else{
+  await page.click('#settings')
+  await page.click('.lighting [data-dark=true]')
+  await page.keyboard.press('Escape')
+ }
  await page.reload()
  assert.ok(await page.locator('html.dark').count())
  // A narrower study column wraps more lines above the selected verse.

@@ -10,7 +10,7 @@ A Khmer-first reader and read-only Model Context Protocol server. The current pu
 
 Tap the reference between the chapter arrows to open the current book. On phones the arrows are at the bottom. Choose កណ្ឌ for the full book list with សញ្ញាចាស់ (Old Testament) first and សញ្ញាថ្មី (New Testament) below, ជំពូក for chapters or ខ for verses. After selecting a chapter, use the blue reading button to start from the beginning or tap a verse number to open its study notes. You can also enter a reference such as យ៉ូហាន ៣:១៦ or John 3:16.
 
-Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. Tap ក ក to choose a color theme, light or dark, and the text size. These settings stay in this browser. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
+Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. Tap the cog to choose a color theme, light, dark or the device setting, and the text size and font. ក ក goes straight to the text settings. These settings stay in this browser. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
 
 ## Hebrew word links
 

@@ -168,7 +168,7 @@ test('every color theme retains contrast in light and dark',async()=>{
     // A role missing from one theme would silently fall back to Sky.
     assert.deepEqual(Object.keys(values),roles??=Object.keys(values),name)
     const against=(fg,bg)=>Math.max(values[fg]/values[bg],values[bg]/values[fg])
-    // White labels on the button and side rail, including the draft label's 10% white fill.
+    // White labels on the button and side rail, including a control with a 10% white fill.
     for(const [gradient,veil] of [['button',0],['spine',25/255]]){
       const stops=[...block.split('--'+gradient+':')[1].split(/[;\n]/)[0].matchAll(/#([\da-f]{6})/gi)].map(m=>m[1])
       assert(stops.length>1)

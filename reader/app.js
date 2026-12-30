@@ -458,7 +458,7 @@ function about(){
  for(let [k,v] of Object.entries(data.hashes))d.append(el('code',k+' · '+v))
  d.querySelector('p').style.whiteSpace='pre-line';p.append(d)
 }
-$('draft').onclick=$('about').onclick=about
+$('about').onclick=about
 $('show').onclick=()=>{show(!openStudy);if(openStudy)reveal();route()}
 $('close').onclick=()=>{show(false);route();$('show').focus({preventScroll:true})}
 $('parallel').onclick=()=>{parallel=!parallel;keepPlace(()=>{drawChapter(chapter);light()})}

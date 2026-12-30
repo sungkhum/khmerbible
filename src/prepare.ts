@@ -18,7 +18,10 @@ const marks='<svg width="0" height="0" style="position:absolute" aria-hidden="tr
   const svg=readFileSync(resolve(project,'brand',name==='sky'?'khmerbible.svg':'themes/'+name+'.svg'),'utf8')
   const mark=svg.match(/^<svg [^>]*viewBox="([^"]+)"[^>]*><title>[^<]*<\/title>([\s\S]+)<\/svg>\s*$/)
   assert(mark,'Check the mark for '+name)
-  return `<symbol id="mark-${name}" viewBox="${mark[1]}">${mark[2]}</symbol>`
+  // Let the side rail stand in for the tile, leaving the book on its own.
+  const tile=`<path fill="url(#tp${name}t)"`
+  assert.equal(mark[2].split(tile).length,2,'Check the tile for '+name)
+  return `<symbol id="mark-${name}" viewBox="${mark[1]}">${mark[2].replace(tile,tile+' style="opacity:var(--tile,1)"')}</symbol>`
 }).join('')+'</svg>'
 
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
