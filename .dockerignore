@@ -9,3 +9,13 @@
 !brand/icons/*
 !brand/share/
 !brand/share/*.jpg
+!brand/themes/
+!brand/themes/*.svg
+!reader/
+!reader/*
+!ui/
+!ui/*
+!landing/
+!landing/*
+!review/
+!review/*

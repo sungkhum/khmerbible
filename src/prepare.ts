@@ -1,31 +1,13 @@
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {brotliDecompressSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
 import {createSearch} from './search.js'
 import {shareHead} from './share.js'
+import {icons,marks} from './shell.js'
 import {createStudy,type Book} from './study.js'
-
-// Keep the SVG embedded for standalone offline pages and prefer it over ICO.
-const favicon=readFileSync(resolve(project,'brand/favicon.svg')).toString('base64')
-// Version the icon addresses so a new logo is not held back by caches.
-const icon=(file:string)=>'/'+file+'?v='+hash(readFileSync(resolve(project,'brand/icons',file))).slice(0,12)
-const icons=`<link rel="icon" href="${icon('favicon.ico')}" sizes="16x16 32x32 48x48">
-<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,${favicon}">
-<link rel="apple-touch-icon" sizes="180x180" href="${icon('apple-touch-icon.png')}">
-<meta name="apple-mobile-web-app-title" content="ព្រះគម្ពីរ">
-<link rel="manifest" href="/site.webmanifest">`
-// One symbol per color theme. Sky is the public logo and the default.
-const marks='<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+['sky','sunrise','berry','ember','aurora'].map(name=>{
-  const svg=readFileSync(resolve(project,'brand',name==='sky'?'khmerbible.svg':'themes/'+name+'.svg'),'utf8')
-  const mark=svg.match(/^<svg [^>]*viewBox="([^"]+)"[^>]*><title>[^<]*<\/title>([\s\S]+)<\/svg>\s*$/)
-  assert(mark,'Check the mark for '+name)
-  // Let the side rail stand in for the tile, leaving the book on its own.
-  const tile=`<path fill="url(#tp${name}t)"`
-  assert.equal(mark[2].split(tile).length,2,'Check the tile for '+name)
-  return `<symbol id="mark-${name}" viewBox="${mark[1]}">${mark[2].replace(tile,tile+' style="opacity:var(--tile,1)"')}</symbol>`
-}).join('')+'</svg>'
 
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
@@ -50,6 +32,14 @@ for(const {rows} of Object.values(all))for(const {km,wordLinks} of Object.values
 const words=[...tally].filter(([,n])=>n>1).map(([word])=>word).sort()
 const searchText='loadVerses('+JSON.stringify({verses:verseText,words:words.join(' ')})+')\n',search=hash(searchText)
 mkdirSync(dir,{recursive:true})
+// A packed copy from `npm run compress` belongs to the page it was made
+// from. Drop one that no longer unpacks to this page, so the server never
+// meets a stale copy.
+function put(name:string,html:string){
+  const path=resolve(dir,name)
+  writeFileSync(path,html)
+  try{if(brotliDecompressSync(readFileSync(path+'.br')).toString()!==html)rmSync(path+'.br')}catch{rmSync(path+'.br',{force:true})}
+}
 writeFileSync(resolve(dir,'search.js'),searchText)
 // The picker can validate references to any book without a network request.
 const counts=Object.fromEntries(codes.map(code=>{
@@ -115,7 +105,7 @@ for(const font of ['kantumruy-pro','noto-serif-khmer']){
   html+='\n<!--'+asset(font+'.license')+'-->'
 }
 const read=(file:string)=>readFileSync(resolve(project,'ui',file),'utf8')
-patch('/*CSS*/',asset('app.css')+'\n'+read('ask.css'))
+patch('/*CSS*/',asset('app.css')+'\n'+read('ask.css')+'\n'+read('account.css'))
 // Keep the text available before the much larger study payload arrives.
 const inline=(value:unknown)=>JSON.stringify(value).replaceAll('<','\\u003c')
 const {title,catalog,headings}=book
@@ -125,14 +115,15 @@ html+='\n<!--'+asset('lucide.license')+'-->'
 patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{km,alternate,bracketed}])=>[ref,{km,alternate,bracketed}]))))
 patch('/*STUDY*/',createStudy.toString())
 patch('/*NAVIGATION*/','const createSearch='+createSearch.toString()+'\n'+asset('navigation.js'))
-patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
+// Sign-in loads with the study tools. Reading never waits for it.
+patch('/*JS*/',[read('account.js'),asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
 patch('/*THEMES*/',asset('themes.css'))
 patch('/*THEME*/',asset('theme.js'))
 patch('<!--MARKS-->',marks)
 patch('<!--APP-ICONS-->',icons)
 patch('/*DATA*/',JSON.stringify(book).replaceAll('</','<\\/'))
 books[code]={data:hash(raw),html:hash(html)}
-writeFileSync(resolve(dir,code+'.html'),html)
+put(code+'.html',html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
 assert.equal(verses,11181);assert.equal(chapters,377)
@@ -164,7 +155,7 @@ inject('/*SEARCH*/',createSearch.toString())
 inject('/*FACTORY*/',createDictionary.toString())
 inject('/*APP*/',asset('dictionary.js'))
 inject('/*DICTIONARY*/',JSON.stringify(d).replaceAll('<','\\u003c'))
-writeFileSync(resolve(dir,'dictionary.html'),page)
+put('dictionary.html',page)
 writeFileSync(resolve(dir,'dictionary.json'),raw)
 const dictionary={data:hash(raw),html:hash(page)}
 const manifest={dictionary,search,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}

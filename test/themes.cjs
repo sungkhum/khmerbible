@@ -140,6 +140,8 @@ async function preferences(browser){
  await expect(page,'ember',true)
  // Settings from before color themes keep working. Bad values are ignored.
  for(const [theme,dark,expected] of [[null,'false',['sky',false]],['"nope"','"x"',['sky',true]],['{broken','null',['sky',true]],['["ember"]','1',['sky',true]],['"constructor"','true',['sky',true]]]){
+  // The look is also carried in a cookie between the sites. Start each case without it.
+  await page.context().clearCookies()
   await page.evaluate(([theme,dark])=>{localStorage.clear();if(theme)localStorage.setItem('jn8.theme',theme);localStorage.setItem('jn8.dark',dark)},[theme,dark])
   await page.reload();await ready(page)
   await expect(page,...expected)

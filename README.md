@@ -12,7 +12,7 @@ Tap the reference between the chapter arrows to open the current book. On phones
 
 Search starts in the open book. Tap the book's name to choose another, or switch to the Old Testament, the New Testament or the whole Bible. Khmer can be typed without spaces and in common older spellings, such as កំលាំង for កម្លាំង. Exact matches come first, then verses with all the words, then the closest verses. The first search outside the open book downloads the text of every verse, and the search itself runs in the browser. Greek and Hebrew words are looked up in the open book, with a link to the dictionary for the rest.
 
-Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. The dictionary has its own icon beside the books. Its search accepts the same Khmer spellings and finds words before you finish typing them. Its back button names the verse you left, and the icon reopens the last word you read in this tab. Tap the cog to choose a color theme, light, dark or the device setting, and the text size and font. Khmer starts in a modern face, with a book style as the other choice. ក ក goes straight to the text settings. These settings stay in this browser. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
+Use the clock in the picker to revisit a passage or clear recent places. The reader keeps up to 12 previous references in this tab’s session storage. Saved verses stay in local storage by book. With an account they also follow you to your other devices. The dictionary has its own icon beside the books. Its search accepts the same Khmer spellings and finds words before you finish typing them. Its back button names the verse you left, and the icon reopens the last word you read in this tab. Tap the cog to choose a color theme, light, dark or the device setting, and the text size and font. Khmer starts in a modern face, with a book style as the other choice. ក ក goes straight to the text settings. These settings stay in this browser, and the colors and font carry between the landing page, the reader and the review site. Press **G** for books, **/** for search or **Escape** to close the active dialog or study pane.
 
 ## Hebrew word links
 
@@ -63,9 +63,21 @@ Open [the dictionary](https://khmerbible.com/dictionary) from search, the study 
 
 The verse guide distinguishes bilingual draft insights, textual variants, questions, word comparisons and independently sourced notes. Check each source link and its range. A passage note can cover several verses. Definitions and background material cannot establish why a specific rendering was chosen.
 
+## Accounts, notes and review
+
+Accounts are optional. The reader works without one, and a server started without `ACCOUNTS_DB` has no sign-in and stores nothing about visitors.
+
+Sign in from the cog with an email address and the six-digit code sent to it. There is no password. Saved verses and private notes then sync between devices, merged by the time of each change. A note records the wording it was written beside, so it can be flagged when the verse changes. Delete the account from the same panel to remove its saved verses and notes.
+
+The review site shows one chapter at a time. Anyone signed in can respond to a verse in three ways: it reads well, something is wrong, or a suggested wording. A response is tied to the exact wording it was written for. Open the evidence beside a verse for the Hebrew or Greek, the word links, the translation note and the study questions. Reviewers see their own responses and the outcome of each under មតិរបស់ខ្ញុំ, and never each other's.
+
+Editors decide each response and sign off verses. Nobody decides their own suggestion. A verse counts as approved when one editor has checked the Khmer and a different editor has checked it against the source. Approval here means accepted for the next edition. It never changes the published text. Accepted wording is exported for the translation workflow, and a draft stays a draft until that work is done. The owner named in `SUPERADMIN_EMAIL` grants and removes the editor role.
+
+Suggested wording is offered under CC BY-SA 4.0, like the text. Reviewers are asked to suggest in their own words.
+
 ## Local development
 
-Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 11 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory.
+Use Node 24 or newer. The Docker image runs Node 26 LTS. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 11 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory.
 
 ```sh
 npm ci
@@ -76,7 +88,9 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 38 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 39 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v6 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 38 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 39 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v6 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Before a release, `npm run compress` writes a tightly packed copy beside each page, which makes pages smaller on the wire and startup faster. Use /healthz for readiness. The reader alone needs no database, account system or embedding service.
+
+Run `npm run dev` for the landing page, reader and review site together at http://khmerbible.localhost:8080, http://app.khmerbible.localhost:8080 and http://review.khmerbible.localhost:8080. It keeps a throwaway database in `.dev/`, prints sign-in codes in the terminal instead of sending mail and uses Cloudflare's always-pass test keys. Sign in as owner@example.test to try the editor and owner screens. `node --test test/accounts.test.mjs` covers hosts, sign-in, sync and review permissions, and `node test/account.cjs http://app.khmerbible.localhost:8080` covers the sign-in dialog in a browser. See [accounts and the three sites](ARCHITECTURE.md#accounts-and-the-three-sites) for settings.
 
 The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/themes.cjs http://127.0.0.1:8080` for the color themes and saved preferences and `node test/search.cjs http://127.0.0.1:8080` for search. Run `node test/genesis.cjs http://127.0.0.1:8080` to verify the book picker and Genesis, `node test/exodus.cjs http://127.0.0.1:8080` for Exodus, `node test/ruth.cjs http://127.0.0.1:8080` for Ruth, `node test/prophets.cjs http://127.0.0.1:8080` for the eight prophetic books and `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
 

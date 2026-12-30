@@ -360,10 +360,97 @@ function find(){
  }
  q.oninput=results;q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();box.querySelector('.result')?.click()}};results()
 }
+// Who is signed in arrives after the page settles. Until then each of these
+// places holds its size, and without accounts they stay out of the way.
+let accountKnown=false
+const people=()=>offlinePage?'none':!accountKnown?'wait':!account.enabled?'none':account.user?'in':'out'
+function accountSlot(cls,draw){
+ const n=el('div',undefined,'accountSlot '+cls)
+ n.draw=()=>{const state=people();n.hidden=state==='none';n.replaceChildren();if(state==='in'||state==='out')draw(n,account.user)}
+ n.draw();return n
+}
+function paintAccount(){for(const n of document.querySelectorAll('.accountSlot'))n.draw()}
+function accountRow(n,user){
+ const b=btn('',()=>{dismiss();account.open()},'accountRow','user'),label=el('span')
+ label.append(el('b',user?user.name||user.email:'ចូលប្រើ'),el('small',!user?'មានខ និងចំណាំនៅគ្រប់ឧបករណ៍':user.name?user.email:'គណនីរបស់អ្នក'))
+ b.append(label);n.append(b)
+ if(user&&account.sites.review){const a=el('a','ពិនិត្យ','reviewHome');a.href=account.sites.review;a.title='ពិនិត្យសេចក្ដីបកប្រែ';n.append(a)}
+ else b.append(icon('right'))
+}
+const unsent=()=>Object.values(savedLog()).some(refs=>Object.values(refs).some(entry=>!entry[2]))||codes.some(code=>Object.values(notesIn(code)).some(n=>!n[3]))
+// Verses or notes a person put here, not only the markers of removals.
+const holdsAny=()=>Object.values(savedLog()).some(refs=>Object.values(refs).some(entry=>!entry[1]))||codes.some(code=>Object.values(notesIn(code)).some(n=>n[0]))
+const undecided=()=>!!account.user&&kept('owner')!==account.user.id&&kept('guest')?.[0]===account.user.id
+function savedWhere(n,user){
+ if(undecided()){n.append(el('small','ខ្លះមកពីគណនីមុន ហើយមិនទាន់បញ្ជូនទេ។'),btn('ជ្រើសរើស',askMerge,'quiet'));return}
+ if(user){n.append(el('small',unsent()?'នៅលើឧបករណ៍នេះ។ នឹងបញ្ជូនទៅគណនីពេលភ្ជាប់បាន។':'រក្សាទុកក្នុងគណនីរបស់អ្នក។'));return}
+ n.append(el('small','នៅលើឧបករណ៍នេះប៉ុណ្ណោះ។'),btn('ចូលប្រើ',async()=>{
+  dismiss()
+  if(await account.open('ចូលប្រើ ដើម្បីមានខ និងចំណាំរបស់អ្នកនៅគ្រប់ឧបករណ៍។'))saved()
+ },'quiet'))
+ // Someone signed out here, on another of the sites, or chose to keep these.
+ if(kept('owner')&&holdsAny())n.append(btn('លុបចេញពីឧបករណ៍នេះ',askClear,'quiet clearHere'))
+}
+// Saved verses and notes from every book, the open one first.
 function saved(){
- let p=modal('ខដែលបានរក្សាទុក · '+book.title)
- if(!marked.size)p.append(el('p','ចុចរូបសញ្ញាចំណាំលើផ្ទាំងសិក្សា ដើម្បីរក្សាទុកខគម្ពីរនៅលើឧបករណ៍នេះ។','help'))
- for(let r of marked)p.append(reference(r,rows[r].km,()=>{dismiss();go(r)}))
+ const p=modal('ខដែលបានរក្សាទុក'+(offlinePage?'':' និងចំណាំ')),box=el('div',undefined,'savedList')
+ let limit=60,drawn
+ function place(code,ref,isSaved,note){
+  const here=code===book.book,b=btn('',()=>{
+   if(here){dismiss();go(ref,note?'mine':'notes')}
+   else visit(code,ref+(note?'/mine':''))
+  },'result'),name=el('b',book.catalog[code].title+' '+num(ref))
+  for(const [yes,ic,label] of [[isSaved,'save','បានរក្សាទុក'],[note,'pencil','មានចំណាំ']])if(yes){
+   const mark=icon(ic);mark.setAttribute('role','img');mark.setAttribute('aria-label',label);mark.classList.toggle('kept',ic==='save');name.append(mark)
+  }
+  const words=el('span',here?rows[ref].km:'',here?'':'elsewhere')
+  if(!here)words.dataset.place=code+' '+ref
+  b.append(name,words)
+  if(note)b.append(el('span',note,'noteText'))
+  return b
+ }
+ // Two lines wait for the words of a verse in another book.
+ async function fill(){
+  const waiting=[...box.querySelectorAll('.elsewhere:empty')]
+  if(!waiting.length)return
+  try{
+   const list=library?.list||(await wholeBible()).list
+   const text=new Map(list.map(e=>[e.code+' '+e.ref,e.km]))
+   for(const n of waiting)n.textContent=text.get(n.dataset.place)||''
+  }catch{for(const n of waiting)n.remove()}
+ }
+ box.draw=()=>{
+  const log=savedLog(),groups=[]
+  for(const code of [book.book,...codes.filter(c=>c!==book.book)]){
+   const notes=notesIn(code),list=[]
+   for(const ref of new Set([...Object.keys(log[code]),...Object.keys(notes)])){
+    const isSaved=!!log[code][ref]&&!log[code][ref][1],note=notes[ref]?.[0]
+    if(isSaved||note)list.push([ref,isSaved,note])
+   }
+   const order=([ref])=>{const [c,v]=ref.split(':');return c*1000+ +v}
+   if(list.length)groups.push([code,list.sort((a,b)=>order(a)-order(b))])
+  }
+  // Leave the list and its focus alone unless something in it changed.
+  const state=JSON.stringify([limit,groups])
+  if(state===drawn)return
+  drawn=state
+  const scroll=p.scrollTop,focus=[...box.querySelectorAll('button')].indexOf(document.activeElement)
+  box.replaceChildren()
+  if(!groups.length)box.append(el('p',offlinePage?'ចុចរូបសញ្ញាចំណាំលើផ្ទាំងសិក្សា ដើម្បីរក្សាទុកខគម្ពីរនៅលើឧបករណ៍នេះ។':'នៅលើផ្ទាំងសិក្សា ចុចរូបចំណាំដើម្បីរក្សាទុកខ ឬចុចរូបខ្មៅដៃដើម្បីសរសេរចំណាំរបស់អ្នក។','help'))
+  let n=0
+  for(const [code,list] of groups){
+   if(n>=limit)break
+   box.append(el('h3',book.catalog[code].title+' · '+num(list.length)))
+   for(const item of list.slice(0,limit-n))box.append(place(code,...item))
+   n+=list.length
+  }
+  if(n>limit)box.append(btn('បង្ហាញបន្ថែម',()=>{limit+=60;box.draw()},'quiet'))
+  box.querySelectorAll('button')[focus]?.focus({preventScroll:true})
+  p.scrollTop=scroll
+  fill()
+ }
+ p.append(accountSlot('savedWhere',savedWhere),box)
+ box.draw()
 }
 function themeMark(name){
  const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use')
@@ -425,6 +512,7 @@ function settings(all){
  p.append(box)
  if(all)themePicker(box)
  textPicker(box)
+ if(all)box.append(accountSlot('accountPlace',accountRow))
 }
 $('theme').onclick=()=>setLighting(!dark)
 $('settings').onclick=()=>settings(true)
@@ -433,7 +521,7 @@ $('dismiss').onclick=dismiss
 $('modal').onclick=e=>{const a=$('modal').getBoundingClientRect();if(e.target===$('modal')&&(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom))dismiss()}
 $('home').onclick=()=>jump(1);$('prev').onclick=()=>jump(chapter-1);$('next').onclick=()=>jump(chapter+1)
 
-document.addEventListener('keydown',e=>{if($('modal').open||$('navigator').open||e.metaKey||e.ctrlKey||e.altKey)return
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return
  if(e.isComposing||e.target.isContentEditable||e.target.matches('input,textarea,select'))return
  if(e.key==='g'){e.preventDefault();choose('book',true)}
  if(e.key==='/'){e.preventDefault();find()}

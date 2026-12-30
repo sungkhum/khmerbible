@@ -123,7 +123,7 @@ function light(){
   b.classList.toggle('active',j+1===wi)
   b.classList.toggle('companion',j+1!==wi&&group.has(j+1))
  })
- on($('star'),marked.has(current))
+ paintVerseTools()
 }
 function initial(){
  selectionFromHash()
@@ -222,6 +222,11 @@ function translationChoices(s,v){
  }
 }
 function notes(v,w){
+ const own=notesIn()[current]?.[0]
+ if(own){
+  const card=btn('',()=>go(current,'mine',wi,false),'myNote','pencil')
+  card.append(el('span',own));detail.append(card)
+ }
  let card=btn('',()=>go(current,'word',wi,false),'wordcard')
  let row=el('div',undefined,'row');row.append(originalForm(w[0]))
  if(isHebrew)row.append(el('span','OSHB '+w[2],'tag'))
@@ -435,19 +440,20 @@ function sources(v){
  detail.append(t,btn('អំពីសំណៅ និងសិទ្ធិប្រើប្រាស់',about,'quiet','info'))
 }
 function render(){
+ settleNote()
  const v=rows[current],w=v.g[wi-1]
- $('address').textContent=addr(current)
- selectTab()
+ showAddress()
+ selectTab();paintVerseTools()
  detail.replaceChildren()
  if(trail.length)detail.append(btn(addr(trail.at(-1)[0]),()=>go(...trail.pop()),'quiet','back'))
  if(v.alternate||v.bracketed)detail.append(el('p','ខនេះមាននៅក្នុងសំណៅក្រិកខ្លះ។ សូមមើលផ្ទាំង «ប្រភព»។','variant'))
- ;({notes,guide:guidePanel,word:words,links,source:sources,ask:askPanel})[tab](v,w)
+ ;({notes,guide:guidePanel,word:words,links,source:sources,ask:askPanel,mine:minePanel})[tab](v,w)
  let nav=el('div',undefined,'row'),idx=refs.indexOf(current)
  for(const delta of [-1,1]){
    const b=btn(delta===1?'ខបន្ទាប់':'ខមុន',()=>go(refs[idx+delta],tab),'quiet',delta===1?'right':'left')
    b.disabled=!refs[idx+delta];nav.append(b)
  }
- detail.append(nav);detail.scrollTop=0
+ detail.append(nav,accountSlot('tail',tail));detail.scrollTop=0
 }
 function about(){
  const p=modal('អំពីព្រះបន្ទូល')
@@ -463,9 +469,11 @@ $('show').onclick=()=>{show(!openStudy);if(openStudy)reveal();route()}
 $('close').onclick=()=>{show(false);route();$('show').focus({preventScroll:true})}
 $('parallel').onclick=()=>{parallel=!parallel;keepPlace(()=>{drawChapter(chapter);light()})}
 $('star').onclick=()=>{
+ const log=savedLog(),old=log[book.book][current]
  marked.has(current)?marked.delete(current):marked.add(current)
- const ok=prefs(savedKey,[...marked])
- $('v'+current).querySelector('.num').classList.toggle('stored',marked.has(current));light()
+ log[book.book][current]=[later(old?.[0]),marked.has(current)?0:1]
+ const ok=writeSaved(log)
+ paintMarks();syncSoon()
  msg(!ok?'រក្សាទុកក្នុងទំព័រនេះប៉ុណ្ណោះ':marked.has(current)?'បានរក្សាទុក':'បានដកចេញ')
 }
 $('copy').onclick=async()=>{
@@ -474,3 +482,284 @@ $('copy').onclick=async()=>{
 }
 mobile.addEventListener('change',()=>{appearance();show(!mobile.matches);reveal();route()})
 addEventListener('hashchange',initial)
+
+// A private note on the selected verse. It has its own button beside the
+// bookmark, because it belongs to the verse and not to the study material.
+const noteLimit=5000
+let draft,draftTimer,lastTab='notes'
+$('mine').onclick=()=>{
+ if(tab==='mine')tab=lastTab
+ else{lastTab=tab;tab='mine'}
+ render();route()
+ const box=$('mineText')
+ // An empty note is there to be written. A finished one is there to be read.
+ if(box&&(!box.value||matchMedia('(hover:hover) and (pointer:fine)').matches)){
+  box.focus({preventScroll:true});box.setSelectionRange(box.value.length,box.value.length)
+ }
+}
+function settleNote(){
+ clearTimeout(draftTimer)
+ if(!draft)return
+ const {ref,text}=draft,body=text.trim()?text:'',all=notesIn(),old=all[ref]
+ draft=undefined
+ if((old?.[0]||'')===body)return
+ all[ref]=[body,later(old?.[1]),rows[ref].hash]
+ keep(keyFor('mine'),all)
+ body?noted.add(ref):noted.delete(ref)
+ paintMarks();paintNoteState();syncSoon()
+}
+function paintNoteState(){
+ const line=$('mineState'),note=notesIn()[current]
+ if(!line)return
+ line.textContent=held.has(keyFor('mine'))?'ឧបករណ៍នេះមិនអាចរក្សាទុកបានទេ។ សូមចម្លងចំណាំទុក មុនបិទទំព័រ។'
+  :!note?'រក្សាទុកដោយស្វ័យប្រវត្តិ':note[3]&&account.user&&account.user.id===kept('owner')?'បានរក្សាទុកក្នុងគណនី':'បានរក្សាទុកលើឧបករណ៍នេះ'
+}
+function minePanel(v){
+ const note=notesIn()[current],s=block(),head=el('div',undefined,'row'),box=el('textarea'),foot=el('div',undefined,'row noteFoot')
+ const state=el('small'),left=el('small')
+ head.append(title('ចំណាំខ្ញុំ','pencil'),el('small','ចំណាំឯកជន'))
+ box.id='mineText';box.dir='auto';box.maxLength=noteLimit;box.rows=6;box.value=note?.[0]||''
+ box.ariaLabel='ចំណាំខ្ញុំ '+addr(current);box.placeholder='សរសេរអ្វីដែលអ្នកចង់ចងចាំអំពីខនេះ…'
+ state.id='mineState';box.setAttribute('aria-describedby','mineState')
+ const count=()=>{const n=noteLimit-box.value.length;left.textContent=n<=300?'នៅសល់ '+num(n)+' តួ':''}
+ box.oninput=()=>{draft={ref:current,text:box.value};count();clearTimeout(draftTimer);draftTimer=setTimeout(settleNote,600)}
+ box.onblur=settleNote
+ foot.append(state,left);s.append(head,box,foot)
+ if(note?.[0]&&note[2]&&note[2]!==v.hash)s.append(el('p','ពាក្យក្នុងខនេះបានកែប្រែ ក្រោយពេលអ្នកសរសេរចំណាំនេះ។','mini reworded'))
+ count();paintNoteState()
+}
+// Last in the pane, so nothing moves when the account arrives.
+function tail(n,user){
+ if(tab==='mine'&&!user)n.append(btn('ចូលប្រើ ដើម្បីមានចំណាំនៅគ្រប់ឧបករណ៍',()=>account.open('ចូលប្រើ ដើម្បីមានខ និងចំណាំរបស់អ្នកនៅគ្រប់ឧបករណ៍។'),'quiet','user'))
+ if(tab==='mine'&&undecided())n.append(btn('ចំណាំខ្លះមកពីគណនីមុន · ជ្រើសរើស',askMerge,'quiet','user'))
+ if(!account.sites.review)return
+ const a=el('a','ពិនិត្យខនេះ','reviewVerse')
+ a.href=account.sites.review+'/'+book.book+'#'+current
+ a.prepend(icon('check'));n.append(a)
+}
+function paintMarks(){
+ for(const line of $('text').querySelectorAll('.verse'))markNumber(line.firstChild,line.id.slice(1))
+ paintVerseTools()
+}
+// Show what changed elsewhere without touching words still being typed.
+function refreshMarks(){
+ loadMarks();paintMarks()
+ const box=$('mineText')
+ if(box&&!draft){
+  const text=notesIn()[current]?.[0]||''
+  if(box.value!==text&&(text||box.value.trim())){
+   const caret=box.selectionStart
+   box.value=text
+   if(document.activeElement===box)box.setSelectionRange(caret,caret)
+  }
+ }
+ paintNoteState()
+ document.querySelector('.savedList')?.draw()
+}
+let marksTimer
+addEventListener('storage',e=>{
+ if(e.key!==null&&!/^jn8\.(saved|marks|mine)/.test(e.key))return
+ clearTimeout(marksTimer);marksTimer=setTimeout(()=>{refreshMarks();paintAccount()},50)
+})
+
+// Sync with the account in the background. Every change is already stored
+// here, so a failure only means trying again later.
+let syncTimer,syncing=false,syncAgain=false,syncWait=0,pull=true,pulledAt=0
+const refused=new Set()
+function syncSoon(ms=1200){
+ if(!account.user)return
+ clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)
+}
+// A shared phone: whatever another account left here waits for an answer, and
+// until then nothing is sent. guest is who was asked and the time up to which
+// everything here is from before them.
+const timeOf=(entry,sent)=>entry[sent===2?0:1]
+function mayJoin(id){
+ const owner=kept('owner'),guest=kept('guest')
+ // Someone else added to it without answering. It now has no single owner.
+ const mixed=guest&&guest[0]!==id&&owner===id&&someRecord((entry,sent)=>timeOf(entry,sent)>guest[1])
+ if(owner===id&&!mixed){if(guest)forget('guest');return true}
+ if(!owner){keep('owner',id);return true}
+ if(!holdsAny()){forget();keep('owner',id);return true}
+ if(guest?.[0]!==id){
+  if(mixed)keep('owner','?')
+  writeSaved(savedLog())
+  let until=Date.now()
+  someRecord((entry,sent)=>{until=Math.max(until,timeOf(entry,sent))})
+  keep('guest',[id,until])
+  askMerge()
+ }
+ return false
+}
+function askMerge(){
+ const id=account.user?.id,until=kept('guest')?.[1]
+ if(!id||until===undefined)return
+ const before=(entry,sent)=>timeOf(entry,sent)<=until
+ const settle=change=>{
+  if(account.user?.id!==id)throw Error('changed')
+  settleNote();eachRecord(change)
+  forget('guest');keep('owner',id);refused.clear();pull=true;refreshMarks();paintAccount();sync()
+ }
+ const lost=someRecord((entry,sent)=>before(entry,sent)&&!entry[sent]&&!(sent===2?entry[1]:!entry[0]))
+ account.ask('ខ និងចំណាំពីមុន','ឧបករណ៍នេះមានខ និងចំណាំពីគណនីមុន។ បើមិនមែនរបស់អ្នកទេ សូមលុបចេញ។'+(lost?' ខ្លះមិនទាន់មានក្នុងគណនីណាទេ។':''),[
+  ['លុបចេញពីឧបករណ៍នេះ',()=>settle((entry,sent)=>before(entry,sent)?undefined:entry)],
+  ['បន្ថែមទៅគណនីខ្ញុំ',async()=>{
+   // A verse may have a note in both. Keep the words of each.
+   const {notes}=await account.call('/api/notes'),own=new Map(notes.map(([code,ref,text])=>[code+' '+ref,text]))
+   settle((entry,sent,code,ref)=>{
+    if(!before(entry,sent))return entry
+    if(sent===2)return entry[1]?undefined:[later(entry[0]),0]
+    const [text,at,hash]=entry,has=own.get(code+' '+ref)
+    return text?[has&&has!==text?(has+'\n\n'+text).slice(0,noteLimit):text,later(at),hash]:undefined
+   })
+  }],
+ ])
+}
+function clearMine(){
+ clearTimeout(syncTimer);clearTimeout(draftTimer);draft=undefined;refused.clear()
+ forget();refreshMarks();paintAccount()
+}
+const askClear=()=>account.ask('លុបចេញពីឧបករណ៍នេះ','ខ និងចំណាំទាំងអស់លើឧបករណ៍នេះនឹងត្រូវលុប។ អ្វីដែលបានរក្សាទុកក្នុងគណនីនៅដដែល។'+(unsent()?' ខ្លះមិនទាន់មានក្នុងគណនីណាទេ។':''),[
+ ['លុបចេញ',clearMine,'primary'],['ទុកដដែល',()=>{}],
+])
+function someRecord(check){
+ const log=savedLog()
+ let found=false
+ for(const code of codes){
+  for(const entry of Object.values(log[code]))found=!!check(entry,2)||found
+  for(const entry of Object.values(notesIn(code)))found=!!check(entry,3)||found
+ }
+ return found
+}
+function eachRecord(change){
+ const log=savedLog()
+ for(const code of codes){
+  for(const [ref,entry] of Object.entries(log[code])){
+   const next=change(entry,2,code,ref)
+   if(next)log[code][ref]=next;else delete log[code][ref]
+  }
+  const all=notesIn(code)
+  if(!Object.keys(all).length)continue
+  keep(keyFor('mine',code),Object.fromEntries(Object.entries(all).map(([ref,n])=>[ref,change(n,3,code,ref)]).filter(([,n])=>n)))
+ }
+ writeSaved(log)
+}
+async function syncSaved(still){
+ let log=savedLog()
+ const changes=codes.flatMap(code=>Object.entries(log[code]).filter(([,entry])=>!entry[2]).map(([ref,[at,gone]])=>[code,ref,at,gone]))
+ if(!changes.length&&!pull)return
+ // Fix the time given to verses saved before times were kept.
+ if(changes.length)writeSaved(log)
+ const sent=new Map(changes.map(([code,ref,at])=>[code+' '+ref,at]))
+ let list
+ if(!changes.length)list=(await account.call('/api/saved')).saved
+ for(let i=0;i<changes.length;i+=5000)list=(await account.call('/api/saved',{changes:changes.slice(i,i+5000)})).saved
+ still()
+ log=savedLog()
+ for(const [code,ref,at,gone] of list){
+  if(!hasVerse(code,ref))continue
+  const here=log[code][ref]
+  // Changed again while the request was away. The next one carries it.
+  if(here&&!here[2]&&here[0]>at&&sent.get(code+' '+ref)!==here[0])continue
+  log[code][ref]=[at,gone,1]
+ }
+ writeSaved(log)
+}
+function mergeNotes(list,sent){
+ const books=Map.groupBy?Map.groupBy(list,n=>n[0]):list.reduce((m,n)=>m.set(n[0],[...(m.get(n[0])||[]),n]),new Map())
+ for(const [code,notes] of books){
+  if(!codes.includes(code))continue
+  const all=notesIn(code)
+  for(const [,ref,body,hash,at] of notes){
+   const here=all[ref]
+   if(!hasVerse(code,ref)||here&&!here[3]&&here[1]>at&&here[1]!==sent)continue
+   // This device knows the wording the note was written on.
+   all[ref]=[body,at,here?.[0]===body&&here[2]||hash,1]
+  }
+  keep(keyFor('mine',code),all)
+ }
+}
+async function syncNotes(still){
+ if(pull){const {notes}=await account.call('/api/notes');still();mergeNotes(notes)}
+ for(const code of codes)for(const [ref,[body,at,hash,sent]] of Object.entries(notesIn(code))){
+  const key=[code,ref,at].join(' ')
+  if(sent||refused.has(key))continue
+  try{
+   const {note}=await account.call('/api/notes',{book:code,ref,body,at,hash:hash||undefined})
+   still();mergeNotes([note],at)
+  }catch(e){
+   // One note the server will not take must not hold back the others.
+   if(![400,404,409,413].includes(e.status))throw e
+   refused.add(key)
+  }
+ }
+}
+async function sync(){
+ clearTimeout(syncTimer)
+ const id=account.user?.id
+ if(!id||!navigator.onLine)return
+ if(syncing){syncAgain=true;return}
+ syncing=true;syncAgain=false
+ const still=()=>{if(account.user?.id!==id)throw Object.assign(Error('changed'),{code:'person'})}
+ try{
+  // Another tab may have changed who is signed in.
+  if(kept('owner')!==id&&await account.refresh())still()
+  still()
+  if(!mayJoin(id))return
+  await syncSaved(still);await syncNotes(still)
+  if(pull){pull=false;pulledAt=Date.now()}
+  syncWait=0
+ }catch(e){
+  if(e.status===401)account.refresh()
+  else if(e.code!=='person'){
+   syncWait=Math.min(300000,syncWait*2||5000)
+   syncTimer=setTimeout(sync,syncWait)
+  }
+ }finally{syncing=false;refreshMarks();paintAccount()}
+ if(syncAgain)syncSoon(0)
+}
+account.onchange(()=>{accountKnown=true;pull=true;paintAccount();paintNoteState();sync()})
+account.ready.then(()=>{accountKnown=true;paintAccount()})
+// Send the last words before signing out, then keep or clear them here.
+account.local({
+ holds:holdsAny,behind:unsent,clear:clearMine,
+ async send(){
+  settleNote()
+  while(syncing)await new Promise(next=>setTimeout(next,50))
+  return sync()
+ },
+})
+// Someone may have signed in or out on another of the sites. Know who is here
+// before sending anything.
+async function resync(all){
+ if(all)pull=true
+ if(account.user&&await account.refresh())sync()
+}
+addEventListener('online',()=>{syncWait=0;resync(true)})
+addEventListener('pagehide',settleNote)
+addEventListener('pageshow',e=>{if(e.persisted){refreshMarks();resync(true)}})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){settleNote();if(account.user&&unsent())sync()}
+ else resync(Date.now()-pulledAt>60000)
+})
+
+// A phone keyboard covers the page without resizing it. While someone types
+// in the study sheet, fit the sheet to the space above the keyboard.
+const viewport=window.visualViewport
+function fitKeyboard(){
+ const field=document.activeElement,typing=mobile.matches&&field?.matches('#detail textarea')
+ const covered=typing&&viewport.scale<1.05?document.documentElement.clientHeight-viewport.height:0
+ const open=covered>120,was=document.body.classList.contains('typing')
+ document.body.classList.toggle('typing',open)
+ document.documentElement.style.setProperty('--keyboard',open?Math.round(covered)+'px':'0px')
+ if(!open&&!was)return
+ // Safari slides the page to find the field. It is already in view.
+ if(open)scrollTo(0,0)
+ if(open)field.scrollIntoView({block:'nearest'})
+ reveal(open)
+}
+if(viewport){
+ viewport.addEventListener('resize',fitKeyboard)
+ detail.addEventListener('focusin',fitKeyboard)
+ detail.addEventListener('focusout',()=>setTimeout(fitKeyboard))
+}

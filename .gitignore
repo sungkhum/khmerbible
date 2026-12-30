@@ -5,3 +5,4 @@ bundle/
 __pycache__/
 input/
 out/layout-shift/
+.dev/

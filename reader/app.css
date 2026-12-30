@@ -89,7 +89,11 @@ h1{font:680 clamp(25px,2.1vw,34px)/1.7 var(--face);text-wrap:balance}
 .open .verse.current .num{color:var(--blue)}
 .verse .num{font-variant-numeric:tabular-nums}
 .num{min-width:42px;padding:0 8px 0 0;min-height:0;line-height:calc(var(--lineheight)*var(--f));color:var(--blue);font-weight:650;font-size:15px;position:relative}
-.num.stored:before{content:'';height:6px;width:6px;background:var(--accent);border-radius:5px;position:absolute;top:calc(50% - 3px);left:-3px}
+/* The marks sit under the number, clear of two and three digits. A dot is a
+   saved verse, a ring is a note, and a ring around the dot is both. */
+.num:is(.stored,.noted):before{content:'';box-sizing:border-box;position:absolute;left:calc(50% - 4px);top:calc(var(--lineheight)*var(--f)/2 + 16px);translate:-50% -50%;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.num.noted:before{width:8px;height:8px;border:1.5px solid var(--accent);background:none}
+.num.noted.stored:before{width:11px;height:11px;padding:2px;background:var(--accent) content-box}
 .passage{font:425 var(--f)/var(--lineheight) var(--face),serif;overflow-wrap:anywhere;flex:1;min-width:0}
 .piece{cursor:pointer;border-radius:4px;touch-action:manipulation}
 .piece:focus-visible{background:color-mix(in srgb,var(--blue) 12%,transparent)}
@@ -103,7 +107,9 @@ h1{font:680 clamp(25px,2.1vw,34px)/1.7 var(--face);text-wrap:balance}
 aside{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--tint);border-left:1px solid var(--line)}
 .station{background:var(--surface);border-bottom:1px solid var(--line);padding:0 var(--sidepad)}
 .station>.bar{gap:4px}.station .bar>i{margin-right:8px}.station .bar>i svg{height:23px;width:23px}
-.station h2{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.station h2{display:flex;gap:.3em;min-width:0;color:var(--ink);white-space:nowrap}
+.station h2 span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.station h2 b{flex:none;font-weight:inherit;font-variant-numeric:tabular-nums}
 h2{font-size:19px;line-height:1.75}
 #tabs{display:flex;align-items:stretch;justify-content:space-between;position:relative;gap:4px;overflow-x:auto;scrollbar-width:none}
 #tabs button{flex:none;border-radius:7px 7px 0 0;padding:5px 4px 10px;color:var(--muted);white-space:nowrap;font-size:clamp(14px,1.06vw,16px);font-weight:600;min-height:44px}
@@ -133,9 +139,9 @@ h3 svg{color:var(--blue);width:19px;height:19px;flex:none}
 #modal:has(.textOnly){margin:var(--below) var(--right) auto auto;width:360px;transform-origin:80% 0}
 #modal:has(.preferences){box-shadow:0 0 0 1px var(--line),0 16px 48px #101f4633}
 #modal:has(.preferences)::backdrop{background:#0e1a350d;backdrop-filter:none}
-#modal:has(.preferences) #panel{padding-top:14px}
+#modal:has(.preferences) #panel{padding-top:14px;max-height:80dvh}
 @media(max-width:820px){#modal:has(.preferences){margin:auto auto calc(var(--gap) + env(safe-area-inset-bottom));width:min(440px,100vw - var(--gap)*2);transform-origin:50% 100%}}
-.preferences{display:grid;gap:10px}
+.preferences{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .field small{display:block;font-size:13px;font-weight:600;margin:1px 5px 3px}
 /* Theme choices sit in one row, wide enough to tap at 320 pixels. */
 .themes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px -6px 2px}
@@ -294,6 +300,51 @@ body[aria-busy] [inert]{cursor:progress}
 #choices .result{display:flex;justify-content:flex-start;padding-block:13px}
 #readChapter{margin-top:12px;min-height:46px;background:var(--button);color:white;font-weight:600;border-radius:13px}
 
+/* The verse's own tools, saved places and the account. */
+#mine{position:relative}
+#mine[aria-pressed=true]{color:var(--blue)}
+#mine.has:after{content:'';position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+#tabs.none::after{opacity:0}
+.myNote{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;margin-bottom:16px;padding:10px 14px;border-radius:12px;background:var(--wash);text-align:start}
+.myNote svg{margin-top:.4em;color:var(--blue)}
+.myNote span,.noteText,.elsewhere{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.myNote span{font-size:15px;line-height:2}
+#mineText{display:block;min-height:12.5em;margin:0;padding:12px 15px;border-radius:14px;resize:none;field-sizing:content;max-height:min(24em,46dvh);overflow:auto;overscroll-behavior:contain;font:400 17px/2 var(--face),system-ui;scroll-margin:12px;caret-color:var(--active)}
+@supports not (field-sizing:content){#mineText{resize:vertical;height:14em}}
+/* On a phone the whole box fits the sheet, so the page still scrolls around it. */
+@media(max-width:820px){#mineText{max-height:max(12.5em,34dvh)}}
+#mineText::placeholder{color:var(--muted);opacity:1}
+#detail section:has(#mineText){border-bottom:0;padding-bottom:8px}
+.noteFoot{min-height:32px;font-variant-numeric:tabular-nums}
+#detail .reworded{margin-top:0;font-size:14px;line-height:1.9;color:var(--accent)}
+.tail{display:flex;flex-direction:column;align-items:flex-start;margin-top:8px}
+.tail:not(:empty){padding-top:8px;border-top:1px solid var(--line)}
+.accountSlot[hidden]{display:none}
+.reviewVerse{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--blue);font-size:15px;font-weight:600;text-decoration:none;touch-action:manipulation}
+.reviewVerse svg{width:19px;height:19px}
+.tail .quiet{min-height:44px}
+.accountPlace{min-width:0;display:flex;align-items:center;gap:8px;min-height:63px;margin:2px -6px -6px;padding-top:6px;border-top:1px solid var(--line)}
+.accountRow{flex:1;min-width:0;min-height:56px;justify-content:flex-start;gap:12px;padding:4px 8px;text-align:start}
+.accountRow>svg:first-child{color:var(--blue)}
+.accountRow span{flex:1;min-width:0}
+.accountRow :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.accountRow b{font-size:15px;font-weight:600;line-height:1.75}
+.accountRow small{font-size:13px;line-height:1.75}
+.accountRow>svg:last-child{width:17px;height:17px;color:var(--muted)}
+.reviewHome{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--wash);font-size:15px;font-weight:600;text-decoration:none;touch-action:manipulation}
+.savedWhere{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:14px;min-height:44px;margin:-8px 0 6px}
+.savedWhere .quiet{min-height:44px}
+.savedList h3{color:var(--blue);font-size:15px}
+.savedList .result b{display:flex;align-items:center;gap:7px}
+.savedList .result b svg{width:14px;height:14px;color:var(--accent)}
+.savedList .result b svg:first-of-type{margin-left:3px}
+.savedList .result b svg.kept{fill:currentColor}
+.savedList .result .elsewhere{display:-webkit-box;min-height:3.8em}
+/* Extra lines show through padding but not through a border. */
+.savedList .result .noteText{display:-webkit-box;margin-top:8px;padding:0 12px;border:solid var(--wash);border-width:6px 0;border-radius:9px;background:var(--wash)}
+@media(hover:hover) and (pointer:fine){.reviewVerse:hover{text-decoration:underline;text-underline-offset:5px}}
+@media(prefers-reduced-motion:no-preference){.pointer :is(.reviewHome,.reviewVerse):active{opacity:.6}}
+
 @media(max-width:1100px){
  :root{--pad:30px;--sidepad:20px;--rail:60px}
  nav{padding:0 12px}
@@ -391,6 +442,14 @@ body[aria-busy] [inert]{cursor:progress}
 }
 @media(max-width:820px) and (max-height:590px){
  main{--sheet:100%}
+}
+/* The keyboard hides the bottom bar and more. Give the words what is left and
+   keep a little of the verse in sight when there is room. */
+@media(max-width:820px){
+ .typing main{height:calc(100dvh - var(--header) - max(var(--bar),var(--keyboard,0px)));--sheet:max(calc(100% - 130px),min(100%,250px))}
+ .typing #tabs{display:none}
+ .typing #detail{padding-block:10px 12px}
+ .typing #mineText{min-height:0}
 }
 @media(max-height:490px){
  .spine,header{gap:2px}

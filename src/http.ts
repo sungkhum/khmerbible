@@ -1,38 +1,65 @@
 import {createServer} from 'node:http'
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {gzipSync} from 'node:zlib'
+import {brotliDecompressSync} from 'node:zlib'
 import {createMcpHandler} from '@modelcontextprotocol/server'
 import {toNodeHandler} from '@modelcontextprotocol/node'
 import {server,manifest} from './mcp.js'
 import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
+import {sites,port,bind,origins,secure} from './hosts.js'
+import {policy,landing,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
+
+// Accounts, saved places and review responses need a database. Without one
+// this stays the read-only reader, and nothing about a visitor is stored.
+const accounts=process.env.ACCOUNTS_DB?await import('./api.js'):null
+if(origins.review&&!accounts)throw Error('Set ACCOUNTS_DB before opening the review site')
 
 const pages=new Map([...codes,"dictionary"].map(code=>{
-const html=readFileSync(resolve(dir,code+'.html'))
-if(hash(html)!==(code==='dictionary'?manifest.dictionary:manifest.books[code]).html)throw Error('Reader checksum mismatch')
-const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
-if(!scripts.length)throw Error('Missing reader')
-const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
-const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
+const want=(code==='dictionary'?manifest.dictionary:manifest.books[code]).html
+// npm run compress leaves a tightly packed copy beside each page. It is used
+// only if it unpacks to exactly the checked page.
+const ready=resolve(dir,code+'.html.br')
+let br:Buffer|undefined,html:Buffer|undefined
+if(existsSync(ready)){
+  try{br=readFileSync(ready);html=brotliDecompressSync(br)}catch{br=html=undefined}
+  if(!html||hash(html)!==want){br=undefined;console.error('Ignoring a packed copy that does not match',code)}
+}
+if(!br)html=readFileSync(resolve(dir,code+'.html'))
+if(hash(html!)!==want)throw Error('Reader checksum mismatch')
+return [code,{br:br??pack(html!,6),csp:policy(html!,{fonts:'data:',accounts:!!accounts}),tag:'W/"'+want.slice(0,16)+'"'}] as const
 }))
 // The page asks for this file by its hash, so browsers may keep it.
-const searchText=readFileSync(resolve(dir,'search.js'),'utf8')
-if(hash(searchText)!==manifest.search)throw Error('Search text checksum mismatch')
-const verses=Buffer.from(searchText.slice('loadVerses('.length,-2)),versesGzip=gzipSync(verses,{level:9})
+const verses:Page=(()=>{
+  const text=readFileSync(resolve(dir,'search.js'))
+  if(hash(text)!==manifest.search)throw Error('Search text checksum mismatch')
+  return {br:pack(text.subarray('loadVerses('.length,-2),9),csp:'',tag:'"'+manifest.search.slice(0,16)+'"'}
+})()
 const images=new Map(codes.map(code=>{
   const {path,bytes}=shareImage(code)
   return [path,bytes] as const
 }))
 // Let messaging clients fetch shared pages and images while retaining the
 // general crawl restriction and noindex policy for this review draft.
-const robots=[
-  'User-agent: *','Disallow: /','',
-  ...['facebookexternalhit','Twitterbot','WhatsApp','TelegramBot','LinkedInBot','Slackbot-LinkExpanding','Discordbot'].map(bot=>'User-agent: '+bot),
-  'Disallow: /mcp','Disallow: /healthz','Allow: /','',
-].join('\n')
+const robots={
+  reader:[
+    'User-agent: *','Disallow: /','',
+    ...['facebookexternalhit','Twitterbot','WhatsApp','TelegramBot','LinkedInBot','Slackbot-LinkExpanding','Discordbot'].map(bot=>'User-agent: '+bot),
+    'Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /','',
+  ].join('\n'),
+  // The landing page introduces the project and may be found by search.
+  site:['User-agent: *','Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /$','Disallow: /',''].join('\n'),
+  review:['User-agent: *','Disallow: /',''].join('\n'),
+}
+const home=origins.site?landing(!!accounts):null,desk=origins.review?review():null
+// While working on these two pages locally, read their files on every request.
+const fresh=process.env.DEV_PAGES==='1'&&!secure
+// Every view of the review site starts from the same page.
+const views=/^\/(?:mine|queue|people|guide)?\/?$/
+const bookPath=(path?:string)=>{
+  const code=path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
+  return code&&codes.includes(code)?code:undefined
+}
 // The public app manifest is separate from the private study bundle manifest.
 const assets=new Map([
   ['/logo.svg','khmerbible.svg','image/svg+xml'],
@@ -44,11 +71,9 @@ const assets=new Map([
   ['/icon-maskable-512.png','icons/icon-maskable-512.png','image/png'],
   ['/site.webmanifest','icons/site.webmanifest','application/manifest+json'],
 ].map(([route,file,type])=>[route,{type,bytes:readFileSync(resolve(project,'brand',file))}] as const))
-const url=process.env.PUBLIC_ORIGIN
-const port=Number(process.env.PORT??8080)
-if(url&&(new URL(url).origin!==url||!url.startsWith('https://')))throw Error('Use an exact HTTPS PUBLIC_ORIGIN')
-const bind=process.env.BIND??'127.0.0.1'
-if(!url&&bind!=='127.0.0.1')throw Error('Configure PUBLIC_ORIGIN before exposing the draft.')
+// Behind Cloudflare the visitor's address arrives in its own header. A local
+// run has no proxy, so the socket is the only honest source.
+const ipHeader=(process.env.CLIENT_IP_HEADER??(secure?'cf-connecting-ip':'')).toLowerCase()
 const endpoint=createMcpHandler(server,{legacy:'stateless',responseMode:'auto',maxRequestBodySize:32768,maxSubscriptions:0})
 const mcp=toNodeHandler(endpoint,{maxRequestBodySize:32768})
 // A shared backstop, independent of spoofable forwarding headers. Apply per-IP limits at a trusted edge.
@@ -61,6 +86,49 @@ function admit(){
   credit--
   return true
 }
+// Accounts have their own backstop so heavy tool use cannot lock people out.
+let calls=400,called=Date.now()
+function admitCall(){
+  const now=Date.now()
+  calls=Math.min(400,calls+Math.max(0,now-called)*0.04)
+  called=now
+  if(calls<1)return false
+  calls--
+  return true
+}
+// One address gets its own allowance first, so a single heavy caller runs
+// out long before the shared backstop does. A church or a mobile carrier can
+// sit behind one address, so the allowance is roomy.
+const callers=new Map<string,{credit:number,at:number}>()
+function admitCaller(address:string){
+  const now=Date.now(),known=callers.get(address)
+  const credit=Math.min(90,(known?known.credit+(now-known.at)*0.005:90))
+  callers.delete(address)
+  if(callers.size>=20000)callers.delete(callers.keys().next().value!)
+  callers.set(address,{credit:credit<1?credit:credit-1,at:now})
+  return credit>=1
+}
+const forwards=new Map<string,Page>()
+type Asked={headers:{'accept-encoding'?:string|string[],'if-none-match'?:string}}
+const coding=(name:string)=>new RegExp('(?:^|,)\\s*'+name+'\\s*(?:;\\s*q=(?!0(?:\\.0*)?\\s*(?:,|$))[^,]*)?(?:,|$)','i')
+const codings={br:coding('br'),gzip:coding('gzip')}
+const accepts=(req:Asked,name:'br'|'gzip')=>codings[name].test(String(req.headers['accept-encoding']||''))
+// A returning browser shows the copy it holds and downloads nothing.
+function sendPacked(req:Asked,res:import('node:http').ServerResponse,page:Page){
+  res.setHeader('Vary','Accept-Encoding')
+  res.setHeader('ETag',page.tag)
+  const held=req.headers['if-none-match'],bare=page.tag.replace(/^W\//,'')
+  if(res.statusCode===200&&held&&held.split(',').some(tag=>tag.trim().replace(/^W\//,'')===bare)){res.statusCode=304;res.end();return}
+  if(accepts(req,'br')){res.setHeader('Content-Encoding','br');res.end(page.br)}
+  else if(accepts(req,'gzip')){res.setHeader('Content-Encoding','gzip');res.end(gzipped(page))}
+  else res.end(unpack(page))
+}
+function sendPage(req:Asked,res:import('node:http').ServerResponse,page:Page,cache='public, max-age=120, no-transform'){
+  res.setHeader('Content-Security-Policy',page.csp)
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  res.setHeader('Cache-Control',cache)
+  sendPacked(req,res,page)
+}
 const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTimeout:5000},async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Robots-Tag','noindex, noarchive')
@@ -68,16 +136,34 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
   res.setHeader('Cache-Control','no-store')
   const path=req.url?.split('?')[0], host=req.headers.host,origin=req.headers.origin
   const reject=(code:number)=>{res.writeHead(code);res.end()}
-  const local=['127.0.0.1:'+port,'localhost:'+port]
   const read=req.method==='HEAD'||req.method==='GET'
+  const lost=()=>{res.statusCode=404;sendPage(req,res,missing,'no-store')}
   if(path==='/healthz'&&read){res.setHeader('Content-Type','text/plain');res.end('ok');return}
-  if(!host||!(url?host===new URL(url).host:local.includes(host))||(origin!==undefined&&origin!==(url||'http://'+host)))return reject(403)
-  if(path==='/mcp'){
+  const here=host?sites.get(host):undefined
+  if(!here||(origin!==undefined&&origin!==here.origin))return reject(403)
+  const {kind}=here
+  // Tools that connected before the reader moved still call the first address.
+  if(path==='/mcp'&&kind!=='review'){
     if(req.method!=='POST'){res.setHeader('Allow','POST');return reject(405)}
     if(Number(req.headers['content-length'])>32768)return reject(413)
     if(!admit()){res.setHeader('Retry-After','2');return reject(429)}
     try{await mcp(req,res)}catch{if(!res.headersSent)reject(500);else res.end()}
     return
+  }
+  if(path?.startsWith('/api/')){
+    if(!accounts){
+      // Pages ask who is signed in. Answer plainly so they stay quiet.
+      if(path!=='/api/me'||!read)return reject(404)
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify({accounts:false,user:null,sites:origins}))
+      return
+    }
+    const told=ipHeader&&req.headers[ipHeader],address=String(told||req.socket.remoteAddress||'').slice(0,64)
+    // A run on this machine has no visitors to tell apart.
+    const local=!told&&/^(?:::1$|(?:::ffff:)?127\.)/.test(address)
+    if((!local&&!admitCaller(address))||!admitCall()){res.setHeader('Retry-After','2');return reject(429)}
+    req.headers['x-client-ip']=address
+    return accounts.api(req,res,path,here)
   }
   if(!read)return reject(405)
   const image=images.get(path??'')
@@ -96,27 +182,41 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     res.end(asset.bytes)
     return
   }
-  if(path==='/verses.json'){
-    const compress=/\bgzip\b/.test(req.headers['accept-encoding']||'')
-    if(compress)res.setHeader('Content-Encoding','gzip')
-    res.setHeader('Vary','Accept-Encoding')
+  if(path==='/verses.json'&&kind==='reader'){
     res.setHeader('Content-Type','application/json')
     res.setHeader('Cache-Control',req.url?.split('?v=')[1]===manifest.search.slice(0,12)?'public, max-age=31536000, immutable':'no-cache')
-    res.end(compress?versesGzip:verses)
+    return sendPacked(req,res,verses)
+  }
+  if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots[kind]);return}
+  const font=fonts.get(path??'')
+  if(font&&kind!=='reader'){
+    res.setHeader('Content-Type','font/woff2')
+    res.setHeader('Content-Length',font.bytes.length)
+    res.setHeader('Cache-Control',req.url===font.address?'public, max-age=31536000, immutable':'public, max-age=86400')
+    res.end(font.bytes)
     return
   }
-  if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots);return}
+  if(kind==='review'){
+    if(!desk||!(views.test(path??'')||bookPath(path)))return lost()
+    return sendPage(req,res,fresh?review():desk,fresh?'no-store':undefined)
+  }
+  if(kind==='site'){
+    if(path==='/'||path==='/index.html'){
+      res.removeHeader('X-Robots-Tag')
+      return sendPage(req,res,fresh?landing(!!accounts):home!,fresh?'no-store':undefined)
+    }
+    // Shared links to a book or the dictionary predate the move.
+    const book=bookPath(path),moved=path==='/dictionary'||path==='/dictionary/'?'/dictionary':book?'/'+book:''
+    if(!moved)return lost()
+    let page=forwards.get(moved)
+    if(!page)forwards.set(moved,page=forward(moved,unpack(pages.get(book||'dictionary')!)))
+    return sendPage(req,res,page,'no-cache')
+  }
+  if(path==='/import')return sendPage(req,res,importer,'no-store')
   const code=path==='/dictionary'||path==='/dictionary/'?'dictionary':path==='/'||path==='/index.html'?'JHN':path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
   const page=code&&pages.get(code)
   if(!page)return reject(404)
-  const {html,csp,gzip}=page
-  res.setHeader('Content-Security-Policy',csp)
-  res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.setHeader('Cache-Control','public, max-age=120, no-transform')
-  res.setHeader('Vary','Accept-Encoding')
-  const compress=/\bgzip\b/.test(req.headers['accept-encoding']||'')
-  if(compress)res.setHeader('Content-Encoding','gzip')
-  res.end(compress?gzip:html)
+  sendPage(req,res,page)
 })
 http.maxConnections=160
 http.listen(port,bind,()=>console.error('Khmer Bible preview available on port',port))

@@ -1,0 +1,106 @@
+/* Sign-in and account dialog, shared by the reader, landing and review pages.
+   It takes its colors from reader/themes.css and nothing else from the page,
+   so each value a page might set for its own buttons is given here. */
+dialog.account{
+ --out:cubic-bezier(.23,1,.32,1);--sheet-out:cubic-bezier(.32,.72,0,1);--edge:22px;
+ box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-width:none;--most:calc(100dvh - 24px);max-height:var(--most);min-height:min(var(--hold,0px),var(--most));
+ /* Hung from the top, so its title stays put as the steps change height. */
+ margin:clamp(12px,12dvh,120px) auto auto;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--ink);
+ box-shadow:0 0 0 1px var(--line),0 18px 60px rgb(8 14 28/.26);overflow:auto;overscroll-behavior:contain;
+ font:400 16px/1.8 K,system-ui,sans-serif;text-align:start;-webkit-tap-highlight-color:transparent
+}
+dialog.account::backdrop{background:rgb(8 14 28/.46);backdrop-filter:none}
+.account *{box-sizing:border-box}
+.account svg{width:20px;height:20px;flex:none}
+.accountHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:12px 12px 4px var(--edge);background:var(--surface)}
+.accountHead h2{flex:1;margin:0;font:700 20px/1.8 K,system-ui,sans-serif;color:var(--ink);outline:none}
+.accountBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:2px var(--edge) calc(22px + env(safe-area-inset-bottom,0px))}
+.accountBody p{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.accountBody form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+.accountLead b{display:inline-block;max-width:100%;font-weight:600}
+.accountHint,.accountTerms,.accountOr,.accountStatus{color:var(--muted);font-size:14px;line-height:1.9}
+.accountTerms{padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+.accountOr{display:flex;align-items:center;gap:12px}
+.accountOr:before,.accountOr:after{content:"";flex:1;height:1px;background:var(--line)}
+.accountEmail{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--muted)}
+.accountRole{padding:1px 10px;border-radius:7px;background:var(--wash);color:var(--blue);font-size:13px}
+.accountField{display:grid;gap:4px}
+.accountField span{font-size:14px;font-weight:600;color:var(--muted)}
+.account input{width:100%;min-width:0;min-height:50px;margin:0;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:400 17px/1.8 K,system-ui,sans-serif;caret-color:var(--active)}
+.account input::placeholder{color:var(--muted);opacity:.75}
+.account input:focus-visible{outline:2px solid var(--active);outline-offset:1px}
+.account input[aria-invalid=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.account input.accountCode{min-height:62px;padding:4px 0 4px .32em;letter-spacing:.32em;font-size:28px;font-weight:600;line-height:1.6;font-variant-numeric:tabular-nums;text-align:center}
+/* Room for one line, so a message seldom moves the button below it. */
+.accountStatus{display:flex;align-items:flex-start;gap:7px;min-height:1.9em}
+.accountStatus svg{width:17px;height:17px;margin-top:.32em}
+.accountStatus.bad{color:var(--accent);font-weight:600}
+/* The hint and the message share one place. */
+.accountTold{display:grid}
+.accountTold>*{grid-area:1/1}
+.accountTold.told .accountHint{visibility:hidden}
+/* Hold the space the challenge takes, so the button below never jumps. */
+.accountChallenge{min-height:65px;line-height:0}
+.account button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:0;padding:6px 10px;border:0;border-radius:12px;background:none;box-shadow:none;color:inherit;font:600 16px/1.8 K,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.account .accountClose{width:44px;height:44px;padding:0;color:var(--muted)}
+.account button.primary,.account button.provider{width:100%;min-height:50px}
+.account button.primary{background:var(--button);color:#fff}
+.account button.provider{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
+.account button.quiet{padding-inline:0;color:var(--blue);font-size:15px;text-align:start;font-variant-numeric:tabular-nums}
+.account button.danger{color:var(--muted);font-weight:500}
+.account button.danger[data-sure]{color:var(--accent);font-weight:600}
+.account button:disabled{opacity:.6;cursor:default}
+.account button.quiet:disabled{color:var(--muted);opacity:1}
+.account :is(button,a):focus-visible{outline:2px solid var(--active);outline-offset:2px}
+.accountMore,.accountEnd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 18px}
+.accountEnd{padding-top:8px;border-top:1px solid var(--line)}
+.accountLinks{display:grid}
+.accountLinks a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;color:var(--ink);font-weight:600;text-decoration:none;border-radius:9px;touch-action:manipulation}
+.accountLinks a+a{border-top:1px solid var(--line)}
+.accountLinks svg{color:var(--blue)}
+@media(hover:hover) and (pointer:fine){
+ .account button:is(.provider,.accountClose):hover:not(:disabled){background:var(--wash);color:var(--blue)}
+ .account button.primary:hover:not(:disabled){background:var(--button);color:#fff;box-shadow:0 3px 14px color-mix(in srgb,var(--active) 34%,transparent)}
+ .account button.quiet:hover:not(:disabled){background:none;text-decoration:underline;text-underline-offset:5px}
+ .accountLinks a:hover{color:var(--blue)}
+}
+/* On a phone it rises from the edge the thumb is at, and sits on the keyboard. */
+@media(max-width:600px){
+ dialog.account{width:100%;--most:calc(100dvh - 20px - env(safe-area-inset-top,0px) - var(--keyboard,0px));margin:auto 0 var(--keyboard,0px);border-radius:22px 22px 0 0}
+ .accountHead{padding-top:16px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+ .accountHead:before{content:"";position:absolute;top:7px;left:calc(50% - 19px);width:38px;height:4px;border-radius:3px;background:color-mix(in srgb,var(--muted) 42%,transparent)}
+}
+/* The challenge needs 300 pixels. */
+@media(max-width:344px){dialog.account{--edge:10px}}
+/* .moves is set for a tap. Keyboard use opens and closes at once. */
+dialog.account:not(.moves),dialog.account:not(.moves)::backdrop{transition:none}
+@media(prefers-reduced-motion:no-preference){
+ .account button{transition:background-color 150ms ease,color 150ms ease,box-shadow 150ms ease,scale 160ms var(--out)}
+ .account.moves button:active:not(:disabled,.quiet){scale:.97}
+ .account.moves button.quiet:active:not(:disabled){opacity:.6}
+ dialog.account.moves,dialog.account.moves::backdrop{
+  --time:200ms;
+  transition:opacity var(--time) var(--out),transform var(--time) var(--out),display var(--time) allow-discrete,overlay var(--time) allow-discrete
+ }
+ dialog.account.moves[open],dialog.account.moves[open]::backdrop{--time:250ms}
+ dialog.account.moves:not([open]),dialog.account.moves:not([open])::backdrop{opacity:0}
+ dialog.account.moves:not([open]){transform:scale(.97)}
+ @starting-style{
+  dialog.account.moves[open],dialog.account.moves[open]::backdrop{opacity:0}
+  dialog.account.moves[open]{transform:scale(.97)}
+ }
+ @media(max-width:600px){
+  dialog.account.moves{transition-timing-function:var(--sheet-out)}
+  dialog.account.moves[open]{--time:360ms}
+  dialog.account.moves:not([open]){opacity:1;transform:translateY(100%)}
+  @starting-style{dialog.account.moves[open]{opacity:1;transform:translateY(100%)}}
+ }
+}
+/* Without movement, a short fade still links a tap to what it opened. */
+@media(prefers-reduced-motion:reduce){
+ dialog.account.moves,dialog.account.moves::backdrop{transition:opacity 150ms ease,display 150ms allow-discrete,overlay 150ms allow-discrete}
+ dialog.account.moves:not([open]),dialog.account.moves:not([open])::backdrop{opacity:0}
+ @starting-style{dialog.account.moves[open],dialog.account.moves[open]::backdrop{opacity:0}}
+}
+dialog.account.dragging{transition:none!important}
+dialog.account:not([open]),dialog.account:not([open])::backdrop{pointer-events:none}

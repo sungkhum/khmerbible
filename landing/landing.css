@@ -1,0 +1,435 @@
+/* Stand-ins for the shared face while it downloads. Each is scaled to its
+   average width on this page, regular and bold apart, and takes its height,
+   so lines break and sit where they will when it arrives. Khmer comes from
+   Android or Apple, Latin from Roboto or Arial. */
+@font-face{font-family:KA;font-weight:100 599;src:local("Noto Sans Khmer"),local("NotoSansKhmer-Regular"),local("Noto Sans Khmer Regular");size-adjust:99.5%;ascent-override:92.5%;descent-override:26.1%;line-gap-override:0%;unicode-range:U+1780-17FF,U+19E0-19FF,U+200B-200D}
+@font-face{font-family:KA;font-weight:600 900;src:local("Noto Sans Khmer"),local("NotoSansKhmer-Regular"),local("Noto Sans Khmer Regular");size-adjust:102.8%;ascent-override:89.5%;descent-override:25.3%;line-gap-override:0%;unicode-range:U+1780-17FF,U+19E0-19FF,U+200B-200D}
+@font-face{font-family:KM;font-weight:100 599;src:local("Khmer Sangam MN"),local("KhmerSangamMN");size-adjust:97.2%;ascent-override:94.7%;descent-override:26.7%;line-gap-override:0%;unicode-range:U+1780-17FF,U+19E0-19FF,U+200B-200D}
+@font-face{font-family:KM;font-weight:600 900;src:local("Khmer Sangam MN"),local("KhmerSangamMN");size-adjust:101.2%;ascent-override:90.9%;descent-override:25.7%;line-gap-override:0%;unicode-range:U+1780-17FF,U+19E0-19FF,U+200B-200D}
+@font-face{font-family:KR;font-weight:100 599;src:local("Roboto"),local("Roboto-Regular");size-adjust:107.3%;ascent-override:85.7%;descent-override:24.2%;line-gap-override:0%;unicode-range:U+0-24FF}
+@font-face{font-family:KR;font-weight:600 900;src:local("Roboto"),local("Roboto-Regular");size-adjust:113.2%;ascent-override:81.3%;descent-override:23%;line-gap-override:0%;unicode-range:U+0-24FF}
+@font-face{font-family:KL;src:local("Arial");size-adjust:106%;ascent-override:86.8%;descent-override:24.5%;line-gap-override:0%;unicode-range:U+0-24FF}
+*{box-sizing:border-box}
+:root{
+ --ease-out:cubic-bezier(.23,1,.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1);
+ --ease-in-out:cubic-bezier(.77,0,.175,1);
+ --side:clamp(22px,5vw,72px);--sans:K,KA,KM,KR,KL,system-ui,sans-serif;--source:Georgia,"Times New Roman",serif;
+ /* How far the pages of the fold fall to the gutter. */
+ --fold:clamp(36px,7vw,104px);--book:152px;--deep:#1b2540
+}
+/* Light on the paper, in the two hues of each theme. Three strengths let it
+   fall away softly, with no rim. */
+:root{--a1:var(--wash);--a2:var(--tint);--a3:#0000;--b1:var(--wash);--b2:var(--tint);--b3:#0000;--glint:var(--line)}
+@supports(color:color-mix(in srgb,red 10%,#0000)){
+ :root{--a:14%;--b:10%;
+  --a1:color-mix(in srgb,var(--active) var(--a),#0000);--a2:color-mix(in srgb,var(--active) calc(var(--a)*.5),#0000);--a3:color-mix(in srgb,var(--active) calc(var(--a)*.14),#0000);
+  --b1:color-mix(in srgb,var(--accent) var(--b),#0000);--b2:color-mix(in srgb,var(--accent) calc(var(--b)*.5),#0000);--b3:color-mix(in srgb,var(--accent) calc(var(--b)*.14),#0000);
+  --glint:color-mix(in srgb,var(--active) 26%,#0000)}
+ :root.dark{--a:20%;--b:15%}
+}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.9 var(--sans);overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,figure,blockquote{margin:0;padding:0}
+ul,ol{list-style:none}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+input::placeholder{overflow:visible}
+button,a.button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:none;line-height:1.6;cursor:pointer;-webkit-user-select:none;user-select:none}
+button svg{width:20px;height:20px;flex:none}
+a{color:var(--blue);text-underline-offset:5px;text-decoration-thickness:1px;-webkit-tap-highlight-color:transparent}
+:is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+b{font-weight:650}
+.whole,.w{white-space:nowrap}
+/* English sits beside or under the Khmer, smaller and quieter. */
+p[lang=en],small[lang=en],li [lang=en]{color:var(--muted);font-size:15px;line-height:1.65}
+.wrap{width:100%;max-width:calc(1160px + var(--side)*2);margin-inline:auto;padding-inline:max(var(--side),env(safe-area-inset-left)) max(var(--side),env(safe-area-inset-right))}
+.pair,.say{display:grid;gap:8px;align-content:start}
+p{text-wrap:pretty}
+h2{font-size:clamp(30px,8.4vw,56px);font-weight:700;line-height:1.62;letter-spacing:-.005em;text-wrap:balance}
+/* Section titles run from ink into the theme's color. The padding keeps the
+   lowest Khmer marks inside the painted box. */
+@supports((-webkit-background-clip:text) or (background-clip:text)){
+ h2{padding-block:.12em .2em;margin-block:-.12em -.2em;background:linear-gradient(100deg,var(--ink) 25%,var(--blue)) 0 0/min(100%,11em) 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+}
+@media(forced-colors:active){h2{color:CanvasText}}
+h2+p[lang=en]{font-size:18px;font-weight:500}
+h3{font-size:clamp(22px,5.6vw,29px);font-weight:700;line-height:1.75;text-wrap:balance}
+
+/* The brand field. The page opens and closes on it, and paper meets it in
+   the curve of the logo's own pages. */
+.top{position:relative;background:var(--spine);color:#fff}
+footer{--ground:var(--spine);color:#fff}
+.top{overflow:hidden;padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:var(--fold)}
+:is(header,.top,footer) :is(a,button):focus-visible{outline-color:#fff}
+header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;justify-content:flex-end;padding-top:calc(8px + env(safe-area-inset-top));color:#fff}
+header nav{display:none}
+header button{width:48px;height:48px;padding:0;color:#ffffffd9}
+header button svg{width:22px;height:22px}
+#account{margin-right:-12px}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr);padding-block:0 26px}
+/* The logo without its tile. It is open from the first paint and never
+   moves. Turning copies its front page and its left one onto the two faces
+   of a sheet hinged on the spine. */
+.book{position:relative;width:var(--book);height:calc(var(--book)*1.041);justify-self:center;--tile:0;--r:url(#tpskyp);--l:url(#tpskyl);--g:url(#tpskyg)}
+[data-theme=sunrise] .book{--r:url(#tpsunrisep);--l:url(#tpsunrisel);--g:url(#tpsunriseg)}
+[data-theme=berry] .book{--r:url(#tpberryp);--l:url(#tpberryl);--g:url(#tpberryg)}
+[data-theme=ember] .book{--r:url(#tpemberp);--l:url(#tpemberl);--g:none}
+[data-theme=aurora] .book{--r:url(#tpaurorap);--l:url(#tpauroral);--g:none}
+.book .brandMark{position:absolute;inset:0;width:100%;height:100%}
+.leaf{visibility:hidden}
+.leaf>*{position:absolute;top:0;width:50%;height:100%}
+.leaf>.r{left:50%;transform-origin:0 94.3%;fill:var(--r)}
+.leaf>.l{right:50%;transform-origin:100% 94.3%;fill:var(--l)}
+.cast rect{opacity:0;transform-box:fill-box;transform-origin:0 0}
+.cast.l rect{transform-origin:100% 0}
+.leaf div svg{position:absolute;inset:0;width:100%;height:100%}
+.leaf .hollow{fill:var(--g)}
+.leaf .dim{fill:#0a1430;opacity:0}
+.shadow{position:absolute;left:4%;right:4%;bottom:-8%;height:20%;background:radial-gradient(closest-side,#050a1e66,#050a1e26 55%,#050a1e00)}
+/* Light from the gutter. */
+.light{position:absolute;left:50%;bottom:32%;width:max(230%,320px);aspect-ratio:1.15;translate:-50%;pointer-events:none;
+ background:conic-gradient(from -46deg at 50% 100%,#fff0,#ffffff38 32deg,#ffffff52 46deg,#ffffff38 60deg,#fff0 92deg);
+ -webkit-mask-image:radial-gradient(76% 88% at 50% 100%,#000,#0009 34%,#0000);mask-image:radial-gradient(76% 88% at 50% 100%,#000,#0009 34%,#0000)}
+.name{display:block;font-size:clamp(50px,16.4vw,92px);font-weight:700;line-height:1.68;white-space:nowrap;margin-left:-.02em}
+.nameEn{display:block;font-size:clamp(18px,5vw,24px);font-weight:500;line-height:1.4;color:#ffffffd9}
+.lead{display:grid;gap:6px;margin-top:14px;max-width:33em}
+.lead p:first-child{font-size:clamp(17px,5vw,18px);line-height:1.9}
+.top p[lang=en]{color:#ffffffd9}
+.ways{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;padding:7px 28px 8px;border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:650;font-size:17px;line-height:1.75;white-space:nowrap;-webkit-user-select:none;user-select:none}
+.button small[lang=en]{font-size:13px;font-weight:500;line-height:1.3}
+.button.primary{background:var(--button);box-shadow:inset 0 1px #ffffff47,0 12px 28px -10px var(--active);color:#fff}
+.button.primary small{color:#fff}
+.ways .button{flex:1 1 auto;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffffc4;color:#fff}
+.ways .button small{color:#ffffffe0}
+.ways .button.primary{background:#fff;box-shadow:0 10px 30px #0a142833;color:var(--deep)}
+.ways .button.primary small{color:#1b2540c9}
+.draft{margin-top:20px;font-size:15px;line-height:1.8}
+.draft p[lang=en]{font-size:14px}
+
+/* A phrase lights as the reader marks it: a fill and a line. */
+.w{position:relative;display:inline-block;line-height:1.75;text-indent:0}
+.w::before{content:"";position:absolute;z-index:0;inset:0 -2px;background:var(--highlight);box-shadow:inset 0 -2px var(--underline);opacity:0;transform:scaleX(.6);transform-origin:0;transition:opacity 200ms ease,transform 0s 200ms}
+.w.lit::before{opacity:1;transform:none;transition:opacity 160ms ease,transform 420ms var(--ease-out)}
+.passage .w,.hits .w,.big .w{isolation:isolate}
+.passage .w::before,.hits .w::before{z-index:-1}
+/* A lit word is written dark on light, so it reads in every theme. */
+.top .w{isolation:isolate;transition:color 160ms ease}
+.top .w.lit{color:var(--deep)}
+.top .w::before{z-index:-1;inset:0;background:#fff;box-shadow:none;border-radius:6px}
+
+/* Hero passage. The Greek glides until its word stands over the gutter, and
+   a line joins it to the Khmer. Nothing here has an edge. */
+.stage{position:relative;margin-top:14px;text-align:center}
+figcaption{font-size:15px}
+figcaption a{display:inline-flex;align-items:center;width:13.05em;gap:0 12px;white-space:nowrap;min-height:44px;color:#fff;text-decoration-color:#ffffff8c}
+.stage blockquote{position:relative;font-size:clamp(21px,6.5vw,33px);font-weight:450;line-height:2.1}
+/* Lines break only at the spaces in the text, at set widths, so they are the
+   same before and after the Khmer face arrives. */
+.clause,.clause>span:not(.w){display:block;margin-inline:auto;white-space:nowrap;text-align:left}
+/* Each line has its finished width, so its start holds still as well. */
+.clause:nth-child(1),.clause>span:nth-child(2):not(.w){width:10.8em}
+.clause>span:nth-child(1):not(.w){width:5.92em}
+.clause:nth-child(2){width:12.43em}
+.clause:nth-child(3){display:flex;justify-content:space-between;align-items:baseline;width:11.79em}
+.thread{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.thread path{fill:none;stroke:#ffffffb3;stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 0s 200ms,opacity 200ms ease;opacity:0}
+.thread.on path{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset 620ms var(--ease-in-out),opacity 80ms ease}
+.greek{position:relative;height:64px;margin:46px calc(var(--side)*-1) 0;overflow:hidden;font:clamp(23px,6vw,28px)/62px var(--source);
+ -webkit-mask-image:linear-gradient(90deg,#0000,#000 34%,#000 66%,#0000);mask-image:linear-gradient(90deg,#0000,#000 34%,#000 66%,#0000)}
+.greek p{position:absolute;left:50%;transform:translateX(calc(-100% + 6.21em));white-space:nowrap;padding-inline:4px;color:#ffffffd9;transition:transform 1000ms var(--ease-in-out)}
+.greek .w{line-height:46px;color:#fff}
+
+.opening{display:grid;gap:18px 64px;padding-block:52px 12px}
+.opening>.pair{max-width:34em}
+.row,.find,.contents{display:grid;gap:30px;padding-block:56px}
+.row,.find{grid-template-columns:minmax(0,1fr)}
+.go{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:4px}
+.go a{display:inline-flex;align-items:center;min-height:44px}
+.scene{min-width:0}
+/* The page moves through zones of color, as an open book lies on a desk: a
+   deep hero, tinted paper, a field in a neighboring hue, a darker paper, a
+   deep invitation, a quiet sheet and the deep footer. The steps are taken in
+   OKLCH from each theme's own accent: base hue, its neighbor for the field
+   and its far hue for the invitation. */
+:root{--read:#f7faff;--field:#8be5f2;--field2:#c2ecff;--fieldink:#01555e;--shelf:#e9f1fe;--review:#4d38a4;--review2:#471c72;--pale:#e2e1fe;--quiet:#f0f2fb}
+:root[data-theme=sunrise]{--read:#fef9f6;--field:#f9cb94;--field2:#ffddc3;--fieldink:#674100;--shelf:#fdede3;--review:#891764;--review2:#5a0f5c;--pale:#fcd9eb;--quiet:#faf0ec}
+:root[data-theme=berry]{--read:#fdf9fd;--field:#ffbfdc;--field2:#fed7f1;--fieldink:#6e3451;--shelf:#f8ebf8;--review:#403da7;--review2:#3d2178;--pale:#dee3fe;--quiet:#f5f0f9}
+:root[data-theme=ember]{--read:#fef9f6;--field:#fec5b3;--field2:#fedbd7;--fieldink:#733724;--shelf:#fdece3;--review:#85311e;--review2:#611c24;--pale:#ffdcd3;--quiet:#faf0ee}
+:root[data-theme=aurora]{--read:#f5fcfb;--field:#a3e6be;--field2:#bff1e3;--fieldink:#0d5937;--shelf:#e0f5f5;--review:#004d9e;--review2:#2c287e;--pale:#d4e6ff;--quiet:#eaf5f7}
+:root.dark{--read:#0e1521;--field:#014951;--field2:#00303d;--fieldink:#97e7f3;--shelf:#182233;--review:#453490;--review2:#3d1863;--pale:#dadaff;--quiet:#15171f}
+:root.dark[data-theme=sunrise]{--read:#1e1209;--field:#583806;--field2:#3e220b;--fieldink:#f9d09d;--shelf:#2f1d11;--review:#791a59;--review2:#4e0e50;--pale:#f8d1e6;--quiet:#1e1512}
+:root.dark[data-theme=berry]{--read:#1b111b;--field:#5d2e45;--field2:#3b1f34;--fieldink:#fec4de;--shelf:#2a1c2b;--review:#393893;--review2:#341c68;--pale:#d6dcfe;--quiet:#19151d}
+:root.dark[data-theme=ember]{--read:#1e110a;--field:#613021;--field2:#411e1c;--fieldink:#fecab9;--shelf:#2f1d12;--review:#762e1e;--review2:#55181e;--pale:#fdd3c9;--quiet:#1e1513}
+:root.dark[data-theme=aurora]{--read:#051918;--field:#134b30;--field2:#003327;--fieldink:#abe8c4;--shelf:#092727;--review:#00458f;--review2:#25226d;--pale:#cae0fe;--quiet:#0f191c}
+.zone{position:relative;isolation:isolate}
+/* Every edge is the curve of the logo's pages. Colored zones rise to the
+   gutter and paper ones fall to it, so each color has the book's outline. */
+.zone::before{content:"";position:absolute;z-index:-1;inset:calc(var(--fold)*-1) 0 0;pointer-events:none;background:var(--ground);clip-path:polygon(0% calc(var(--fold)*0),6.86% calc(var(--fold)*0.057),13.794% calc(var(--fold)*0.132),20.63% calc(var(--fold)*0.224),27.196% calc(var(--fold)*0.33),33.322% calc(var(--fold)*0.448),38.837% calc(var(--fold)*0.576),43.569% calc(var(--fold)*0.712),47.347% calc(var(--fold)*0.854),50% calc(var(--fold)*1),52.653% calc(var(--fold)*0.854),56.431% calc(var(--fold)*0.712),61.163% calc(var(--fold)*0.576),66.678% calc(var(--fold)*0.448),72.804% calc(var(--fold)*0.33),79.37% calc(var(--fold)*0.224),86.206% calc(var(--fold)*0.132),93.14% calc(var(--fold)*0.057),100% calc(var(--fold)*0),100% 100%,0 100%)}
+.zone.hue::before,.zone.band::before,footer.zone::before{clip-path:polygon(0% calc(var(--fold)*1),6.86% calc(var(--fold)*0.943),13.794% calc(var(--fold)*0.868),20.63% calc(var(--fold)*0.776),27.196% calc(var(--fold)*0.67),33.322% calc(var(--fold)*0.552),38.837% calc(var(--fold)*0.424),43.569% calc(var(--fold)*0.288),47.347% calc(var(--fold)*0.146),50% calc(var(--fold)*0),52.653% calc(var(--fold)*0.146),56.431% calc(var(--fold)*0.288),61.163% calc(var(--fold)*0.424),66.678% calc(var(--fold)*0.552),72.804% calc(var(--fold)*0.67),79.37% calc(var(--fold)*0.776),86.206% calc(var(--fold)*0.868),93.14% calc(var(--fold)*0.943),100% calc(var(--fold)*1),100% 100%,0 100%)}
+.zone,footer{overflow-x:clip}
+/* Light falls from the gutter into each zone, and each preview lies in a
+   pool of it. */
+.pane::before,.find .scene::before,.keep .scene::before,.judge::before{content:"";position:absolute;z-index:-1;pointer-events:none}
+.pane::before{inset:-6% -22px -8%;background:radial-gradient(50% 50%,var(--a1),var(--a2) 46%,var(--a3) 76%,#0000)}
+.find .scene::before{inset:-22% -22px;background:radial-gradient(50% 50%,var(--b1),var(--b2) 46%,var(--b3) 76%,#0000)}
+.keep .scene::before{inset:-16% -22px;background:radial-gradient(50% 50%,var(--b1),var(--b2) 46%,var(--b3) 76%,#0000)}
+.judge::before{inset:-4% -22px;background:radial-gradient(50% 50%,var(--b1),var(--b2) 46%,var(--b3) 76%,#0000)}
+.read{--ground:radial-gradient(62% 640px at 50% 0,var(--a1),var(--a2) 42%,var(--a3) 74%,#0000),var(--read)}
+.hue{--ground:radial-gradient(70% 90% at 50% 0,var(--b1),var(--b2) 50%,#0000),linear-gradient(160deg,var(--field),var(--field2));
+ --blue:var(--fieldink);--active:var(--fieldink);--underline:var(--fieldink);--highlight:#ffffffa8;--b1:#ffffff80;--b2:#ffffff42;--b3:#ffffff14;
+ --muted:color-mix(in srgb,var(--ink) 84%,var(--field))}
+.dark .hue{--highlight:#ffffff24;--b1:#ffffff17;--b2:#ffffff0d;--b3:#ffffff05}
+.shelf{--ground:radial-gradient(60% 520px at 50% 0,var(--b1),var(--b2) 42%,var(--b3) 74%,#0000),var(--shelf)}
+.band{--ground:radial-gradient(64% 760px at 50% 0,var(--b1),var(--b2) 46%,var(--b3) 76%,#0000),linear-gradient(165deg,var(--review),var(--review2) 75%);
+ --ink:#fff;--muted:#ffffffdb;--blue:var(--pale);--accent:var(--pale);--active:#fff;--underline:#fff;--line:#ffffff47;--glint:#ffffff40;
+ --highlight:#ffffff30;--wash:#ffffff24;--a1:#ffffff24;--b1:#ffffff21;--b2:#ffffff12;--b3:#ffffff06;color:var(--ink)}
+.band :is(a,button):focus-visible{outline-color:#fff}
+.band .button.primary{background:#fff;color:var(--review2);box-shadow:0 14px 34px -12px #0007}
+.band .button.primary small{color:var(--review2)}
+.made{--ground:radial-gradient(60% 420px at 50% 0,var(--b1),var(--b2) 42%,var(--b3) 74%,#0000),var(--quiet);--paper:var(--quiet)}
+
+/* Study: a passage and the pane that explains it. */
+.pane,.find .scene,.keep .scene,.judge{position:relative}
+.read{padding-bottom:44px}
+.hue{padding-block:12px 40px}
+.shelf{padding-block:12px 60px}
+.passage{display:grid;gap:4px;margin-inline:-14px;font-size:20px;line-height:2.1;
+ -webkit-mask-image:linear-gradient(#0000,#000 22%,#000 64%,#0000 99%);mask-image:linear-gradient(#0000,#000 22%,#000 64%,#0000 99%)}
+.passage li{display:grid;grid-template-columns:26px minmax(0,1fr);padding:5px 14px;border-radius:14px}
+.passage li>b{font-size:14px;color:var(--blue);line-height:3}
+.passage .here{background:linear-gradient(90deg,var(--a1) 40%,#0000)}
+.slide{position:relative;margin:-92px calc(var(--side)*-1) 0;padding:64px var(--side) 40px;transition:transform 700ms var(--ease-drawer),opacity 400ms ease}
+.old{font:clamp(34px,10vw,46px)/1.5 var(--source)}
+.old i{white-space:nowrap;font-size:.45em;color:var(--muted)}
+.means{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:21px;font-weight:650;color:var(--blue)}
+.means small,.offer small,.tag{background:linear-gradient(115deg,var(--wash),var(--b1));box-shadow:inset 0 0 0 1px var(--glint)}
+.means small,.offer small{padding:0 10px;border-radius:8px;color:var(--blue);font-size:14px;font-weight:500;line-height:2}
+.why{margin-top:14px}
+.why b{position:relative;display:block;padding-left:28px}
+.why svg{position:absolute;left:0;top:.42em;width:19px;height:19px;color:var(--blue)}
+.means,.why,.count,.hits li,.said,.note,.offer,.taken{transition:opacity 360ms ease,transform 500ms var(--ease-out)}
+
+/* Search: the query is set large and its results fall away into the page. */
+.field{position:relative;display:inline-grid;max-width:100%;padding-left:1.45em;font-size:clamp(24px,7.4vw,56px);font-weight:600;line-height:1.85;white-space:nowrap}
+.field>svg{position:absolute;left:0;top:.5em;width:.86em;height:.86em;color:var(--blue)}
+.field span{grid-area:1/1}
+.ghost{visibility:hidden}
+/* The caret is drawn on the end of a layer that always starts where the text
+   does, so typing moves no element. It is solid while typing. */
+.field span{padding-right:4px}
+.typed{position:relative;justify-self:start}
+.typed::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--active),var(--active)) 100% 50%/2px 1.3em no-repeat}
+.blink:not(.typing) .typed::after{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.count{margin-top:4px;color:var(--muted);font-size:15px}
+.hits{margin-top:4px;-webkit-mask-image:linear-gradient(#000 45%,#0003);mask-image:linear-gradient(#000 45%,#0003)}
+.hits li{padding:12px 0 14px}
+.hits li>b{display:block;font-size:15px;color:var(--blue)}
+.hits li>span{font-size:19px;line-height:2.05}
+
+/* Keep: a verse, its ribbon and a private line under it. */
+.ref{display:flex;align-items:center;gap:10px;color:var(--blue);font-weight:650;font-size:16px}
+.ref span{color:var(--muted);font-size:14px;font-weight:500}
+.pane>.ref{margin-bottom:-6px}
+.ribbon{width:26px;height:26px;fill:none;stroke:var(--blue);stroke-width:1.75;stroke-linejoin:round}
+.ribbon .full{fill:var(--active);stroke:var(--active);transform-origin:50% 0;transition:opacity 160ms ease,transform 420ms var(--ease-out)}
+.said{color:var(--muted);font-size:14px;font-weight:500}
+.big{margin-top:6px;font-size:clamp(25px,6.9vw,40px);font-weight:450;line-height:2.05;text-wrap:balance}
+.note{position:relative;margin-top:16px;padding:2px 0 2px 36px;font-size:18px}
+.note svg{position:absolute;left:2px;top:9px;width:20px;height:20px;color:var(--accent)}
+.note b{display:block;font-size:14px;color:var(--accent)}
+
+.contents p:first-child{font-size:clamp(20px,5.2vw,25px);font-weight:600;line-height:1.85}
+.books h3{font-size:16px;font-weight:650;line-height:1.9}
+.books h3 small{font-weight:400;margin-left:6px}
+.books p{display:flex;flex-wrap:wrap;gap:0 24px;margin:0 0 12px}
+.books p:last-child{margin:0}
+.contents .books p:first-child{font-size:inherit}
+.books a{display:inline-flex;min-width:44px;align-items:center;min-height:44px;font-size:18px;text-decoration-color:var(--line)}
+
+.band{padding-block:64px 92px}
+.judge{display:grid;gap:22px;padding-block:34px 44px}
+.case .ref,.outcome .ref{color:var(--muted);font-weight:500;font-size:15px}
+.case .big{margin:0;font-size:clamp(21px,6.4vw,40px)}
+/* One line that is laid out as accepted. Before that, everything after the
+   added syllable is drawn back over its room, which the script measures. */
+.case .big{white-space:nowrap}
+.swap{position:relative;isolation:isolate;display:inline-block;margin-inline:2px;padding-inline:2px;line-height:1.75}
+.swap::before{content:"";position:absolute;z-index:-1;inset:0;transform-origin:0 0;background:var(--highlight);box-shadow:inset 0 -2px var(--underline)}
+.kept,.rest{display:inline-block}
+.swap::before,.kept,.rest{transition:transform 460ms cubic-bezier(.77,0,.175,1)}
+.add{transition:opacity 200ms ease 220ms}
+.offer s{opacity:0}
+.offer s{opacity:1}
+.responses{display:grid;gap:10px}
+.responses li{position:relative;padding:10px 0 10px 42px}
+/* The chosen answer takes the reader's wash, fading out like the rest. */
+.responses li::before{content:"";position:absolute;inset:0 -14px;border-radius:18px;background:linear-gradient(90deg,var(--wash) 50%,#0000);opacity:0;transition:opacity 300ms ease}
+.responses li>div{position:relative}
+.responses li>svg{position:absolute;left:0;top:14px;width:26px;height:26px;color:var(--blue)}
+.responses div{display:grid;gap:2px;min-width:0}
+.responses b{font-size:19px}
+.outcome{display:grid;gap:4px}
+.offer{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:24px}
+.offer s{color:var(--muted);text-decoration-thickness:1.5px;text-decoration-color:var(--underline)}
+.offer span{display:flex;width:20px;height:20px;color:var(--muted)}
+.offer svg{width:20px;height:20px}
+.offer b{color:var(--blue)}
+.taken span{position:relative;padding-left:28px;margin-right:6px;color:var(--blue);font-weight:650}
+.taken svg{position:absolute;left:0;top:.1em;width:20px;height:20px}
+.after{display:grid;gap:26px}
+.after>.pair{max-width:38em}
+.join{display:grid;gap:14px}
+/* Both account states share one cell, so either fits without moving the page. */
+.accountSlot{display:grid;grid-template-columns:minmax(0,1fr)}
+.accountSlot>div{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:start;min-width:0}
+.accountSlot>div,#account{visibility:hidden}
+[data-account=out] .signedOut,[data-account=in] .signedIn,[data-account=out] #account,[data-account=in] #account{visibility:visible}
+.accountSlot button{max-width:100%;min-height:48px;margin-left:-12px;color:var(--blue);font-weight:650}
+.accountSlot button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:2}
+.accountSlot p{font-size:15px;color:var(--muted)}
+.signedIn p{display:flex;flex-wrap:wrap;gap:0 22px}
+.signedIn a{display:inline-flex;align-items:center;min-height:44px}
+
+/* One line runs from the source to where the work stands today. */
+.made{padding-block:20px 104px}
+.steps{position:relative;display:grid;gap:34px;margin-top:30px}
+.steps::before,.steps::after{content:"";position:absolute;left:15px;top:20px;width:2px;height:calc(100% - 90px);background:linear-gradient(var(--to,180deg),var(--line) 70%,#0000)}
+.steps::after{background:linear-gradient(var(--to,180deg),var(--underline),var(--accent));height:calc(62% - 40px);transform-origin:0 0;transition:transform 1300ms var(--ease-in-out)}
+.steps li{position:relative;z-index:1;display:grid;grid-template-columns:52px minmax(0,1fr)}
+.steps li>b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 2px var(--line);color:var(--muted);font-size:17px;line-height:1}
+.steps li:nth-child(-n+3)>b{box-shadow:0 0 0 2px var(--underline);color:var(--blue)}
+.steps li.now>b{background:var(--button);color:#fff}
+.steps li>div{display:grid;gap:4px;align-content:start}
+.steps h3{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;font-size:20px;font-weight:650;line-height:1.75}
+.tag{padding:0 10px;border-radius:8px;color:var(--blue);font-size:14px;font-weight:600;line-height:1.95}
+.steps .tag [lang=en]{color:inherit;font-size:13px}
+
+footer{padding-block:34px calc(40px + env(safe-area-inset-bottom))}
+footer>.wrap{display:grid;gap:30px}
+footer a{color:#fff;text-decoration-color:#ffffff8c}
+footer nav{display:flex;flex-wrap:wrap;gap:0 28px}
+footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.close{display:grid;justify-items:center;gap:30px}
+.looks{position:relative;display:grid;justify-items:center;gap:16px}
+.themes{display:flex;gap:4px}
+.themes button{width:56px;height:56px;padding:0}
+.themes svg{width:42px;height:42px;border-radius:29.3%}
+.themes button[aria-pressed=true] svg{outline:2px solid #fff;outline-offset:3px}
+.segments{display:flex;gap:3px;padding:4px;border-radius:16px;background:#ffffff1f}
+.segments button{min-width:44px;padding:4px 14px;border-radius:12px;color:#fff;font-size:15px;font-weight:600;white-space:nowrap}
+.segments button[aria-pressed=true]{background:#fff;color:var(--deep)}
+.legal{display:grid;gap:8px;max-width:50em;font-size:15px;color:#ffffffe0}
+.legal p[lang=en]{font-size:14px;color:#ffffffd9}
+code{font:13px/1.7 ui-monospace,monospace}
+
+@media(min-width:700px){.clause:nth-child(1){display:flex;justify-content:space-between;width:17.05em}.clause>span:not(.w){margin:0}}
+@media(min-width:600px){
+ .ways .button{flex:none}
+ .join{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:28px}
+ .responses{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+ .responses li{padding:48px 0 16px}
+ .responses li::before{background:linear-gradient(var(--wash) 40%,#0000)}
+}
+@media(min-width:900px){
+ header{justify-content:flex-start}
+ header nav{display:flex;gap:30px;margin-right:auto}
+ header nav a{display:inline-flex;align-items:center;min-height:48px;color:#fff;font-size:16px;text-decoration:none}
+ .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:1fr auto minmax(var(--notice),auto) 1fr;--notice:121px;column-gap:clamp(36px,5vw,84px);--book:244px;min-height:max(min(calc(100svh - 60px - var(--fold)),760px),650px);align-content:center;padding-block:16px 20px}
+ .intro{grid-area:2/1}
+ .draft{grid-area:3/1}
+ .name{font-size:clamp(68px,7.7vw,100px)}
+ .stage{grid-area:1/2/5/3;align-self:start;margin-top:0}
+ .stage blockquote{font-size:clamp(23px,2.45vw,32px);line-height:2.05}
+ .greek{margin:32px 0 0}
+ .rise{grid-area:1/2/5/3;align-self:end;margin-bottom:6px}
+ .rise .light{width:660px;aspect-ratio:1.25}
+ .opening{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;padding-block:88px 20px}
+ .row{padding-block:68px;gap:clamp(48px,6vw,96px);align-items:center}
+ .study{grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr)}
+ .pane{height:500px}
+ .pane>.ref{position:absolute;z-index:1;left:26px;top:4px}
+ .passage{width:58%;height:100%;align-content:center;margin:0 0 0 -14px;-webkit-mask-image:linear-gradient(#0000,#000 26%,#000 70%,#0000);mask-image:linear-gradient(#0000,#000 26%,#000 70%,#0000)}
+ /* The pane runs off the page's own edge, as it does in the reader. */
+ .slide{position:absolute;inset:0 calc(min(0px,(1160px + var(--side)*2 - 100vw)/2) - var(--side)) 0 56%;margin:0;padding:0 var(--side) 0 64px;display:grid;align-content:center;
+  background:radial-gradient(75% 50% at 70% 50%,var(--b1),var(--b2) 50%,var(--b3) 78%,#0000)}
+ .slide .old{font-size:40px}
+ .find{grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:clamp(48px,6vw,96px);padding-block:68px;align-items:start}
+ .find .say{padding-top:22px}
+ .keep{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr)}
+ .contents{grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:clamp(48px,6vw,96px);padding-block:64px 100px}
+ .band{padding-block:72px 128px}
+ .read{padding-bottom:56px}
+ .hue{padding-block:36px 72px}
+ .shelf{padding-block:40px 96px}
+ .judge{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);grid-template-rows:auto 1fr;gap:26px 64px;padding-block:52px 72px}
+ .ask{grid-area:1/2}
+ .case{grid-area:1/1}
+ .outcome{grid-area:2/1;align-content:start}
+ .outcome .ref{display:none}
+ .responses{grid-area:2/2;grid-template-columns:minmax(0,1fr);gap:14px}
+ .responses li{padding:12px 0 12px 42px}
+ .responses li::before{background:linear-gradient(90deg,var(--wash) 50%,#0000)}
+ .case .big{font-size:clamp(31px,3.5vw,46px)}
+ .after{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
+ .made{padding-block:40px 160px}
+ .steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;margin-top:44px}
+ .steps{--to:90deg}
+ .steps::before,.steps::after{left:0;top:15px;width:100%;height:2px}
+ .steps::after{width:calc(50% + 18px)}
+ .steps li{grid-template-columns:minmax(0,1fr);align-content:start;gap:22px}
+ .steps li>b{margin-left:9px}
+ .close{grid-template-columns:auto auto;justify-content:center;align-items:center;gap:56px;padding-bottom:24px}
+}
+
+@media(min-width:900px) and (min-height:960px){
+ .hero{--book:330px}
+ .rise .light{width:860px}
+}
+
+/* Each scene is written in its finished state. These hold back the parts
+   whose moment has not come. */
+.scene:not([data-at~="2"]) .slide{opacity:0;transform:translateY(40px)}
+.scene:not([data-at~="3"]) :is(.means,.note),.scene:not([data-at~="4"]) .why,
+.scene:not([data-at~="2"]) :is(.count,.said,.offer),.scene:not([data-at~="3"]) .hits li:first-child,.scene:not([data-at~="4"]) .hits li:last-child,
+.scene:not([data-at~="3"]) .taken{opacity:0;transform:translateY(8px)}
+.scene:not([data-at~="1"]) .full{opacity:0;transform:scaleY(.3)}
+[data-scene=study][data-at~="1"] .w::before,[data-scene=find][data-at~="4"] .w::before{opacity:1;transform:none;transition:opacity 160ms ease,transform 420ms var(--ease-out)}
+.judge[data-at~="1"] .picked::before{opacity:1}
+.judge:not([data-at~="4"]) .add{opacity:0;transition-delay:0s}
+.judge:not([data-at~="4"]) :is(.kept,.rest){transform:translateX(calc(var(--room)*-1))}
+.judge:not([data-at~="4"]) .swap::before{transform:scaleX(var(--hug))}
+.made .scene:not([data-at~="1"])::after{transform:scaleY(0)}
+@media(min-width:900px){
+ .scene:not([data-at~="2"]) .slide{transform:translateX(64px)}
+ .made .scene:not([data-at~="1"])::after{transform:scaleX(0)}
+}
+
+/* A new theme washes out from the mark that was pressed. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+
+/* Only what can be pressed responds, and at once. */
+.button,button{-webkit-touch-callout:none}
+.button,button svg,.segments button{transition:transform 160ms var(--ease-out)}
+.button:active,button:active svg,.segments button:active{transform:scale(.97)}
+button:active{opacity:.72}
+@media(hover:hover) and (pointer:fine){
+ .join button:hover{background-color:var(--wash)}
+ header button:hover,.segments button:not([aria-pressed=true]):hover,.themes button:hover{background:#ffffff24}
+ .ways .button:not(.primary):hover{background:#ffffff2e}
+ .button.primary:hover{filter:brightness(1.07)}
+ .account button.primary:hover{color:#fff}
+ header nav a:hover{text-decoration:underline;text-decoration-thickness:1px}
+ .books a:hover{text-decoration-color:currentColor}
+}
+@media(prefers-reduced-motion:reduce){
+ #motion{display:none}
+ .scene *,.scene::after,.button,button,button svg{transition:none!important}
+ .button:active,button:active svg,.segments button:active{transform:none}
+}
+/* The title is centered with the draft notice, so its room is held even if the
+   page paints before that part of it has arrived. */
+@media(min-width:1080px){.hero{--notice:71px}}

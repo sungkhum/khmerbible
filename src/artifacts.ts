@@ -22,8 +22,11 @@ export function load(code='JHN'){
  return {book,manifest}
 }
 
-export function loadDictionary(manifest:Manifest):Dictionary{
+function dictionaryFile(manifest:Manifest){
  const raw=readFileSync(resolve(dir,'dictionary.json'))
  if(hash(raw)!==manifest.dictionary.data)throw Error('Dictionary checksum mismatch')
- return JSON.parse(raw.toString())
+ return raw
 }
+// Confirms the file is the published one without keeping it open.
+export const checkDictionary=(manifest:Manifest)=>{dictionaryFile(manifest)}
+export const loadDictionary=(manifest:Manifest):Dictionary=>JSON.parse(dictionaryFile(manifest).toString())
