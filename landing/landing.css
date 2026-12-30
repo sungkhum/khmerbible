@@ -77,16 +77,23 @@ header.moved::before{opacity:1}
 .open svg{order:1;flex:none;width:16px;height:16px}
 /* On a phone the button carries the book: white on the cover, and in the
    theme's colors once the button turns white. The colors are laid over the
-   white book as ink on paper, so the pages in front take them purely and the
-   pages and edge beneath stay in shade. Ember and aurora have a book of their
-   own colors, which needs only enough to stand on white. */
-.open .pages{--tile:0;order:-1;width:27px;height:28px;margin-left:-4px;isolation:isolate;--ink:url(#tpskyt)}
+   white book as ink on paper. Its shading is deepened first, so the pages and
+   edge beneath fall into shade, and the page in front on the right catches
+   the light. Ember and aurora have a book of their own colors, which needs
+   only enough ink to stand on white. The colored book lies over the white
+   one, so the change fades with the button. */
+.open .pages{--tile:0;order:-1;width:27px;height:28px;margin-left:-4px;--ink:url(#tpskyt)}
 [data-theme=sunrise] .pages{--ink:url(#tpsunriset)}
 [data-theme=berry] .pages{--ink:url(#tpberryt)}
 [data-theme=ember] .pages{--ink:#ffa77e;--pour:.7}
 [data-theme=aurora] .pages{--ink:#7fd6e6;--pour:.7}
-.pages rect{fill:var(--ink);mix-blend-mode:multiply;opacity:0;transition:opacity 200ms ease}
-.moved .pages rect{opacity:var(--pour,1)}
+.pages>g{opacity:0;transition:opacity 200ms ease}
+.moved .pages>g{opacity:1}
+.pages>g use,.pages mask g{filter:url(#pagesDeep)}
+.pages>g rect{fill:var(--ink);mix-blend-mode:multiply;opacity:var(--pour,1)}
+.pages>g .glow{fill:url(#pagesGlow);mix-blend-mode:normal;opacity:.3}
+:is([data-theme=ember],[data-theme=aurora]) .pages>g use{filter:none}
+:is([data-theme=ember],[data-theme=aurora]) .pages .glow{display:none}
 .moved .open{background:#fff;box-shadow:0 6px 18px -8px #0a142866;color:var(--deep)}
 .open:active{transform:scale(.97)}
 .start{margin-top:18px}
@@ -477,7 +484,7 @@ button:active,header nav a:active,.brand:active{opacity:.72}
  .books a:hover{text-decoration-color:currentColor}
 }
 @media(prefers-reduced-motion:reduce){
- .scene *,.scene::after,.button,button,button svg,.open,.pages rect,header::before,.brand span,header nav a,header nav a::after{transition:none!important}
+ .scene *,.scene::after,.button,button,button svg,.open,.pages>g,header::before,.brand span,header nav a,header nav a::after{transition:none!important}
  .button:active,button:active svg,.segments button:active,.open:active{transform:none}
 }
 /* The title is centered with the draft notice, so its room is held even if the
