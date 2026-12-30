@@ -82,9 +82,9 @@ header.moved::before{opacity:1}
    the light. Ember and aurora have a book of their own colors, which needs
    only enough ink to stand on white. The colored book lies over the white
    one, so the change fades with the button. */
-.open .pages{--tile:0;order:-1;width:27px;height:28px;margin-left:-4px;--ink:url(#tpskyt);--pour:.78}
-[data-theme=sunrise] .pages{--ink:url(#tpsunriset)}
-[data-theme=berry] .pages{--ink:url(#tpberryt)}
+.open .pages{--tile:0;order:-1;width:27px;height:28px;margin-left:-4px;--ink:url(#tpskyt);--pour:.6}
+[data-theme=sunrise] .pages{--ink:url(#tpsunriset);--pour:.78}
+[data-theme=berry] .pages{--ink:url(#tpberryt);--pour:.78}
 [data-theme=ember] .pages{--ink:#ffa77e;--pour:.7}
 [data-theme=aurora] .pages{--ink:#7fd6e6;--pour:.7}
 .pages>g{opacity:0;transition:opacity 200ms ease}
