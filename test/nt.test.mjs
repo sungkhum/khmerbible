@@ -141,7 +141,7 @@ test('Study ranges, bilingual content, source anchors, Greek positions and paral
    }
   }
  }
- assert.deepEqual([sections,verses,markers],[527,7958,8899])
+ assert.deepEqual([sections,verses,markers],[527,7958,8915])
  assert(parallel>2700)
 })
 
@@ -151,4 +151,13 @@ test('fetch-preview pins the serialized public data including numeric dictionary
  const {manifest}=load()
  const digest=hash(codes.map(k=>manifest.books[k].data).join(''))
  assert.ok(readFileSync(new URL('../scripts/fetch-preview.mjs',import.meta.url),'utf8').includes("const expected='"+digest+"'"))
+})
+
+test('John 1:2 and Revelation 11:8 retain their verb and grammar links',()=>{
+  const john=createStudy(load('JHN').book)
+  assert.deepEqual(john.studyWord('1:2',2).word.khmer,['គង់នៅ'])
+  const {word}=createStudy(load('REV').book).studyWord('11:8',23)
+  assert.equal(word.lemma,'σταυρόω')
+  assert.deepEqual(word.khmer,['ឆ្កាង'])
+  assert.deepEqual(word.grammar.map(g=>[g.marker,g.kind]),[['ត្រូវ','passive'],['បាន','past']])
 })
