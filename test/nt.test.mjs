@@ -141,7 +141,7 @@ test('Study ranges, bilingual content, source anchors, Greek positions and paral
    }
   }
  }
- assert.deepEqual([sections,verses,markers],[527,7958,8924])
+ assert.deepEqual([sections,verses,markers],[527,7958,8899])
  assert(parallel>2700)
 })
 

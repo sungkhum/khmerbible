@@ -152,7 +152,9 @@ function compareStudy(match){
  const labels={
   shared:{km:'ពាក្យក្រិកពីរផ្សេងគ្នាប្រែជាពាក្យខ្មែរតែមួយ។',en:'Two different Greek words share a Khmer rendering.'},
   different:{km:'ពាក្យដើមក្រិកតែមួយមានសេចក្ដីប្រែខុសគ្នានៅទីតាំងទាំងពីរ។',en:'The same Greek lemma has different Khmer renderings here.'},
-  repeat:{km:'សូមមើលកន្លែងទាំងពីរដែលប្រើពាក្យដើមក្រិកដដែលក្នុងខនេះ។',en:'Notice two uses of the same Greek word in this verse.'},
+  repeat:match.left.ref!==match.right.ref
+   ? {km:'សូមមើលរបៀបដែលខទាំងពីរនេះប្រើពាក្យដើមក្រិកដដែល។',en:'Notice how both verses use the same Greek word.'}
+   : {km:'សូមមើលកន្លែងទាំងពីរដែលប្រើពាក្យដើមក្រិកដដែលក្នុងខនេះ។',en:'Notice two uses of the same Greek word in this verse.'},
   address:{km:'កិរិយាសព្ទតែមួយប្រើសម្រាប់និយាយទៅកាន់មនុស្សម្នាក់នៅកន្លែងមួយ ហើយទៅកាន់មនុស្សច្រើននាក់នៅកន្លែងមួយទៀត។',en:'One form of the verb addresses an individual and the other addresses a group.'}
  }
  pair(box,labels[match.kind])
