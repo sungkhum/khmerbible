@@ -119,7 +119,7 @@ async function roundTrip(browser,width){
   await page.evaluate(v=>{sessionStorage.setItem('jn8.place',v);returnPlace()},bad)
   assert.equal(await back.getAttribute('href'),origin?'/':'JHN.html')
  }
- await page.click('#home');await ready();assert.match(page.url(),origin?/\d\/#/:/JHN\.html#/)
+ await page.click('#home');await ready();assert(page.url().startsWith(url('JHN')+'#'))
  assert.deepEqual(errors,[])
  await context.close()
  console.log('Dictionary round trip passed',width)
