@@ -3,6 +3,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
+import {createSearch} from './search.js'
 import {shareHead} from './share.js'
 import {createStudy,type Book} from './study.js'
 
@@ -38,7 +39,7 @@ const verseText=Object.fromEntries(codes.map(code=>{
 }))
 // Words the edition uses, from the reviewed links and the runtime's word
 // breaker, let the search split Khmer typed without spaces.
-const {searchKey}=new Function(readFileSync(resolve(project,'reader/search.js'),'utf8')+';return createSearch()')() as {searchKey:(s:string)=>string}
+const {searchKey}=createSearch()
 const tally=new Map<string,number>(),breaker=new Intl.Segmenter('km',{granularity:'word'})
 for(const {rows} of Object.values(all))for(const {km,wordLinks} of Object.values(rows)){
   const linked=wordLinks.map(([a,b])=>km.slice(a,b))
@@ -123,7 +124,7 @@ patch('/*START*/',asset('icons.js')+asset('start.js'))
 html+='\n<!--'+asset('lucide.license')+'-->'
 patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{km,alternate,bracketed}])=>[ref,{km,alternate,bracketed}]))))
 patch('/*STUDY*/',createStudy.toString())
-patch('/*NAVIGATION*/',asset('search.js')+asset('navigation.js'))
+patch('/*NAVIGATION*/','const createSearch='+createSearch.toString()+'\n'+asset('navigation.js'))
 patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
 patch('/*THEMES*/',asset('themes.css'))
 patch('/*THEME*/',asset('theme.js'))
@@ -159,6 +160,7 @@ inject('<!--APP-ICONS-->',icons)
 inject('/*STYLE*/',asset('dictionary.css'))
 inject('/*RETURN*/',asset('icons.js')+asset('return.js'))
 page+='\n<!--'+asset('lucide.license')+'-->'
+inject('/*SEARCH*/',createSearch.toString())
 inject('/*FACTORY*/',createDictionary.toString())
 inject('/*APP*/',asset('dictionary.js'))
 inject('/*DICTIONARY*/',JSON.stringify(d).replaceAll('<','\\u003c'))

@@ -183,3 +183,5 @@ addEventListener('keydown',e=>{
 })
 addEventListener('hashchange',route)
 results();route()
+// Get Khmer search ready in short steps, so the first key typed is not slow.
+setTimeout(function step(){if(!api.prepare(6))setTimeout(step,20)},300)

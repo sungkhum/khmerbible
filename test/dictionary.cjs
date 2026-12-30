@@ -20,6 +20,11 @@ async function check(browser,width,colorScheme){
   const q=page.locator('#query')
   await q.fill('-------zzzzzeroresults')
   assert.equal(await page.locator('#results a').count(),0)
+  // Older spellings and unfinished words lead to the same entry.
+  for(const typed of ['សេចក្តីស្រលាញ់','សេចក្ដីស្រឡា']){
+   await q.fill(typed)
+   assert.equal(await page.locator('#results a').first().getAttribute('data-key'),'love',typed)
+  }
   await q.fill('ជំនឿ')
   await q.press('Enter')
   await visible('#entry section[lang=km]')

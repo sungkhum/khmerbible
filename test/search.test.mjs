@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
+import {createSearch} from '../dist/search.js'
 
-const {searchKey,search,marked}=new Function(readFileSync('reader/search.js','utf8')+';return createSearch()')()
+const {searchKey,search,marked}=createSearch()
 const text=JSON.parse(readFileSync('bundle/search.js','utf8').slice('loadVerses('.length,-2))
 const words=new Set(text.words.split(' '))
 const all=Object.entries(text.verses).flatMap(([code,chapters])=>chapters.flatMap((c,i)=>c.map((km,j)=>({code,ref:code+' '+(i+1)+':'+(j+1),km,key:searchKey(km)}))))

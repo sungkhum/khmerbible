@@ -36,6 +36,30 @@ test('search, source articles, paging and every indexed Greek position',()=>{
  }
 })
 
+test('Khmer spellings, unfinished words and several words find their entries',()=>{
+ const {manifest}=load(),d=loadDictionary(manifest),api=createDictionary(d)
+ const ids=(q,category='all')=>api.search(q,category,50).hits.map(h=>h.id)
+ // Every Khmer title finds its own article.
+ for(const [id,{title}] of Object.entries(d.km))assert(api.search(title,'bible',5).hits.some(h=>h.id===id||h.title===title),title)
+ for(const [typed,printed] of [['កំលាំង','កម្លាំង'],['ស្រលាញ់','ស្រឡាញ់'],['សេចក្តីស្រលាញ់','សេចក្ដីស្រឡាញ់'],['អោយពរ','ឲ្យពរ'],['ស្រ្តី','ស្ត្រី'],['បំរើ','បម្រើ'],['ខ្ញំុ','ខ្ញុំ']]){
+  assert(ids(typed).length,typed)
+  assert.deepEqual(ids(typed),ids(printed),typed)
+ }
+ assert.equal(ids('សេចក្តីស្រលាញ់')[0],'love')
+ assert.equal(ids('បាប')[0],'sin')
+ // ចាស់ (old) is not the end of ម្ចាស់ (lord).
+ assert(!ids('ចាស់','greek').includes('greek/κύριος'))
+ assert(ids('ជំន').slice(0,5).includes('faith'))
+ for(const q of ['ជំនឿ សង្ឃឹម','សង្ឃឹម ជំនឿ'])for(const id of ['faith','hope'])assert(ids(q,'bible').includes(id),q)
+ assert.equal(ids('ព្រះជាម្ចាស់ស្រឡាញ់')[0],'greek/φιλόθεος')
+ assert.equal(ids('៣០៥៦','greek')[0],'greek/λόγος')
+ for(const q of ['ឆ្ឆ្ឆ្ឆ','។','្្្់់'])assert.deepEqual(ids(q),[],q)
+ // Pages of results never repeat an entry.
+ const {total}=api.search('ព្រះ','all',1),paged=[]
+ for(let i=0;i<total;i+=50)paged.push(...api.search('ព្រះ','all',50,i).hits.map(h=>h.id))
+ assert.equal(new Set(paged).size,total)
+})
+
 test('each verse has focused study in both languages, independent of its translation note',()=>{
  let insights=0,textual=0,comparisons=0,links=0,questions=0
  for(const code of codes){
