@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff"><title>Reviewer sign-in · Khmer Bible</title>
+<!--FONTS-->
+<style>
+/*FACES*/
+/*THEMES*/
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:24rem;margin:clamp(16px,10svh,100px) auto;padding:24px max(22px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;font:600 1.08rem/1.8 K,system-ui,sans-serif}
+h1{margin:28px 0 6px;font-size:1.55rem;line-height:1.35}
+p{margin:0 0 20px;color:var(--muted)}
+label{display:block;margin:14px 0 6px;font-weight:550}
+input,button{box-sizing:border-box;width:100%;min-height:48px;border-radius:10px;font:inherit}
+input{padding:10px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--muted)}
+button{background:var(--button);color:white;border:0;font-weight:600;padding:10px 16px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#message{margin:8px 0;min-height:1.55em}
+a{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);text-underline-offset:3px}
+</style><script>/*THEME*/</script></head>
+<body><main>
+<header><img src="/icon-192.png" alt="" width="42" height="42"><span lang="km">ព្រះគម្ពីរខ្មែរ</span> · Khmer Bible</header>
+<h1>Reviewer sign-in</h1>
+<p>Use the demo credentials from the review portal to try all eight read-only study tools.</p>
+<form method="post">
+<label for="username">Username</label><input id="username" autocomplete="username" required autocapitalize="none" spellcheck="false" maxlength="80">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="128">
+<p id="message" role="status"></p>
+<button disabled>Sign in</button>
+</form>
+<section hidden><p id="signed"></p><button type="button">Sign out</button></section>
+<a href="/support">Support</a>
+</main>
+<script>
+;(()=>{
+ const form=document.querySelector('form'),button=form.querySelector('button'),panel=document.querySelector('section')
+ const field=id=>document.getElementById(id),message=field('message')
+ async function call(route,body){
+  const response=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  if(!response.ok)throw response.status
+  return response.json()
+ }
+ async function show(){
+  const {user,studyDemo}=await call('me')
+  if(!user){button.disabled=false;return}
+  if(studyDemo&&new URLSearchParams(location.search).has('sig')){
+   location.replace('/connect/login'+location.search)
+   return
+  }
+  form.hidden=true
+  field('signed').textContent=studyDemo?'Signed in to the study demo. Return to ChatGPT and connect Khmer Bible in this browser.':'You are signed in to a personal account. Use a separate browser profile for the study demo or sign out first.'
+  panel.hidden=false
+ }
+ panel.querySelector('button').onclick=async()=>{
+  try{await call('auth/sign-out',{});location.replace('/connect/reviewer')}
+  catch{field('signed').textContent='Could not sign out. Please try again.'}
+ }
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(button.disabled)return
+  button.disabled=true
+  message.textContent='Signing in…'
+  try{
+   await call('auth/sign-in/reviewer',{username:field('username').value,password:field('password').value})
+   field('password').value=''
+   message.textContent=''
+   await show()
+  }catch(status){
+   message.textContent=status===429?'Too many attempts. Wait a minute and try again.':status===401?'Check your username and password.':'Sign-in unavailable. Reload and try again.'
+   field('password').value=''
+   field('password').focus()
+   button.disabled=false
+  }
+ }
+ show().catch(()=>{message.textContent='Could not check sign-in. Reload to retry.'})
+})()
+</script></body></html>

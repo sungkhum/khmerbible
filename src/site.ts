@@ -148,3 +148,30 @@ export const missing=(()=>{
 <h1>រកមិនឃើញទំព័រនេះទេ</h1><p lang="en">This page was not found.</p><a href="/">ត្រឡប់ទៅទំព័រដើម</a></html>`)
   return {br:pack(html,9),csp:"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",tag:'W/"'+hash(html).slice(0,16)+'"'} satisfies Page
 })()
+
+export function reviewerPage(){
+  return finish(asset('ui/reviewer.html')
+    .replace('/*FACES*/',()=>faces).replace('<!--FONTS-->',()=>preload)
+    .replace('/*THEME*/',()=>asset('reader/theme.js')).replace('/*THEMES*/',()=>asset('reader/themes.css'))
+    +'\n<!--'+asset('reader/kantumruy-pro.license')+'-->',false)
+}
+
+export function connection(reviewerEnabled:boolean){
+  return finish(asset('ui/connect.html').replace('/*REVIEWER*/',String(reviewerEnabled))
+    .replace('/*FACES*/',()=>faces).replace('<!--FONTS-->',()=>preload)
+    .replace('/*THEME*/',()=>asset('reader/theme.js'))
+    .replace('/*CSS*/',()=>asset('reader/themes.css')+'\n'+asset('ui/account.css'))
+    .replace('/*ACCOUNT*/',()=>asset('reader/icons.js')+'\n'+asset('ui/account.js'))
+    +'\n<!--'+asset('reader/lucide.license')+'-->\n<!--'+asset('reader/kantumruy-pro.license')+'-->',true)
+}
+
+const links=[['chatgpt','Khmer Bible for ChatGPT'],['support','Support'],['privacy','Privacy'],['terms','Terms']]
+export function pluginPages(){
+  const shell=asset('ui/plugin.html').replace('/*FACES*/',()=>faces).replace('<!--FONTS-->',()=>preload)
+    .replace('/*THEME*/',()=>asset('reader/theme.js')).replace('/*THEMES*/',()=>asset('reader/themes.css'))
+  return new Map(links.map(([slug,title])=>{
+    const nav=links.map(([path,name])=>'<a href="/'+path+'"'+(path===slug?' aria-current="page"':'')+'>'+name+'</a>').join('')
+    const html=shell.replace('<!--TITLE-->',title).replace('<!--NAV-->',nav).replace('<!--ARTICLE-->',()=>asset('ui/'+slug+'.html'))
+    return ['/'+slug,finish(html+'\n<!--'+asset('reader/kantumruy-pro.license')+'-->',false)]
+  }))
+}

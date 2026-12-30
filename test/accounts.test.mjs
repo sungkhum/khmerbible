@@ -1,4 +1,7 @@
 import test from 'node:test'
+import {hashPassword} from 'better-auth/crypto'
+import {randomBytes} from 'node:crypto'
+const demo={username:'reviewer',password:randomBytes(24).toString('base64url')}
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {request} from 'node:http'
@@ -18,7 +21,7 @@ let server
 
 function call(site,path,{method='GET',body,jar,headers={}}={}){
   return new Promise((resolve,reject)=>{
-    const payload=body===undefined?undefined:JSON.stringify(body)
+    const payload=body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)
     const req=request({host:'127.0.0.1',port,path,method,headers:{
       Host:host[site],
       ...(method==='POST'?{Origin:origin(site),'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload??'')}:{}),
@@ -55,7 +58,7 @@ async function signIn(email,site='app'){
 test.before(async()=>{
   server=spawn(process.execPath,['dist/http.js'],{env:{...process.env,PORT:String(port),BIND:'127.0.0.1',
     PUBLIC_ORIGIN:origin('app'),SITE_ORIGIN:origin('site'),REVIEW_ORIGIN:origin('review'),
-    ACCOUNTS_DB:join(folder,'accounts.db'),ACCOUNTS_BACKUPS:join(folder,'copies'),SUPERADMIN_EMAIL:'owner@example.test',
+    MCP_REVIEWER_PASSWORD_HASH:await hashPassword(demo.password),OPENAI_APPS_CHALLENGE:'kb-challenge',ACCOUNTS_DB:join(folder,'accounts.db'),ACCOUNTS_BACKUPS:join(folder,'copies'),SUPERADMIN_EMAIL:'owner@example.test',
     AUTH_SECRET:'',TURNSTILE_SITE_KEY:'',TURNSTILE_SECRET_KEY:'',RESEND_API_KEY:'',MAIL_FROM:'',GOOGLE_CLIENT_ID:'',FACEBOOK_CLIENT_ID:''}})
   let log=''
   server.stderr.on('data',chunk=>{
@@ -411,5 +414,122 @@ test('sign-in codes go through Cloudflare when its account is set',async()=>{
   }finally{
     other.kill()
     cloud.close()
+  }
+})
+
+test('remote MCP requires scoped OAuth for every account role',async()=>{
+  const {createHash,randomBytes}=await import('node:crypto')
+  const resource=origin('site')+'/mcp',base='/api/auth/oauth2/',redirect_uri='https://chatgpt.com/connector_platform_oauth_redirect'
+  const post=(path,body,jar,headers={})=>call('site',base+path,{method:'POST',body,jar,headers})
+  const form=(path,params)=>post(path,new URLSearchParams(params).toString(),null,{'Content-Type':'application/x-www-form-urlencoded'})
+  const rpc=(token,site='site',method='tools/list',params={},jar)=>call(site,'/mcp',{method:'POST',jar,body:{jsonrpc:'2.0',id:1,method,params},
+    headers:{Accept:'application/json, text/event-stream',...(token?{Authorization:'Bearer '+token}:{})}})
+  const challenge=await call('site','/.well-known/openai-apps-challenge')
+  assert.equal(challenge.text,'kb-challenge')
+  assert.equal(challenge.headers['content-type'],'text/plain')
+  assert.equal((await call('review','/.well-known/openai-apps-challenge')).status,404)
+  for(const slug of ['chatgpt','support','terms','privacy']){
+    const page=await call('site','/'+slug)
+    assert.equal(page.status,200)
+    assert.match(page.text,/Lectio/)
+    assert.match(page.text,/Khmer Bible/)
+    assert.doesNotMatch(page.text,/<!--ARTICLE-->|<!--NAV-->/)
+  }
+  const anon=await rpc()
+  assert.equal(anon.status,401)
+  assert.match(anon.headers['www-authenticate'],/oauth-protected-resource\/mcp/)
+  assert.equal((await rpc('invalid')).status,401)
+  assert.equal((await rpc(null,'app')).status,401)
+  const meta=(await call('site','/.well-known/oauth-protected-resource/mcp')).json
+  assert.equal(meta.resource,resource)
+  const info=(await call('site','/.well-known/oauth-authorization-server/api/auth')).json
+  assert.deepEqual(meta.authorization_servers,[info.issuer])
+  assert.deepEqual(info.code_challenge_methods_supported,['S256'])
+  assert.equal(info.registration_endpoint,origin('site')+base+'register')
+  assert.equal((await call('review','/.well-known/oauth-protected-resource')).status,404)
+  const registered=await post('register',{redirect_uris:[redirect_uri],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'})
+  assert.equal(registered.status,201,registered.text)
+  const {client_id}=registered.json
+  const code_verifier=randomBytes(32).toString('base64url')
+  const code_challenge=createHash('sha256').update(code_verifier).digest('base64url')
+  const args={client_id,response_type:'code',redirect_uri,resource,scope:'study:read offline_access',code_challenge,code_challenge_method:'S256',state:'kb-test',prompt:'consent'}
+  const start=(jar,params={})=>call('site',base+'authorize?'+new URLSearchParams({...args,...params}),{jar,headers:{Accept:'text/html'}})
+  const login=await start()
+  assert.match(login.headers.location||login.text,/\/connect\/login\?/)
+  assert.equal((await start(null,{code_challenge_method:'plain'})).status,400)
+  const owner=await signIn('owner@example.test')
+  const editor=await signIn('study-editor@example.test')
+  const id=(await call('site','/api/me',{jar:editor.jar})).json.user.id
+  assert.equal((await call('site','/api/auth/admin/set-role',{method:'POST',body:{userId:id,role:'editor'},jar:owner.jar})).status,200)
+  const demoJar=new Map()
+  const credentials='/api/auth/sign-in/reviewer'
+  const loginDemo=(body,site='site',headers={})=>call(site,credentials,{method:'POST',body,jar:demoJar,headers})
+  assert.equal((await call('site','/connect/reviewer')).headers['cache-control'],'no-store')
+  assert.equal((await call('review','/connect/reviewer')).status,404)
+  assert.equal((await loginDemo(demo,'app')).status,404)
+  assert.equal((await loginDemo(demo,'site',{Origin:'https://example.test'})).status,403)
+  assert.equal((await loginDemo({...demo,username:'owner@example.test'})).status,401)
+  assert.equal((await loginDemo({...demo,password:'wrong'})).status,401)
+  assert.equal(demoJar.size,0)
+  const logged=await loginDemo(demo)
+  assert.equal(logged.status,200)
+  assert.deepEqual(logged.json,{ok:true})
+  const profile=(await call('site','/api/me',{jar:demoJar})).json
+  assert.equal(profile.studyDemo,true)
+  assert.equal(profile.user.role,'user')
+  assert.equal(profile.user.admin,false)
+  assert.equal(codes.has(profile.user.email),false)
+  assert.equal((await call('site','/api/auth/email-otp/send-verification-otp',{method:'POST',body:{email:profile.user.email},headers:{'x-captcha-response':'test'}})).status,400)
+  assert.equal((await call('site','/api/auth/admin/set-role',{method:'POST',body:{role:'editor',userId:profile.user.id},jar:owner.jar})).status,403)
+  for(const [site,path] of [['site','/api/auth/delete-user'],['app','/api/auth/update-user'],['app','/api/saved'],['app','/api/notes'],['review','/api/review/signoff']]){
+    assert.equal((await call(site,path,{method:'POST',jar:demoJar,body:{}})).status,403,path)
+  }
+  assert.equal((await call('app','/api/notes',{jar:demoJar})).status,403)
+  for(const [role,{jar}] of [['user',{jar:demoJar}],['user',await signIn('study-reader@example.test')],['editor',editor],['superadmin',owner]]){
+    const user=(await call('site','/api/me',{jar})).json.user
+    assert.equal(user.role,role)
+    const accountId=user.id
+    assert.equal((await rpc(null,'site','tools/list',{},jar)).status,401)
+    const begin=await start(jar)
+    assert.match(begin.headers.location||begin.text,/\/connect\/consent\?/)
+    const oauth_query=new URL(begin.headers.location,origin('site')).search.slice(1)
+    assert.equal((await post('consent',{accept:true,oauth_query,accountId:'changed'},jar)).status,403)
+    const deny=await post('consent',{accept:false,oauth_query,accountId},jar)
+    assert.equal(new URL(deny.json.url).searchParams.get('error'),'access_denied')
+    const consent=await post('consent',{accept:true,oauth_query,accountId},jar)
+    assert.equal(consent.status,200,consent.text)
+    const result=new URL(consent.json.url).searchParams
+    assert.equal(result.get('state'),args.state)
+    assert.equal(result.get('iss'),info.issuer)
+    const exchange={grant_type:'authorization_code',client_id,code:result.get('code'),redirect_uri,code_verifier,resource}
+    const access=await form('token',exchange)
+    assert.equal(access.status,200,access.text)
+    const {access_token,refresh_token}=access.json
+    assert(access_token&&refresh_token)
+    assert.equal((await rpc(access_token,'app')).status,401)
+    const init=await rpc(access_token,'site','initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'legacy',version:'1'}})
+    assert.match(init.text,/2025-11-25/)
+    const list=await rpc(access_token)
+    assert.equal(list.status,200,list.text)
+    const parse=r=>(r.json||JSON.parse(r.text.split('data: ')[1])).result
+    const tools=parse(list).tools
+    assert.equal(tools.length,8)
+    for(const tool of tools){
+      assert.equal(tool.annotations.readOnlyHint,true)
+      assert.equal(tool.annotations.openWorldHint,false)
+      assert.equal(tool.annotations.destructiveHint,false)
+      assert.deepEqual(tool._meta.securitySchemes,[{type:'oauth2',scopes:['study:read']}])
+    }
+    assert.equal((await call('site','/api/saved',{headers:{authorization:'Bearer '+access_token}})).status,401)
+    const study=parse(await rpc(access_token,'site','tools/call',{name:'read_context',arguments:{reference:'John 3:16',radius:1}}))
+    assert.equal(study.structuredContent.evidence.passage.length,3)
+    const refresh=await form('token',{grant_type:'refresh_token',refresh_token,client_id,resource})
+    assert.equal(refresh.status,200,refresh.text)
+    assert.equal((await rpc(refresh.json.access_token)).status,200)
+    assert.equal((await call('site','/api/auth/sign-out',{method:'POST',jar,body:{}})).status,200)
+    assert.equal((await rpc(refresh.json.access_token)).status,401)
+    const ended=await form('token',{grant_type:'refresh_token',refresh_token:refresh.json.refresh_token,client_id,resource})
+    if(ended.status===200)assert.equal((await rpc(ended.json.access_token)).status,401)
+    else assert.equal(ended.status,400)
   }
 })

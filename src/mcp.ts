@@ -52,8 +52,8 @@ function ok(evidence:Record<string,unknown>,guidance:string){
 function fail(text='Verse unavailable. Choose an available Old or New Testament book. Use one exact chapter and verse.'){
   return {isError:true as const,content:[{type:'text' as const,text}]}
 }
-const config={annotations,outputSchema:output}
-export function server(){
+export function server(remote=false){
+  const config={annotations,outputSchema:output,...(remote?{_meta:{securitySchemes:[{type:'oauth2',scopes:['study:read']}]}}:{})}
   const s=new McpServer({name:'khmerbible-study',version:'0.1.0'},{instructions:policy})
   s.registerTool('ask_translation',{...config,title:'Find evidence for a question',
     description:'Start with a Khmer or English question. Give a verse when known. Returns the verse record or ranked candidates. A record is not necessarily an answer. Check relevance before explaining.',

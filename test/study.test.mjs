@@ -41,7 +41,7 @@ test('reference handling, missing evidence, Khmer, Greek and plain-language retr
 test('stdio interoperability',()=>exercise())
 test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   const port=19000+process.pid%10000
-  const p=spawn(process.execPath,['dist/http.js'],{env:{...process.env,PORT:String(port),BIND:'127.0.0.1',PUBLIC_ORIGIN:''}})
+  const p=spawn(process.execPath,['dist/http.js'],{env:{...process.env,PORT:String(port),BIND:'127.0.0.1',PUBLIC_ORIGIN:'',ACCOUNTS_DB:''}})
   t.after(()=>p.kill())
   const [line]=await once(p.stderr,'data')
   assert.match(line.toString(),/available/)
@@ -71,8 +71,7 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   assert.equal((await post('x'.repeat(33000))).status,413)
   assert.equal((await fetch(url)).status,405)
   const legacy=await post(JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'legacy',version:'1'}}}))
-  assert.match(await legacy.text(),/2025-11-25/)
-  await exercise(url)
+  assert.equal(legacy.status,503) // No accounts configured. Never fall back to anonymous MCP.
 })
 async function checkIcons(root){
   for(const path of ['/','/dictionary']){

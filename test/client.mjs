@@ -2,9 +2,9 @@ import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
 import assert from 'node:assert/strict'
 
-export async function exercise(url){
+export async function exercise(url,token){
   const c=new Client({name:'study-check',version:'1.0'})
-  const transport=url?new StreamableHTTPClientTransport(new URL(url)):new StdioClientTransport({command:process.execPath,args:['dist/stdio.js'],...(process.env.STUDY_DIR?{env:{STUDY_DIR:process.env.STUDY_DIR}}:{})})
+  const transport=url?new StreamableHTTPClientTransport(new URL(url),{requestInit:{headers:{Authorization:"Bearer "+token}}}):new StdioClientTransport({command:process.execPath,args:['dist/stdio.js'],...(process.env.STUDY_DIR?{env:{STUDY_DIR:process.env.STUDY_DIR}}:{})})
   try{
     await c.connect(transport)
     const tools=(await c.listTools()).tools

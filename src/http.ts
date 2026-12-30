@@ -8,7 +8,7 @@ import {server,manifest} from './mcp.js'
 import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
 import {sites,port,bind,origins,secure} from './hosts.js'
-import {policy,landing,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
+import {pluginPages,reviewerPage,connection,policy,landing,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
 
 // Accounts, saved places and review responses need a database. Without one
 // this stays the read-only reader, and nothing about a visitor is stored.
@@ -48,9 +48,12 @@ const robots={
     'Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /','',
   ].join('\n'),
   // The landing page introduces the project and may be found by search.
-  site:['User-agent: *','Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /$','Disallow: /',''].join('\n'),
+  site:['User-agent: *','Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /$','Allow: /chatgpt$','Allow: /privacy$','Allow: /support$','Allow: /terms$','Disallow: /',''].join('\n'),
   review:['User-agent: *','Disallow: /',''].join('\n'),
 }
+const info=pluginPages()
+const connect=accounts?connection(accounts.reviewerEnabled):null
+const demo=accounts?.reviewerEnabled?reviewerPage():null
 const home=origins.site?landing(!!accounts):null,desk=origins.review?review():null
 // While working on these two pages locally, read their files on every request.
 const fresh=process.env.DEV_PAGES==='1'&&!secure
@@ -74,7 +77,7 @@ const assets=new Map([
 // Behind Cloudflare the visitor's address arrives in its own header. A local
 // run has no proxy, so the socket is the only honest source.
 const ipHeader=(process.env.CLIENT_IP_HEADER??(secure?'cf-connecting-ip':'')).toLowerCase()
-const endpoint=createMcpHandler(server,{legacy:'stateless',responseMode:'auto',maxRequestBodySize:32768,maxSubscriptions:0})
+const endpoint=createMcpHandler(()=>server(true),{legacy:'stateless',responseMode:'auto',maxRequestBodySize:32768,maxSubscriptions:0})
 const mcp=toNodeHandler(endpoint,{maxRequestBodySize:32768})
 // A shared backstop, independent of spoofable forwarding headers. Apply per-IP limits at a trusted edge.
 let credit=120,last=Date.now()
@@ -142,12 +145,36 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
   const here=host?sites.get(host):undefined
   if(!here||(origin!==undefined&&origin!==here.origin))return reject(403)
   const {kind}=here
+  if(here.origin===(origins.site||origins.reader)&&read&&path==='/.well-known/openai-apps-challenge'&&process.env.OPENAI_APPS_CHALLENGE){
+    res.setHeader('Content-Type','text/plain')
+    return res.end(process.env.OPENAI_APPS_CHALLENGE)
+  }
+  if(accounts&&kind!=='review'&&read){
+    if(path==='/.well-known/oauth-protected-resource/mcp'||path==='/.well-known/oauth-protected-resource'){
+      res.setHeader('Content-Type','application/json')
+      return res.end(JSON.stringify({resource:here.origin+'/mcp',authorization_servers:[accounts.issuer],scopes_supported:accounts.scopes,bearer_methods_supported:['header']}))
+    }
+    if(here.origin===accounts.loginOrigin){
+      if(path==='/.well-known/oauth-authorization-server/api/auth'||path==='/api/auth/.well-known/oauth-authorization-server'){
+        return accounts.discovery(res).catch(()=>reject(503))
+      }
+      if(demo&&path==='/connect/reviewer')return sendPage(req,res,demo,'no-store')
+      if(path==='/connect/login'||path==='/connect/consent')return sendPage(req,res,connect!,'no-store')
+    }
+  }
   // Tools that connected before the reader moved still call the first address.
   if(path==='/mcp'&&kind!=='review'){
     if(req.method!=='POST'){res.setHeader('Allow','POST');return reject(405)}
     if(Number(req.headers['content-length'])>32768)return reject(413)
     if(!admit()){res.setHeader('Retry-After','2');return reject(429)}
-    try{await mcp(req,res)}catch{if(!res.headersSent)reject(500);else res.end()}
+    if(!accounts)return reject(503)
+    try{
+      if(!await accounts.authorized(req.headers.authorization,here.origin+'/mcp')){
+        res.setHeader('WWW-Authenticate','Bearer resource_metadata="'+here.origin+'/.well-known/oauth-protected-resource/mcp", scope="study:read"')
+        return reject(401)
+      }
+      await mcp(req,res)
+    }catch{if(!res.headersSent)reject(500);else res.end()}
     return
   }
   if(path?.startsWith('/api/')){
@@ -166,6 +193,8 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return accounts.api(req,res,path,here)
   }
   if(!read)return reject(405)
+  const article=info.get(path??'')
+  if(article&&kind!=='review'&&(!origins.site||kind==='site'))return sendPage(req,res,article)
   const image=images.get(path??'')
   if(image){
     res.setHeader('Content-Type','image/jpeg')
@@ -189,7 +218,7 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
   }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots[kind]);return}
   const font=fonts.get(path??'')
-  if(font&&kind!=='reader'){
+  if(font&&(kind!=='reader'||!origins.site)){
     res.setHeader('Content-Type','font/woff2')
     res.setHeader('Content-Length',font.bytes.length)
     res.setHeader('Cache-Control',req.url===font.address?'public, max-age=31536000, immutable':'public, max-age=86400')

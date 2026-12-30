@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "khmerbible": {
+      "type": "streamable-http",
+      "url": "https://khmerbible.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {"mode": "dcr"},
+            "authorizationUrl": "https://khmerbible.com/api/auth/oauth2/authorize",
+            "tokenUrl": "https://khmerbible.com/api/auth/oauth2/token",
+            "registrationUrl": "https://khmerbible.com/api/auth/oauth2/register",
+            "baseScopes": ["study:read", "offline_access"],
+            "defaultScopes": ["study:read", "offline_access"]
+          }
+        }
+      }
+    }
+  }
+}

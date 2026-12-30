@@ -2,10 +2,16 @@ import type {IncomingMessage,ServerResponse} from 'node:http'
 import {randomUUID} from 'node:crypto'
 import {sql} from 'kysely'
 import {fromNodeHeaders} from 'better-auth/node'
+import {isReviewer,reviewerEmail} from './reviewer.js'
+import {issuer,loginOrigin,scopes} from './oauth.js'
 import {auth,person,db,canApprove,canAdmin,turnstileSite,providers,mail,type Person} from './accounts.js'
 import type {Feedback,Tables} from './db.js'
 import {origins} from './hosts.js'
 import {wording,sizes,catalog,chapter,snapshot} from './review.js'
+
+export {issuer,loginOrigin,scopes}
+export const reviewerEnabled=!!reviewerEmail
+export {authorized} from './accounts.js'
 
 export const categories=['meaning','unclear','unnatural','register','term','spelling','other']
 const statuses=['open','accepted','changed','declined','duplicate','withdrawn']
@@ -149,20 +155,84 @@ async function progress(user:Person|null){
   return shape(books,editor)
 }
 
+export async function discovery(res:ServerResponse){
+  const response=await auth.handler(new Request(issuer+'/.well-known/oauth-authorization-server',{headers:{host:new URL(issuer).host}}))
+  if(!response.ok)return send(res,503,{error:'unavailable'})
+  const meta=await response.json() as Record<string,unknown>
+  // Only advertise endpoints exposed by the allowlist below.
+  for(const key of Object.keys(meta))if(key.startsWith('introspection_')||key.startsWith('dpop_')||key.endsWith('_signing_alg_values_supported'))delete meta[key]
+  meta.revocation_endpoint_auth_methods_supported=meta.token_endpoint_auth_methods_supported
+  send(res,200,meta)
+}
+
+// OAuth clients exchange codes directly, without browser cookies or a
+// same-origin header. Keep this exception away from all account endpoints.
+async function oauth(req:IncomingMessage,res:ServerResponse,path:string){
+  const route=path.slice('/api/auth/oauth2/'.length)
+  const machine=['register','token','revoke'].includes(route)
+  const headers=fromNodeHeaders(req.headers)
+  let body:string|undefined
+  if(route==='authorize'&&req.method==='GET'){
+    const query=new URL(req.url!,loginOrigin).searchParams
+    if(query.getAll('resource').length!==1||query.getAll('redirect_uri').length!==1||query.get('code_challenge_method')!=='S256'||!query.get('code_challenge'))fail(400,'invalid_request')
+  }else if(req.method==='POST'&&machine){
+    headers.delete('cookie')
+    if(route==='register'){
+      const input=await read(req)
+      if(!Array.isArray(input.redirect_uris)||!input.redirect_uris.length||input.redirect_uris.length>8)fail(400,'invalid_redirect_uri')
+      if((input.redirect_uris as unknown[]).some(uri=>typeof uri!=='string'||!/^https?:\/\//i.test(uri)))fail(400,'invalid_redirect_uri')
+      // Never use a client-supplied display name as proof of its identity.
+      // Omit client-controlled URLs, privileges and server-side fetch options.
+      const {redirect_uris,token_endpoint_auth_method,grant_types,response_types,scope,application_type}=input
+      body=JSON.stringify({redirect_uris,token_endpoint_auth_method,grant_types,response_types,scope,application_type,require_pkce:true})
+    }else{
+      if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))fail(415,'form')
+      let size=0
+      const parts:Buffer[]=[]
+      for await(const part of req){
+        size+=part.length
+        if(size>16384)fail(413,'large')
+        parts.push(part)
+      }
+      body=Buffer.concat(parts).toString()
+    }
+  }else if(req.method==='POST'&&route==='consent'){
+    if(req.headers.origin!==loginOrigin)fail(403,'origin')
+    const {accept,oauth_query,accountId}=await read(req)
+    if(!accountId||(await person(req.headers))?.id!==accountId)fail(403,'account_changed')
+    if(typeof accept!=='boolean'||typeof oauth_query!=='string')fail(400,'invalid_request')
+    body=JSON.stringify({accept,oauth_query})
+  }else return fail(404,'route')
+  headers.delete('content-length');headers.delete('transfer-encoding')
+  return relay(res,await auth.handler(new Request(loginOrigin+req.url,{method:req.method,headers,body})))
+}
+
 // The sign-in library mounts many routes. Only the ones these sites call are
 // reachable, each with exactly the fields it needs and a bounded body.
 const authGets=new Set(['/error','/admin/list-users'])
 const sends=new Map<string,[number,number]>()
 async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{origin:string}){
   let body:string|undefined
+  if(route==='/sign-in/reviewer'){
+    if(!reviewerEnabled||here.origin!==loginOrigin)return fail(404,'route')
+    if(await person(req.headers))return fail(409,'signed_in')
+  }
+  if(route.startsWith('/admin/')||route==='/update-user'||route==='/delete-user'){
+    // Check the raw identity even after the demo configuration is rotated.
+    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)})
+    if(session&&isReviewer(session.user.email))return fail(403,'read_only')
+  }
   if(req.method==='GET'){
     if(!authGets.has(route)&&!/^\/callback\/[a-z]+$/.test(route))fail(404,'route')
   }else{
     const input=await read(req)
     const string=(value:unknown,max:number)=>typeof value==='string'&&value.length<=max?value:fail(400,'text')
     let shaped:Record<string,unknown>
-    if(route==='/email-otp/send-verification-otp'){
+    if(route==='/sign-in/reviewer'){
+      shaped={username:string(input.username,80).trim(),password:string(input.password,128)}
+    }else if(route==='/email-otp/send-verification-otp'){
       const email=string(input.email,254).trim().toLowerCase()
+      if(isReviewer(email))fail(400,'email')
       // A mailbox receives a few codes an hour however many places ask.
       const now=Date.now(),[count,since]=sends.get(email)??[0,now]
       const fresh=now-since>3600000
@@ -170,9 +240,12 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
       if(sends.size>20000)sends.clear()
       sends.set(email,fresh?[1,now]:[count+1,since])
       shaped={email,type:'sign-in'}
-    }else if(route==='/sign-in/email-otp')shaped={email:string(input.email,254).trim().toLowerCase(),otp:string(input.otp,12)}
-    else if(route==='/sign-in/social'){
-      const callbackURL=string(input.callbackURL,600)
+    }else if(route==='/sign-in/email-otp'){
+      const email=string(input.email,254).trim().toLowerCase()
+      if(isReviewer(email))fail(400,'email')
+      shaped={email,otp:string(input.otp,12)}
+    }else if(route==='/sign-in/social'){
+      const callbackURL=string(input.callbackURL,4096)
       if(!providers.includes(input.provider as string)||!callbackURL.startsWith(here.origin+'/'))fail(400,'provider')
       shaped={provider:input.provider,callbackURL}
     }else if(route==='/update-user')shaped={name:visible(string(input.name,200)).slice(0,60)}
@@ -180,8 +253,8 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
     else if(route==='/admin/set-role'||route==='/admin/ban-user'||route==='/admin/unban-user'){
       const userId=string(input.userId,64)
       // The owner's role comes from the server's settings alone.
-      const target=await db.selectFrom('user').select('role').where('id','=',userId).executeTakeFirst()
-      if(!target||target.role==='superadmin')fail(403,'owner')
+      const target=await db.selectFrom('user').select(['role','email']).where('id','=',userId).executeTakeFirst()
+      if(!target||target.role==='superadmin'||(route==='/admin/set-role'&&isReviewer(target.email)))fail(403,'owner')
       if(route==='/admin/set-role')shaped={userId,role:input.role==='editor'?'editor':input.role==='user'?'user':fail(400,'role')}
       else shaped=route==='/admin/ban-user'&&input.banReason?{userId,banReason:string(input.banReason,200)}:{userId}
     }else return fail(404,'route')
@@ -192,6 +265,9 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
   const response=await auth.handler(new Request(here.origin+req.url,{method:req.method,headers,body}))
   // A change of role or standing changes whose checks count.
   if(route.startsWith('/admin/')&&req.method==='POST'&&response.ok)changed()
+  return relay(res,response)
+}
+async function relay(res:ServerResponse,response:Response){
   res.statusCode=response.status
   response.headers.forEach((value,name)=>{if(name!=='set-cookie')res.setHeader(name,value)})
   const cookies=response.headers.getSetCookie()
@@ -204,6 +280,7 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
   const write=req.method==='POST'
   try{
     if(req.method!=='GET'&&!write)fail(405,'method')
+    if(here.origin===loginOrigin&&path.startsWith('/api/auth/oauth2/'))return await oauth(req,res,path)
     // Browsers attach Origin to every cross-site POST. Requiring this site's
     // own value keeps another page from acting with a visitor's cookie.
     if(write&&req.headers.origin!==here.origin)fail(403,'origin')
@@ -213,8 +290,9 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
     const signedIn=()=>user??fail(401,'signin')
     const editor=()=>canApprove(signedIn().role)?user!:fail(403,'editor')
     const route=req.method+' '+path
-    if(route==='GET /api/me')return send(res,200,{accounts:true,user:user&&publicUser(user),turnstile:turnstileSite,providers,sites:origins,limited:mail.limited})
+    if(route==='GET /api/me')return send(res,200,{accounts:true,user:user&&publicUser(user),...(user&&isReviewer(user.email)?{studyDemo:true}:{}),turnstile:turnstileSite,providers,sites:origins,limited:mail.limited})
 
+    if(user&&isReviewer(user.email))return fail(403,'read_only')
     if(route==='GET /api/saved')return send(res,200,await savedList(signedIn().id))
     if(route==='POST /api/saved'){
       const me=signedIn()

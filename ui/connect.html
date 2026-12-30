@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="km"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff"><title>ភ្ជាប់គណនី · Khmer Bible</title><!--FONTS-->
+<style>
+/*FACES*/
+/*CSS*/
+html:root{background:var(--tint)}
+body{margin:0;color:var(--ink);font:400 17px/1.85 K,system-ui,sans-serif}
+main{max-width:28rem;margin:clamp(12px,10svh,100px) auto;padding:24px max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;font-weight:600}
+h1{margin:26px 0 4px;font-size:1.5rem;line-height:1.6}
+p{margin:10px 0}
+#client{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+p[lang],#status{color:var(--muted);font:400 1rem/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+#status{margin:20px 0 12px;min-height:1.6em}
+main a{color:var(--blue);text-underline-offset:3px}
+#reviewer:not([hidden]){display:inline-flex;align-items:center;min-height:44px}
+footer{display:flex;flex-wrap:wrap;gap:10px}
+footer button{flex:1 1 11rem;min-height:50px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:600 1rem/1.75 K,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+#allow{background:var(--button);color:white;border:0}
+footer button:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+footer button:active{transform:scale(.98)}
+footer button:disabled{opacity:.55;cursor:default}
+</style><script>/*THEME*/</script></head>
+<body><main>
+<header><img src="/icon-192.png" width="42" height="42" alt="">ព្រះគម្ពីរខ្មែរ · Khmer Bible</header>
+<h1>អនុញ្ញាតឱ្យអានតែប៉ុណ្ណោះ?</h1>
+<div id="client" dir="ltr"></div>
+<p>កម្មវិធីនេះអាចស្វែងរក និងអានខគម្ពីរ វចនានុក្រម និងឯកសារសិក្សា។ វាមិនអាចមើលចំណាំផ្ទាល់ខ្លួន ឬកែប្រែអ្វីបានទេ។</p>
+<p lang="en">Allow this app to search and read the draft Bible, dictionary and study material. It cannot see your saved verses, notes or review activity, or change anything.</p>
+<p lang="en" id="renew" hidden>It can renew this access while you stay signed in.</p>
+<p role="status" id="status"></p>
+<footer><button id="allow" disabled>ភ្ជាប់ · Allow</button><button id="deny" disabled>បដិសេធ · Deny</button></footer>
+<a id="reviewer" lang="en" hidden>Reviewer sign-in</a>
+<p lang="en"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a> · <a href="/support" target="_blank" rel="noopener">Support</a></p>
+</main>
+<script>/*ACCOUNT*/</script>
+<script>
+;(()=>{
+ const query=new URLSearchParams(location.search),byId=id=>document.getElementById(id)
+ const allow=byId('allow'),deny=byId('deny'),status=byId('status')
+ const busy=value=>{allow.disabled=value;deny.disabled=value}
+ const expired=()=>{busy(true);status.textContent='សូមចាប់ផ្ដើមម្ដងទៀត។ Start again from the requesting app.'}
+ let accountId
+ async function decide(accept){
+  busy(true)
+  try{
+   const result=await account.call('/api/auth/oauth2/consent',{accept,accountId,oauth_query:query.toString()})
+   if(!result.redirect||!result.url)throw Error()
+   location.replace(result.url)
+  }catch{expired()}
+ }
+ async function show(){
+  if(!query.has('sig')||query.getAll('redirect_uri').length!==1||Number(query.get('exp'))*1000<Date.now())return expired()
+  const client=new URL(query.get('redirect_uri'))
+  if(!['https:','http:'].includes(client.protocol))return expired()
+  byId('client').textContent=client.origin
+  byId('renew').hidden=!(query.get('scope')||'').split(' ').includes('offline_access')
+  await account.ready
+  if(!account.enabled)return expired()
+  if(location.pathname==='/connect/login'||!account.user){
+   if(!account.user){
+    status.textContent='សូមចូលគណនីជាមុន។ Sign in to review this request.'
+    allow.textContent='ចូលគណនី · Sign in'
+    if(/*REVIEWER*/){
+     const demo=byId('reviewer')
+     demo.href='/connect/reviewer'+location.search
+     demo.hidden=false
+    }
+    busy(false)
+    deny.onclick=()=>location.replace('/')
+    allow.onclick=async()=>{if(await account.require('ចូលគណនីដើម្បីភ្ជាប់កម្មវិធី។'))show().catch(expired)}
+    return
+   }
+   // Start authorization again with the new cookie. The provider validates
+   // the client, return address, scopes and PKCE before requesting consent.
+   for(const key of ['sig','exp','ba_param','ba_iat','ba_pl','prompt','max_age'])query.delete(key)
+   query.set('prompt','consent')
+   return location.replace('/api/auth/oauth2/authorize?'+query)
+  }
+  accountId=account.user.id
+  status.textContent=account.user.email.endsWith('@mcp-review.invalid')?'Study demo · Read only':account.user.email
+  allow.onclick=()=>decide(true)
+  deny.onclick=()=>decide(false)
+  busy(false)
+ }
+ show().catch(expired)
+})()
+</script></body></html>

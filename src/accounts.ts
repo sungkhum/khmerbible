@@ -1,4 +1,6 @@
 import {randomBytes} from 'node:crypto'
+import {activeIdentity,isReviewer,reviewerEmail,reviewerLogin} from './reviewer.js'
+import {provider,checkStudy,issuer} from './oauth.js'
 import {betterAuth} from 'better-auth'
 import {getMigrations} from 'better-auth/db/migration'
 import {fromNodeHeaders} from 'better-auth/node'
@@ -34,6 +36,7 @@ const cloud=process.env.CLOUDFLARE_ACCOUNT_ID&&process.env.CLOUDFLARE_EMAIL_TOKE
   ?{account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_EMAIL_TOKEN,api:process.env.CLOUDFLARE_API||'https://api.cloudflare.com/client/v4'}:null
 const mailKey=cloud?'':need('RESEND_API_KEY')
 const superadmin=process.env.SUPERADMIN_EMAIL?.trim().toLowerCase()
+if(superadmin&&isReviewer(superadmin))throw Error('The reviewer identity is reserved for study access')
 const hosts=[...sites.keys()]
 // The three sites share one sign-in through a cookie on their parent domain.
 const cookieDomain=process.env.COOKIE_DOMAIN||(origins.site&&origins.review?new URL(origins.site).hostname:'')
@@ -125,7 +128,9 @@ export const auth=betterAuth({
     enabled:true,storage:'memory',window:60,max:120,
     // Phone carriers put many people behind one address. Keep these looser
     // than the library's defaults and let the challenge carry the load.
-    customRules:{'/email-otp/send-verification-otp':{window:600,max:30},'/sign-in/email-otp':{window:600,max:60}},
+    // The internal check runs inside the already rate-limited MCP route.
+    // A single Better Auth bucket here would merge every client's requests.
+    customRules:{'/check-study':false,'/sign-in/reviewer':{window:60,max:10},'/email-otp/send-verification-otp':{window:600,max:30},'/sign-in/email-otp':{window:600,max:60}},
   },
   advanced:{
     cookiePrefix:'kb',
@@ -135,6 +140,7 @@ export const auth=betterAuth({
     ipAddress:{ipAddressHeaders:['x-client-ip']},
   },
   plugins:[
+    provider,checkStudy,reviewerLogin,
     admin({ac,roles,defaultRole:'user',adminRoles:['superadmin']}),
     emailOTP({
       otpLength:6,expiresIn:600,allowedAttempts:5,storeOTP:'hashed',
@@ -170,6 +176,14 @@ if(copies){
 const {runMigrations}=await getMigrations(auth.options)
 await runMigrations()
 await migrate(db)
+// Provision a dedicated study account before accepting logins. It has no
+// mailbox, external identity, editor permissions or synced reader content.
+if(reviewerEmail){
+  const {internalAdapter}=await auth.$context
+  if(!await internalAdapter.findUserByEmail(reviewerEmail)){
+    await internalAdapter.createUser({email:reviewerEmail,name:'Study demo',emailVerified:false,role:'user'},{method:'admin'})
+  }
+}
 // The address is taken before sign-up opens. Only its mailbox can claim it.
 if(superadmin){
   const {internalAdapter}=await auth.$context
@@ -191,7 +205,15 @@ if(superadmin){
 export type Person={id:string,name:string,email:string,role:string}
 export async function person(headers:IncomingHttpHeaders):Promise<Person|null>{
   const session=await auth.api.getSession({headers:fromNodeHeaders(headers)})
-  if(!session||(session.user as {banned?:boolean}).banned)return null
+  if(!session||!activeIdentity(session.user))return null
   const {id,name,email}=session.user
   return {id,name,email,role:String((session.user as {role?:string}).role||'user')}
+}
+
+export async function authorized(header:string|undefined,resource:string){
+  if(!header||!/^Bearer [^\s,]{1,1024}$/i.test(header))return false
+  const response=await auth.handler(new Request(issuer+'/check-study',{
+    headers:{authorization:header,'x-study-resource':resource,host:new URL(issuer).host}
+  }))
+  return response.ok&&await response.json()===true
 }

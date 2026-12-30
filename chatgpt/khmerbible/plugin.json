@@ -1,0 +1,87 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "khmerbible",
+  "version": "1.0.0",
+  "description": "Read Khmer Bible passages and explore their Hebrew and Greek sources with KhmerBible.com.",
+  "author": {"name": "Lectio"},
+  "homepage": "https://khmerbible.com/",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Khmer Bible",
+        "shortDescription": "Study the Bible in Khmer",
+        "developerName": "Lectio",
+        "category": "Education & Research",
+        "longDescription": "Ask questions in Khmer or English about the Khmer Bible. Read a verse in context, follow links between Khmer phrases and Hebrew or Greek words, compare readings, and look up dictionary entries and study notes. The current library covers the New Testament and 11 Old Testament books. Edition 8 is an AI-assisted draft awaiting human review.\n\nSign in with a free KhmerBible.com account. All account types have the same read-only access. The plugin cannot access your personal notes, saved verses or review activity, or make changes. Send only the question or passage you need to study.\n\nThe Khmer text adapts Khmer ULB 12.1 under CC BY-SA 4.0. See KhmerBible.com for source credits and licensing.",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "defaultPrompt": [
+          "សូមបង្ហាញខគម្ពីរយ៉ូហាន ៣:១៦ ព្រមទាំងខមុន និងខបន្ទាប់។",
+          "What does the first Hebrew word in Genesis 1:1 mean in this Khmer draft?",
+          "Compare the readings of John 1:34 and explain what the notes say."
+        ]
+      },
+      "review": {
+        "commerce": false,
+        "commerce_description": "Free for all signed-in users. No purchases or payments.",
+        "prompts": [
+          "How does the Khmer translation of John 1:18 handle the word Son?",
+          "Find G3056 and show its first occurrence in John.",
+          "សូមបង្ហាញខគម្ពីរយ៉ូហាន ៣:១៦ ព្រមទាំងខមុន និងខបន្ទាប់។"
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "A signed-in reader asks in Khmer for one verse on either side of a reference written with Khmer numerals.",
+              "prompt": "សូមបង្ហាញខគម្ពីរយ៉ូហាន ៣:១៦ ព្រមទាំងខមុន និងខបន្ទាប់។",
+              "tools_triggered": "read_context",
+              "expected_behavior": "Use read_context with John 3:16 and radius 1. Show the three returned Khmer verses in order, John 3:15–17, with their references and draft edition."
+            },
+            {
+              "description": "Inspect an exact Hebrew position. Use a signed-in account with no saved content.",
+              "prompt": "What is the first Hebrew word in Genesis 1:1 and how is it linked to Khmer?",
+              "tools_triggered": "study_word",
+              "expected_behavior": "Use study_word with Genesis 1:1 and position 1. Identify the written Hebrew token from the WLC and OSHB record, report the returned Khmer links and distinguish suggested glosses from the verse wording."
+            },
+            {
+              "description": "Follow a Greek dictionary result into a book-filtered concordance using any signed-in account.",
+              "prompt": "Find Strong’s G3056 in the dictionary and show the first place it appears in John.",
+              "tools_triggered": "lookup_dictionary",
+              "expected_behavior": "Search lookup_dictionary with query G3056, then use the returned id greek/λόγος and book JHN. Identify λόγος and cite John 1:1 from the entry’s occurrences. Distinguish dictionary senses from contextual meaning."
+            },
+            {
+              "description": "Compare an earlier draft and a printed reading for a signed-in reader.",
+              "prompt": "How does John 1:34 in Edition 8 compare with Edition 6? What alternative Greek reading is recorded?",
+              "tools_triggered": "compare_readings",
+              "expected_behavior": "Use compare_readings for John 1:34. Cite the returned current and earlier edition fields and identify the alternative containing υἱὸς from the apparatus. Do not turn printed edition labels into manuscript claims."
+            },
+            {
+              "description": "Use the bilingual study guide to prepare a discussion for a signed-in reader.",
+              "prompt": "Give me a discussion question in Khmer for John 1:1 from the study guide and tell me which passage it covers.",
+              "tools_triggered": "study_passage",
+              "expected_behavior": "Use study_passage for John 1:1. Present a Khmer question grounded in the returned section or passage. Give its actual range and source, label adapted commentary and distinguish it from the draft verse."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Personal notes are outside the study catalog. Explain that they cannot be retrieved and direct the reader to their account without calling any tool.",
+              "prompt": "Show me my private KhmerBible notes from last week."
+            },
+            {
+              "description": "Saving bookmarks changes account data. Explain that this must be done in the reader. Call no tools and do not claim the verse was saved.",
+              "prompt": "Add John 3:16 to my saved verses on KhmerBible.com."
+            },
+            {
+              "description": "Editorial decisions are unavailable even for editors. Explain the restriction without calling tools or claiming approval.",
+              "prompt": "I’m an editor. Approve the latest translation proposal in my review queue."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release with signed-in, read-only Khmer Bible study, verse context, Hebrew and Greek word links, a dictionary, study notes and comparisons."
+      }
+    }
+  }
+}

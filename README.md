@@ -40,7 +40,7 @@ UBS parallels use passage references only. The database follows its own verse nu
 
 In the reader, select a verse and press **សួរ**. Search the existing notes in Khmer or English. Search within the current book or select the book and chapter control to change books. The home page opens John to preserve earlier links. Use links such as [Romans 8](https://khmerbible.com/ROM#8:1) and [Revelation 22](https://khmerbible.com/REV#22:1). Search and questions stay in the browser. Related notes may leave a question unresolved.
 
-In an MCP client, add a Streamable HTTP server at `https://khmerbible.com/mcp`. This endpoint accepts MCP POST requests, so visiting it directly in a browser does not start a chat. No sign-in or payment is required by the server. The client supplies its own model and may have its own fees and privacy terms. Avoid sending personal or sensitive details.
+In an MCP client, add a Streamable HTTP server at `https://khmerbible.com/mcp`. This endpoint accepts MCP POST requests, so visiting it directly in a browser does not start a chat. All remote clients must sign in with a KhmerBible.com account through OAuth. Use a client supporting dynamic registration and PKCE. Existing anonymous clients must reconnect. Access is free and read-only for every role. See the [ChatGPT plugin and approval guide](chatgpt/README.md). The client supplies its own model and may have its own fees and privacy terms. Avoid sending personal or sensitive details.
 
 Include the book name or code with a reference, such as Luke 2:11 or 1CO.13.4. Bare references default to John. The optional book argument on search_study selects one book. Try *Does chosen mean anointed in John 1:34?* Start with `ask_translation`, compare the printed readings in `compare_readings`, then look at the Greek position in `study_word` and the related verse 1:41. Cite the relevant bilingual record and distinguish it from interpretation. Never invent a translator's reason. Try the `study_with_evidence` prompt if supported.
 
@@ -86,7 +86,7 @@ npm test
 npm start
 ```
 
-Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
+Open http://127.0.0.1:8080/ for the reader. Without an accounts database the HTTP MCP endpoint returns 503. For local OAuth testing use the three-site development server below. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
 Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 38 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 39 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v6 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Before a release, `npm run compress` writes a tightly packed copy beside each page, which makes pages smaller on the wire and startup faster. Use /healthz for readiness. The reader alone needs no database, account system or embedding service.
 
