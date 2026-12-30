@@ -213,7 +213,7 @@ addEventListener('pagehide',()=>{try{sessionStorage.setItem('jn8.place',JSON.str
 // Whole-Bible text loads once, when a search first needs it, and is searched
 // here in the browser. Queries are never sent or stored.
 const verses=createSearch()
-let library,lastSearch='',scopeBook=book.book
+let library,lastSearch='',scope='book',scopeBook=book.book
 async function keyed(list){
  let start=performance.now()
  for(const e of list){
@@ -242,34 +242,40 @@ let ownWords
 const vocabulary=()=>library?.words||(ready?ownWords??=new Set(Object.values(rows).flatMap(v=>v.wordLinks.map(([a,b])=>verses.searchKey(v.km.slice(a,b))))):undefined)
 const inScope=(scope,code)=>scope==='all'||(scope==='ot'?oldTestament.includes(code):scope==='nt'?!oldTestament.includes(code):code===scopeBook)
 function find(){
- const p=modal('ស្វែងរក'),q=el('input'),box=el('div'),scopes=el('div',undefined,'segments scopes')
- const saved=prefs('scope');let scope=['all','ot','nt','book'].includes(saved)?saved:'all',drawn=0
- box.id='results';scopeBook=book.book
- q.type='search';q.id='query';q.dir='auto';q.maxLength=120;q.placeholder='ពាក្យ ឬខ · យ៉ូហាន ៣:១៦';q.ariaLabel='ស្វែងរក';q.autocomplete='off';q.value=lastSearch
+ const p=modal('ស្វែងរក'),q=el('input'),box=el('div'),head=el('div',undefined,'searchBar'),scopes=el('div',undefined,'scopes')
+ let drawn=0
+ // A new search starts in the open book. Reopening one keeps where it looked.
+ if(!lastSearch){scope='book';scopeBook=book.book}
+ box.id='results'
+ // A search type would take the first Escape to clear itself.
+ q.type='text';q.role='searchbox';q.spellcheck=false;q.id='query';q.dir='auto';q.maxLength=120;q.ariaLabel='ស្វែងរក';q.autocomplete='off';q.enterKeyHint='search';q.value=lastSearch
+ const close=btn('',dismiss,'','back'),clear=btn('',()=>{q.value='';q.focus();results()},'','x')
+ close.ariaLabel='បិទ';clear.ariaLabel='លុបពាក្យស្វែងរក'
+ head.append(close,q,clear)
  scopes.role='group';scopes.ariaLabel='ស្វែងរកក្នុង'
- const pick=value=>{scope=value;prefs('scope',value);paintScope();results()}
- for(const [value,label,name] of [['all','ទាំងអស់','ព្រះគម្ពីរទាំងមូល'],['ot','សញ្ញាចាស់'],['nt','សញ្ញាថ្មី']]){
-  const b=btn(label,()=>pick(value));b.dataset.scope=value;if(name)b.ariaLabel=name;scopes.append(b)
- }
- // The first option only names the control, so any book can be chosen.
- const picker=el('select'),field=el('label',undefined,'bookScope'),name=el('span')
- picker.ariaLabel='ស្វែងរកក្នុងកណ្ឌមួយ'
- picker.add(Object.assign(new Option('តាមកណ្ឌ',''),{disabled:true,hidden:true}))
+ const pick=value=>{scope=value;paintScope();results()}
+ const tab=(value,label)=>{const b=btn(label,()=>pick(value));b.dataset.scope=value;return b}
+ // The name searches that book. The arrow beside it, or the whole tab once it
+ // is in use, opens the list of books.
+ const field=el('div',undefined,'bookScope'),name=tab('book'),picker=el('select')
+ picker.ariaLabel='ជ្រើសរើសកណ្ឌ'
  for(const [label,list] of [['សញ្ញាចាស់',codes.filter(c=>oldTestament.includes(c))],['សញ្ញាថ្មី',codes.filter(c=>!oldTestament.includes(c))]]){
   const group=document.createElement('optgroup');group.label=label
   for(const code of list)group.append(new Option(book.catalog[code].title,code))
   picker.append(group)
  }
  picker.onchange=()=>{scopeBook=picker.value;pick('book')}
- field.append(name,icon('down'),picker);scopes.append(field)
+ field.append(name,icon('down'),picker)
+ const everything=tab('all','ទាំងអស់');everything.ariaLabel='ព្រះគម្ពីរទាំងមូល'
+ scopes.append(field,tab('ot','សញ្ញាចាស់'),tab('nt','សញ្ញាថ្មី'),everything)
  function paintScope(){
   for(const b of scopes.querySelectorAll('button'))on(b,b.dataset.scope===scope)
-  picker.value=scope==='book'?scopeBook:''
-  name.textContent=scope==='book'?book.catalog[scopeBook].title:'តាមកណ្ឌ'
-  field.dataset.on=scope==='book'
+  const title=book.catalog[scopeBook].title
+  picker.value=scopeBook;name.textContent=title;field.dataset.on=scope==='book'
+  q.placeholder='ស្វែងរកក្នុង'+{book:' '+title,ot:'សញ្ញាចាស់',nt:'សញ្ញាថ្មី',all:'ព្រះគម្ពីរ'}[scope]
  }
  paintScope()
- p.append(q,scopes,box);q.focus();q.select()
+ p.append(head,scopes,box);q.focus();q.select()
  function open(code,ref,i,view='notes'){
   if(code===book.book){dismiss();go(ref,view,i)}
   // Left open on this page, the results are still here on the way back.
@@ -282,7 +288,8 @@ function find(){
   const b=btn('',()=>open(code,ref,i??(code===book.book?rows[ref].focus:undefined),view),'result')
   b.append(el('b',book.catalog[code].title+' '+num(ref)),body);return b
  }
- function list(groups,status){
+ const widen=()=>scope==='all'?undefined:btn('ស្វែងរកក្នុងព្រះគម្ពីរទាំងមូល',()=>{pick('all');q.focus()},'wider','search')
+ function list(groups,status,wider){
   const flat=groups.flatMap(g=>g.hits.map((e,i)=>[e,g,i])),shown=[]
   const total=flat.length
   box.append(Object.assign(el('div',status||'រកឃើញ '+num(total)+' ខ','mini'),{role:'status'}))
@@ -296,11 +303,13 @@ function find(){
     box.append(verse(e,g.marks,e.word,e.word?'word':undefined))
    }
    if(i<total)box.append(more)
+   else if(wider)box.append(wider)
   }
   add()
  }
  function results(){
-  const value=lastSearch=q.value,target=study.target(value),run=++drawn
+  const value=lastSearch=q.value;clear.hidden=!value
+  const target=study.target(value),run=++drawn
   const term=target?.ref||normalize(value).replace(/[៖.]/,':')
   const keep=box.scrollTop
   box.replaceChildren();box.scrollTop=0
@@ -312,7 +321,8 @@ function find(){
   }
   if(!term){
    if(scope!=='book'||scopeBook!==book.book)wholeBible().catch(()=>{})
-   box.append(dictionaryLink('',dictionaryTitle),el('p','ខសម្រាប់សិក្សា','minor'))
+   const words=dictionaryLink('',dictionaryTitle);words.prepend(icon('dictionary'))
+   box.append(el('p','វាយពាក្យ ឬខគម្ពីរ ដូចជា យ៉ូហាន ៣:១៦','mini'),words,el('p','ខសម្រាប់សិក្សា','minor'))
    for(let r of isHebrew?['1:1','1:16','2:12','3:9','4:17']:['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}))
    return
   }
@@ -337,8 +347,7 @@ function find(){
   const own=scope==='book'&&scopeBook===book.book
   const loaded=library?.list,entries=own?thisBook():(loaded||thisBook()).filter(e=>inScope(scope,e.code))
   if(own||loaded){
-   list(verses.search(entries,value,vocabulary()))
-   if(scope!=='all'&&!box.querySelector('.result'))box.append(btn('ស្វែងរកក្នុងព្រះគម្ពីរទាំងមូល',()=>{pick('all');q.focus()},'quiet'))
+   list(verses.search(entries,value,vocabulary()),undefined,widen())
    return
   }
   // Show this book at once while the others arrive.

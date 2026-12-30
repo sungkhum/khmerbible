@@ -7,6 +7,8 @@
 html,body{height:100%;overflow:clip;overscroll-behavior:none}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 K,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
+/* Leave room for the marks under stacked Khmer letters. */
+input::placeholder{overflow:visible}
 button,.bar i{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button{cursor:pointer;background:none;border:0;padding:6px 10px;min-height:38px;border-radius:9px;line-height:1.6;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button[aria-pressed=true]{background:var(--wash);color:var(--blue)}
@@ -182,19 +184,38 @@ dialog>.bar{padding:0 22px;border-bottom:1px solid var(--line)}
 :is(.chapters,.verses) button[aria-pressed=true]{background:var(--blue);color:var(--paper)}
 input,textarea{border:1px solid var(--line);padding:10px 13px;border-radius:10px;background:var(--surface);width:100%;margin-bottom:9px;outline-color:var(--blue)}
 #panel{overflow-wrap:anywhere}
-/* Four places to search: everything, a testament, or any one book. */
-.scopes{flex:none;margin:0 0 10px}
-.scopes button,.bookScope{min-width:0;font-size:14px;padding-inline:8px}
-.bookScope{position:relative;flex:1.8 1 0;display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:9px;font-weight:600;color:var(--muted);line-height:1.6}
-.bookScope span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bookScope svg{width:14px;height:14px;flex:none}
-.bookScope select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
-.bookScope[data-on=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 5px #14285020}
-.bookScope:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+/* Search. The field is the dialog's header and the places to look sit on its
+   lower edge. */
+#modal:has(#query)>.bar{display:none}
+#panel:has(#query){height:min(600px,72dvh);max-height:none;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.searchBar{flex:none;display:flex;align-items:center;gap:2px;padding:8px 10px 0}
+.searchBar button{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;color:var(--muted)}
+.searchBar button[hidden]{display:block;visibility:hidden}
+#query{flex:1;min-width:0;height:48px;margin:0;padding:0 4px;border:0;border-radius:0;background:none;outline:none;font-size:18px;line-height:48px;caret-color:var(--active)}
+#query::placeholder{color:var(--muted);opacity:1}
+.scopes{flex:none;display:flex;gap:22px;padding:0 24px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.scopes button{flex:none;min-height:44px;padding:4px 0;border-radius:0;font-size:15px;font-weight:600;color:var(--muted);white-space:nowrap}
+.scopes>button[aria-pressed=true],.bookScope[data-on=true]{color:var(--blue);box-shadow:inset 0 -3px 0 var(--active)}
+.bookScope{flex:none;position:relative;display:flex;align-items:center;gap:5px;color:var(--muted)}
+.scopes button[aria-pressed=true]{background:none}
+.bookScope button,.bookScope button[aria-pressed=true]{color:inherit}
+.bookScope svg{width:15px;height:15px;flex:none}
+.bookScope select{position:absolute;inset:0 -10px 0 auto;width:34px;height:100%;margin:0;opacity:0;cursor:pointer;font-size:16px}
+.bookScope[data-on=true] select{inset:0;width:100%}
+.scopes button:focus-visible{outline-offset:-3px}
+.bookScope:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:-3px}
+#results{flex:1;padding:14px 24px calc(24px + env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#results .guideButton{padding:10px 0;margin:4px 0 10px;background:none;border-radius:0}
+#results .wider{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:52px;margin-top:4px;padding:8px 4px;border-top:1px solid var(--line);border-radius:0;color:var(--blue);font-size:15px;font-weight:600;text-align:start}
+#results .wider svg{width:18px;height:18px;flex:none}
+@media(max-width:600px){
+ #modal:has(#query){width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}
+ #panel:has(#query){height:100%;padding-top:env(safe-area-inset-top)}
+ .searchBar{padding-inline:4px}
+ .scopes{gap:20px;padding-inline:18px}
+ #results{padding-inline:18px}
+}
 #results h3{margin:18px 0 6px;font-size:15px}
-#panel:has(#query){height:min(560px,65dvh);display:flex;flex-direction:column;overflow:hidden}
-#query{flex:none;margin-bottom:10px}
-#results{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #panel h3{margin-top:15px}#panel h3:first-child{margin-top:0}#panel .passage{margin:12px 0}
 #toast{position:fixed;bottom:calc(28px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:14px;padding:10px 18px;z-index:20;pointer-events:none;opacity:0;box-shadow:0 4px 20px #10234520;white-space:nowrap}
 #toast.visible{opacity:1}
@@ -341,10 +362,6 @@ body[aria-busy] [inert]{cursor:progress}
  #tabs{gap:2px}
  #panel{padding:16px}
  .browser{padding-inline:15px}
- .scopes{flex-wrap:wrap}.scopes button{flex:1 0 auto}.bookScope{flex:1 0 100%;font-size:15px}
- /* Keep the results above the keyboard. */
- #modal:has(#query){margin-top:calc(10px + env(safe-area-inset-top))}
- #panel:has(#query){height:min(600px,72dvh);max-height:none}
  .books button{gap:6px;padding-inline:8px}
  nav{padding-inline:6px}
  nav .bar{gap:0}

@@ -27,8 +27,15 @@ async function check(browser,width,colorScheme){
  assert(!requests.some(r=>/verses\.json|search\.js/.test(r)),'the whole text waits until it is needed')
  await page.click('#search')
  const query=page.locator('#query'),top=(await query.boundingBox()).y
- await query.fill('ស្រឡាញ់');await settled()
- const all=await total();assert(all>200,'whole Bible: '+all)
+ // It starts in the open book, which needs no download.
+ assert.equal(await page.locator('.bookScope button').textContent(),'យ៉ូហាន')
+ assert.equal(await page.locator('.scopes [aria-pressed=true]').getAttribute('data-scope'),'book')
+ assert.match(await query.getAttribute('placeholder'),/យ៉ូហាន$/)
+ await query.fill('ស្រឡាញ់')
+ const here=await total();assert(here>0);assert((await books()).every(c=>c==='JHN'))
+ assert(!requests.some(r=>/verses\.json|search\.js/.test(r)))
+ await page.click('[data-scope=all]');await settled()
+ const all=await total();assert(all>here);assert(all>200,'whole Bible: '+all)
  assert.equal((await query.boundingBox()).y,top)
 
  await page.click('[data-scope=ot]')
@@ -39,20 +46,20 @@ async function check(browser,width,colorScheme){
  await page.selectOption('.bookScope select','2TH')
  const one=await total();assert(one>0&&one<fresh);assert((await books()).every(c=>c==='2TH'))
  assert.equal(await page.locator('.bookScope').getAttribute('data-on'),'true')
- assert.equal(await page.locator('.scopes [aria-pressed=true]').count(),0)
+ assert.equal(await page.locator('.scopes [aria-pressed=true]').count(),1)
  // The chosen book's full name shows, and nothing runs off the screen.
  const fit=await page.locator('.bookScope').evaluate(n=>({
-  name:n.querySelector('span').textContent,cut:n.querySelector('span').scrollWidth>n.querySelector('span').clientWidth+1,
+  name:n.querySelector('button').textContent,cut:n.getBoundingClientRect().right>innerWidth,
   height:n.getBoundingClientRect().height,over:document.querySelector('#panel').scrollWidth>document.querySelector('#panel').clientWidth}))
  assert.equal(fit.name,'២ ថេស្សាឡូនិក');assert(!fit.cut&&!fit.over,JSON.stringify(fit));assert(fit.height>=38)
- const cut=await page.evaluate(()=>{const n=document.querySelector('.bookScope span'),old=n.textContent
-  const bad=Object.values(book.catalog).map(b=>b.title).filter(t=>{n.textContent=t;return n.scrollWidth>n.clientWidth+1});n.textContent=old;return bad})
+ const cut=await page.evaluate(()=>{const n=document.querySelector('.bookScope button'),old=n.textContent
+  const bad=Object.values(book.catalog).map(b=>b.title).filter(t=>{n.textContent=t;return n.parentNode.getBoundingClientRect().right>innerWidth});n.textContent=old;return bad})
  assert.deepEqual(cut,[],'every book name fits')
 
  // Nothing in this book offers the whole Bible.
  await query.fill('កំលាំង')
  assert.equal(await total(),0)
- await page.click('#results .quiet')
+ await page.click('#results .wider')
  assert.equal(await page.locator('[data-scope=all]').getAttribute('aria-pressed'),'true')
  assert(await total()>50,'an older spelling finds the current one')
  assert.equal(await page.locator('#results mark').first().textContent(),'កម្លាំង')
@@ -72,11 +79,24 @@ async function check(browser,width,colorScheme){
  await ready()
  const ref=label.match(/[០-៩]+:[០-៩]+$/)[0].replace(/[០-៩]/g,d=>d.charCodeAt(0)-6112)
  assert.equal(await page.evaluate(()=>current),ref)
- // The scope is remembered. The words that were typed are not stored.
- // Offline pages run in separate processes, so storage can arrive a moment late.
- await page.waitForFunction(()=>localStorage.getItem('jn8.scope')==='"ot"')
+ // There, a new search starts in that book. The words typed are not stored.
  await page.click('#search')
- assert.equal(await page.locator('[data-scope=ot]').getAttribute('aria-pressed'),'true')
+ assert.equal(await page.locator('.scopes [aria-pressed=true]').getAttribute('data-scope'),'book')
+ assert.equal(await page.locator('.bookScope button').textContent(),await page.evaluate(()=>book.title))
+ // Reopening on the same page keeps the words and the place searched.
+ await query.fill('ព្រះ');await page.click('[data-scope=nt]');await query.focus();await page.keyboard.press('Escape')
+ assert.equal(await page.locator('#modal').getAttribute('open'),null,'one Escape closes it')
+ await page.click('#search')
+ assert.equal(await query.inputValue(),'ព្រះ')
+ assert.equal(await page.locator('[data-scope=nt]').getAttribute('aria-pressed'),'true')
+ // The name returns to the book, then the whole tab opens the list.
+ await page.locator('.bookScope button').click();assert((await books()).every(c=>c===code))
+ const covers=await page.locator('.bookScope').evaluate(n=>{const r=n.getBoundingClientRect();return document.elementFromPoint(r.left+4,r.top+r.height/2).tagName})
+ assert.equal(covers,'SELECT')
+ await page.click('.searchBar button:last-child');assert.equal(await query.inputValue(),'')
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'query')
+ const panel=await page.locator('#modal').boundingBox()
+ if(width<600)assert.deepEqual([panel.x,panel.y,panel.width,panel.height],[0,0,width,700],'phones use the whole screen')
  assert(!(await page.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage}]))).includes('ស្រឡាញ់'))
  assert(!requests.some(r=>decodeURIComponent(r).includes('ស្រឡាញ់')),'no search leaves the browser')
  // Greek and Hebrew lead to the dictionary, which runs the same search.
@@ -93,7 +113,7 @@ async function unavailable(browser){
  page.setDefaultTimeout(15000)
  await page.route('**/verses.json*',r=>blocked?r.abort():r.continue())
  await page.goto(url('JHN'));await page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'))
- await page.click('#search');await page.fill('#query','ស្រឡាញ់')
+ await page.click('#search');await page.fill('#query','ស្រឡាញ់');await page.click('[data-scope=all]')
  const again=page.locator('#results .mini .quiet');await again.waitFor()
  const near=await page.locator('#results .result').count();assert(near>0)
  blocked=false;await again.click()
