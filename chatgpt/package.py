@@ -78,8 +78,13 @@ def build():
     name = "khmerbible-review.zip" if args.verified_demo else "khmerbible-draft.zip"
     output = ROOT / name
     files = {"plugin.json": json.dumps(manifest, ensure_ascii=False, indent=2).encode(),
-             "mcp.json": (source / "mcp.json").read_bytes(),
-             "assets/icon.png": (ROOT.parent / "brand/icons/icon-512.png").read_bytes()}
+             "mcp.json": (source / "mcp.json").read_bytes()}
+    icons = {"logo": 512, "logoDark": 512, "composerIcon": 192, "composerIconDark": 192}
+    for field, size in icons.items():
+        path = listing[field]
+        check(path.startswith("./assets/") and Path(path).parent == Path("assets")
+              and path.endswith(".png"), "Invalid path for " + field)
+        files[path.removeprefix("./")] = (ROOT.parent / f"brand/icons/icon-{size}.png").read_bytes()
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for filename, data in files.items():
             archive.writestr(filename, data)
@@ -98,10 +103,11 @@ def build():
             cases = saved["review"]["test_cases"][group]
             keys = ["description", "prompt"] + (["tools_triggered", "expected_behavior"] if group == "positive" else [])
             check(len(cases) == count and all(c[k].strip() for c in cases for k in keys), group)
-        for key in ("logo", "composerIcon"):
+        for key, size in icons.items():
             icon = archive.read(fields[key].removeprefix("./"))
             check(icon.startswith(b"\x89PNG\r\n\x1a\n") and len(icon) <= 5 * 1024 * 1024, key)
-            check(struct.unpack(">II", icon[16:24]) == (512, 512), "Check icon size")
+            check(struct.unpack(">II", icon[16:24]) == (size, size), "Check icon size")
+            check(icon == (ROOT.parent / f"brand/icons/icon-{size}.png").read_bytes(), "Check blue mark for " + key)
     print(output)
     if not args.verified_demo:
         print("Draft only. The service and listing pages are live. A verified ChatGPT recording is still required.")

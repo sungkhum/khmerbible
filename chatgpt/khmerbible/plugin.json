@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "khmerbible",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Read Khmer Bible passages and explore their Hebrew and Greek sources with KhmerBible.com.",
   "author": {"name": "Lectio"},
   "homepage": "https://khmerbible.com/",
@@ -17,8 +17,10 @@
         "privacyPolicyURL": "https://khmerbible.com/privacy",
         "termsOfServiceURL": "https://khmerbible.com/terms",
         "longDescription": "Ask questions in Khmer or English about the Khmer Bible. Read a verse in context, follow links between Khmer phrases and Hebrew or Greek words, compare readings, and look up dictionary entries and study notes. The current library covers the New Testament and 11 Old Testament books. Edition 8 is an AI-assisted draft awaiting human review.\n\nSign in with a free KhmerBible.com account. All account types have the same read-only access. The plugin cannot access your personal notes, saved verses or review activity, or make changes. Send only the question or passage you need to study.\n\nThe Khmer text adapts Khmer ULB 12.1 under CC BY-SA 4.0. See KhmerBible.com for source credits and licensing.",
-        "logo": "./assets/icon.png",
+        "logo": "./assets/logo.png",
+        "logoDark": "./assets/logo-dark.png",
         "composerIcon": "./assets/icon.png",
+        "composerIconDark": "./assets/icon-dark.png",
         "defaultPrompt": [
           "សូមបង្ហាញខគម្ពីរយ៉ូហាន ៣:១៦ ព្រមទាំងខមុន និងខបន្ទាប់។",
           "What does the first Hebrew word in Genesis 1:1 mean in this Khmer draft?",

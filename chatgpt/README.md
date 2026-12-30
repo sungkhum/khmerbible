@@ -2,7 +2,7 @@
 
 Lectio • Education & Research • Free for all signed-in Khmer Bible users • All available countries
 
-**Draft for review by Lectio.** The directory subtitle is “Study the Bible in Khmer”. The [listing and cases](khmerbible/plugin.json) and [OAuth configuration](khmerbible/mcp.json) use OpenAI's [plugin submission process](https://developers.openai.com/plugins/deploy/submission). The ZIP contains just these manifests and the existing blue Bible icon. The website and its database run separately. No credentials belong in these files.
+**Draft for review by Lectio.** The directory subtitle is “Study the Bible in Khmer”. The [listing and cases](khmerbible/plugin.json) and [OAuth configuration](khmerbible/mcp.json) use OpenAI's [plugin submission process](https://developers.openai.com/plugins/deploy/submission). The ZIP includes the existing blue Bible mark for both light and dark themes. Check the listing logo and the smaller prompt icon in both themes before recording. The website and its database run separately. No credentials belong in these files.
 
 ## 1. Confirm the pages and access
 
