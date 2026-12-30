@@ -464,8 +464,9 @@ function themePicker(p){
   const b=btn(label,event=>setTheme(name,event));b.dataset.name=name
   b.prepend(themeMark(name));colors.append(b)
  }
- for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){
-  const b=btn(label,event=>setLighting(value,event));b.dataset.dark=value;light.append(b)
+ // Sun, moon and this device, each beside its name.
+ for(const [label,value,sign] of [['ភ្លឺ',false,'sun'],['ងងឹត',true,'moon'],['តាមឧបករណ៍',null,matchMedia('(max-width:820px)').matches?'phone':'monitor']]){
+  const b=btn(label,event=>setLighting(value,event),undefined,sign);b.dataset.dark=value;light.append(b)
  }
  p.append(colors,light);themeControls()
 }

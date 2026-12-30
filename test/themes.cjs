@@ -156,7 +156,7 @@ async function reveal(browser,width){
  await page.waitForFunction(()=>window.reveals[0]?.finished)
  const [animation]=await page.evaluate(()=>window.reveals)
  assert.match(animation.clip,new RegExp('^circle\\(.* at '+x+'px '+y+'px\\)$'))
- assert.equal(animation.duration,'0.22s')
+ assert.equal(animation.duration,'0.42s')
  assert.equal(animation.old,'none')
  await expect(page,'sunrise',false)
  assert.equal(await verse(),before)
@@ -179,7 +179,7 @@ async function reveal(browser,width){
  await page.waitForFunction(()=>window.reveals[2]?.finished)
  const closing=(await page.evaluate(()=>window.reveals))[2]
  assert.match(closing.old,new RegExp('^circle\\([1-9]\\d*px at '+lx+'px '+ly+'px\\)$'))
- assert.deepEqual([closing.clip,closing.closing],['none','0.22s'])
+ assert.deepEqual([closing.clip,closing.closing],['none','0.42s'])
  await expect(page,'sunrise',false)
  assert.equal(await page.evaluate(()=>document.documentElement.className.includes('theme-')),false)
  await page.emulateMedia({reducedMotion:'reduce'})

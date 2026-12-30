@@ -11,6 +11,7 @@ each('a[data-review]',a=>{
  else a.hidden=true
 })
 document.getElementById('review').hidden=!review
+if(matchMedia('(max-width:820px)').matches)each('[data-dark=null]',b=>{b.dataset.i='phone'})
 fillIcons()
 // The header follows the page, and takes a ground once the top has gone.
 const bar=document.querySelector('header')

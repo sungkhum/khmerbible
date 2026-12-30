@@ -160,6 +160,8 @@ h3 svg{color:var(--blue);width:19px;height:19px;flex:none}
 .track input::-moz-range-thumb{box-sizing:border-box;width:28px;height:28px;border-radius:50%;border:2px solid var(--active);background:var(--surface);box-shadow:0 1px 5px #14285030}
 .track:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px;border-radius:9px}
 .segments button{flex:1 1 auto;white-space:nowrap;min-height:44px;padding:4px 6px;font-size:15px;font-weight:600;color:var(--muted)}
+.lighting button{display:flex;align-items:center;justify-content:center;gap:6px}
+.lighting button svg{flex:none;width:18px;height:18px}
 .segments button[aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 1px 5px #14285020}
 .pills{display:inline-flex;padding:3px;border-radius:9px;background:var(--wash);gap:2px}
 .pills button{padding:3px 9px;min-height:30px;border-radius:7px;font-size:13px;color:var(--muted);font-weight:550}

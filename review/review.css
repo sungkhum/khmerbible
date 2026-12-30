@@ -296,6 +296,8 @@ dialog{color:var(--ink)}
 .setting small{font-weight:600;font-size:13px}
 .segments{display:flex;align-items:center;gap:3px;padding:4px;border-radius:14px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line)}
 .segments button{flex:1;padding:4px 6px;font-size:15px;font-weight:600;color:var(--muted)}
+.lighting button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.lighting button svg{flex:none;width:18px;height:18px}
 .segments output{flex:1;text-align:center}
 .segments .more{font-size:24px}
 .themes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px -6px 0}

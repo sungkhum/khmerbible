@@ -333,6 +333,8 @@ footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:
 .themes button[aria-pressed=true] svg{outline:2px solid #fff;outline-offset:3px}
 .segments{display:flex;gap:3px;padding:4px;border-radius:16px;background:#ffffff1f}
 .segments button{min-width:44px;padding:4px 14px;border-radius:12px;color:#fff;font-size:15px;font-weight:600;white-space:nowrap}
+.segments button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding-inline:clamp(8px,2.6vw,14px)}
+.segments button svg{flex:none;width:18px;height:18px}
 .segments button[aria-pressed=true]{background:#fff;color:var(--deep)}
 .legal{display:grid;gap:8px;max-width:50em;font-size:15px;color:#ffffffe0}
 .legal p[lang=en]{font-size:14px;color:#ffffffd9}
