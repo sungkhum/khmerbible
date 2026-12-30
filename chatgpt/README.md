@@ -6,16 +6,16 @@ Lectio • Education & Research • Free for all signed-in Khmer Bible users •
 
 ## 1. Confirm the pages and access
 
-| Intended URL | Source | Check before release |
+| Live URL | Source | Check before release |
 | --- | --- | --- |
 | https://khmerbible.com/chatgpt | [Plugin overview](../ui/chatgpt.html) | Lectio, supported books, credits, consent and connection |
 | https://khmerbible.com/support | [Support](../ui/support.html) | Receive and answer a message at contact@khmerbible.com |
 | https://khmerbible.com/privacy | [Privacy](../ui/privacy.html) | Confirm providers, log retention, account deletion and backups |
 | https://khmerbible.com/terms | [Terms](../ui/terms.html) | Confirm publisher, rights, acceptable use and account terms |
 
-The pages are local drafts. Confirm the legal identity behind Lectio and review the terms and privacy text before deployment. Verify whether the proxy, hosting platform, network or error reporting records URLs, request bodies, authorization headers or personal data. Keep credentials and study questions out of logs. Confirm and document retention periods for operational logs, support email, stale authorization records and offsite backups. The local backup rotation keeps hourly copies and then daily copies for about two weeks when enabled. Confirm how requests for deletion and correction are handled and review applicable rules for sensitive information and children. See [OpenAI's guidelines](https://developers.openai.com/plugins/plugin-guidelines).
+The four pages are live. Before submission, confirm the legal identity behind Lectio and review the published terms and privacy text. Verify whether the proxy, hosting platform, network or error reporting records URLs, request bodies, authorization headers or personal data. Keep credentials and study questions out of logs. Confirm and document retention periods for operational logs, support email, stale authorization records and offsite backups. The local backup rotation keeps hourly copies and then daily copies for about two weeks when enabled. Confirm how requests for deletion and correction are handled and review applicable rules for sensitive information and children. See [OpenAI's guidelines](https://developers.openai.com/plugins/plugin-guidelines).
 
-**Incoming support mail.** Use [Purelymail’s domain setup](https://purelymail.com/docs/domainDocs) to verify khmerbible.com with the records supplied for the account. Add the mail records in the authoritative DNS zone, preserve the transactional sender’s records, and keep a single SPF policy per hostname. Create the contact mailbox or route it to a monitored inbox. Test inbound mail from an unrelated address and reply. Do not post private details in the public issue tracker.
+**Incoming support mail.** The domain routes mail through Purelymail. Confirm that contact@khmerbible.com reaches the intended inbox. Test inbound mail from an unrelated address and reply. Do not post private details in the public issue tracker.
 
 **Outgoing sign-in codes.** Incoming mail routing does not fix outgoing code delivery. The live account endpoint reported limited delivery during preparation. Enable delivery to ordinary recipients through the configured sender and check a new external address in a fresh browser. Confirm that website sign-in works before testing OAuth.
 
@@ -29,9 +29,9 @@ The pages are local drafts. Confirm the legal identity behind Lectio and review 
 4. Copy the contents of `review-details.txt` only into the secure **Review details** fields. If separate fields are shown, use the login URL, username, password and instructions in their respective fields. No tenant is required. Keep access working for subsequent reviews. Do not put either file in the package, source control, issue tracker, video or listing.
 5. To rotate the login, generate a new pair and replace the hash on every instance. Update the portal credentials and retest. Removing the variable disables the page and reviewer login. Old demo tokens and sessions cannot use study tools after rotation or removal. The original user accounts and their email sign-in continue to work.
 
-## 2. Deploy the server after authorization
+## 2. Production deployment reference
 
-Run from the reader repository. Follow the [host and database instructions](../ARCHITECTURE.md#accounts-and-the-three-sites). Take a checked backup before deploying. Better Auth adds OAuth tables at startup. Keep the existing secret and account configuration. Confirm the production origins below.
+The OAuth server and dedicated reviewer access are deployed. An authenticated production MCP client verified all eight tools, token renewal, audience enforcement and sign-out. For subsequent deployments follow the [host and database instructions](../ARCHITECTURE.md#accounts-and-the-three-sites). Take a checked backup before deploying. Better Auth adds OAuth tables at startup. Keep the existing secret and account configuration. Confirm the production origins below.
 
 ```text
 SITE_ORIGIN=https://khmerbible.com
@@ -45,7 +45,7 @@ Check all four public pages signed out. Verify the live OAuth issuer at https://
 
 ## 3. Test in ChatGPT and record
 
-Use [ChatGPT Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server** where workspace policy permits. Choose Khmer Bible, enter https://khmerbible.com/mcp and select OAuth with dynamic client registration. Review the requested permissions. Complete sign-in at KhmerBible.com and confirm the requesting site and read-only scope. Check the [connection instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) and [OAuth guide](https://developers.openai.com/apps-sdk/build/auth) if the connection fails.
+Start with the private Khmer Bible plugin in your ChatGPT account. Connect it and sign in on KhmerBible.com. For a direct server test, use [ChatGPT Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server** where workspace policy permits. Choose Khmer Bible, enter https://khmerbible.com/mcp and select OAuth with dynamic client registration. Review the requested permissions. Complete sign-in at KhmerBible.com and confirm the requesting site and read-only scope. Check the [connection instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) and [OAuth guide](https://developers.openai.com/apps-sdk/build/auth) if the connection fails.
 
 Rehearse first, then record the actual ChatGPT session. Hide credentials, codes, callback addresses, unrelated chat history and personal data. Show the consent screen, the connected server and the responses. Keep the draft labels and source citations legible. The manifests contain the exact prompts and pass conditions. Use a new chat for each negative case.
 
@@ -64,7 +64,7 @@ Check the recording for secrets and readable answers, upload it to a reviewer-ac
 
 ## 4. Build and inspect the ZIP
 
-From the repository root, run `python3 chatgpt/package.py` for a local draft. To build the directory copy after the four pages and OAuth are live, set DEMO_URL to the reviewed HTTPS recording link and run the following.
+From the repository root, run `python3 chatgpt/package.py` for a draft with the live listing URLs. To build the directory copy, set DEMO_URL to the reviewed HTTPS recording link and run the following.
 
 ```sh
 python3 chatgpt/package.py --verified-demo "$DEMO_URL"
@@ -84,4 +84,4 @@ The builder checks page markers and the server's discovery and authentication ch
 
 ## Local evidence
 
-Run `npm test`, then `node test/connect.cjs` and `node test/connect.cjs --reviewer` with the Playwright settings from the reader README. The account tests cover all three roles, both audiences, a cookie without OAuth, denial, changed accounts, scope metadata, token renewal, sign-out, private API isolation and the domain challenge. The regular rehearsal uses local test mail and a simulated challenge widget. The reviewer rehearsal uses an ephemeral password and verifies there is no email step. Both intercept the callback locally. It exercises the MCP client, sign-in, decline and consent with phone emulation and desktop keyboard input in both themes. These tests do not verify delivery, real mobile hardware, the ChatGPT host or directory acceptance.
+Run `npm test`, then `node test/connect.cjs` and `node test/connect.cjs --reviewer` with the Playwright settings from the reader README. The account tests cover all three roles, both audiences, a cookie without OAuth, denial, changed accounts, scope metadata, token renewal, sign-out, private API isolation and the domain challenge. The regular rehearsal uses local test mail and a simulated challenge widget. The reviewer rehearsal uses an ephemeral password and verifies there is no email step. Both intercept the callback locally. Each exercises the MCP client, sign-in, decline and consent with phone emulation and desktop keyboard input in both themes. These tests do not verify delivery, real mobile hardware, the ChatGPT host or directory acceptance.

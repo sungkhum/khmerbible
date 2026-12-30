@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
 SITE = "https://khmerbible.com"
+AGENT = "KhmerBible-deployment/1"
 PAGES = {
     "websiteURL": ("/chatgpt", "Khmer Bible for ChatGPT"),
     "supportURL": ("/support", "mailto:contact@khmerbible.com"),
@@ -24,7 +25,7 @@ def check(ok, message):
 
 
 def get(path):
-    with urlopen(SITE + path, timeout=15) as reply:
+    with urlopen(Request(SITE + path, headers={"User-Agent": AGENT}), timeout=15) as reply:
         check(reply.url == SITE + path, "Unexpected redirect for " + path)
         return reply.read().decode()
 
@@ -43,7 +44,7 @@ def verify_live(auth):
     check("S256" in discovery["code_challenge_methods_supported"], "Check PKCE")
     for host in (SITE, "https://app.khmerbible.com"):
         request = Request(host + "/mcp", b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
-                          {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+                          {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": AGENT})
         try:
             with urlopen(request, timeout=15):
                 raise SystemExit("Anonymous MCP still responds on " + host)
@@ -68,11 +69,11 @@ def build():
     check(auth["baseScopes"] == auth["defaultScopes"] == ["study:read", "offline_access"], "Unexpected scopes")
     check(set(server) == {"url", "type", "extensions"} and "apps" not in app, "Check public package")
     check(args.verified_demo or not review.get("demo_recording_url"), "Supply the verified demo at build time")
+    check(all(listing[key] == SITE + path for key, (path, _) in PAGES.items()), "Check listing URLs")
     if args.verified_demo:
+        verify_live(auth)
         url = urlparse(args.verified_demo)
         check(url.scheme == "https" and url.hostname and not url.username and not url.password, "Use a public HTTPS recording")
-        verify_live(auth)
-        listing.update({key: SITE + path for key, (path, _) in PAGES.items()})
         review["demo_recording_url"] = args.verified_demo
     name = "khmerbible-review.zip" if args.verified_demo else "khmerbible-draft.zip"
     output = ROOT / name
@@ -103,7 +104,7 @@ def build():
             check(struct.unpack(">II", icon[16:24]) == (512, 512), "Check icon size")
     print(output)
     if not args.verified_demo:
-        print("Draft only. Four live listing URLs and a verified ChatGPT recording remain outstanding.")
+        print("Draft only. The service and listing pages are live. A verified ChatGPT recording is still required.")
 
 
 if __name__ == "__main__":
