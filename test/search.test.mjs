@@ -34,7 +34,7 @@ test('phrases, separate words and run-together words come in that order',()=>{
  for(const query of ['ជំនឿ សង្ឃឹម ស្រឡាញ់','ស្រឡាញ់ ជំនឿ សង្ឃឹម'])assert(refs(find(query)[0]).includes('1CO 13:13'))
  assert.equal(refs(find('យេស៊ូវយំ')[0])[0],'JHN 11:33')
  assert.deepEqual(refs(find('ត្រីធំលេបយ៉ូណាស')[0]),['JON 2:1'])
- assert.equal(refs(find('បង្កើតមេឃនិងផែនដី')[0])[0],'GEN 1:1')
+ assert.equal(refs(find('បង្កើតផ្ទៃមេឃនិងផែនដី')[0])[0],'GEN 1:1')
  // No verse is listed twice.
  for(const query of ['សេចក្ដីស្រឡាញ់','កុំខ្លាច']){const list=find(query).flatMap(refs);assert.equal(new Set(list).size,list.length)}
 })

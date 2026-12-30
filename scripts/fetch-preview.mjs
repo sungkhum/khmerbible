@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const codes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV RUT GEN EXO JOL OBA JON NAM HAB ZEP HAG MAL'.split(' ')
-const expected='cbe2f3ae0348a0c906b8dc9c3b1664e28b0467d178c434483f7b25e04bc9fc8d'
+const expected='7136ebb5068baf09250c1dd2005d612dba6bdb620422b94f967a1a20a54d45c4'
 const books=new Map()
 for(const code of codes){
   const response=await fetch('https://khmerbible.com/'+code,{redirect:'error',signal:AbortSignal.timeout(30000)})
@@ -16,7 +16,7 @@ for(const code of codes){
   books.set(code,JSON.stringify(book)+'\n')
 }
 if(hash([...books.values()].map(hash).join(''))!==expected)throw Error('Edition has changed. Confirm the intended snapshot before updating.')
-const expectedDictionary='fcd59f47f21d68213319b52a7153353ea501f5eee72dc35fd4eed298f2be842e'
+const expectedDictionary='a0eb0d461eea3b702f082bd62a6fb56481d659b2cf28cd0498fafeb4fce9d24e'
 const response=await fetch('https://khmerbible.com/dictionary',{redirect:'error',signal:AbortSignal.timeout(30000)})
 if(!response.ok)throw Error('Dictionary unavailable '+response.status)
 const json=(await response.text()).split('const dictionaryData=')[1]?.split(';\n')[0]

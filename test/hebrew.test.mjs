@@ -119,6 +119,11 @@ test('Genesis includes the full draft and preserves Hebrew numbering and study l
     words+=row.g.length
   }
   assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar],[1533,250,20612,19022,2793])
+  for(const [ref,position] of [['1:1',5],['2:1',2],['2:4',3],['2:4',11]]){
+    assert.deepEqual(study.aligned(book.rows[ref],position),['ផ្ទៃមេឃ'])
+  }
+  assert.deepEqual(study.aligned(book.rows['1:8'],3),['លំហ'])
+  assert.deepEqual(study.aligned(book.rows['1:8'],4),['មេឃ'])
   assert.equal(study.explain('42:13').grammar.some(x=>x.marker==='ដប់ពីរ'),true)
   assert.match(study.explain('36:39').related[0].source,/1Chr\.xml#L/)
 })
