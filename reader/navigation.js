@@ -194,11 +194,22 @@ function searchRows(){
  if(!searchIndex)searchIndex=Object.entries(rows).map(([r,v])=>[r,normalize(v.km),normalize((v.g||[]).map(w=>w[0]).join(' ')),normalize((v.g||[]).map(w=>w[2]).join(' '))])
  return searchIndex
 }
+const dictionaryURL=location.protocol==='file:'?'dictionary.html':'/dictionary'
 function dictionaryLink(id,label){
  const a=el('a',label,'guideButton')
- a.href=(location.protocol==='file:'?'dictionary.html':'/dictionary')+(id?'#'+encodeURIComponent(id).replace('%2F','/'):'')
+ a.href=dictionaryURL+(id?'#'+encodeURIComponent(id).replace('%2F','/'):'')
  return a
 }
+// In this tab, the dictionary reopens at the last word read there and its
+// Bible link leads back to this place.
+function lastWord(){
+ let word
+ try{word=sessionStorage.getItem('jn8.word')}catch{}
+ $('dictionary').href=dictionaryURL+(word?.startsWith('#')?word:'')
+}
+lastWord()
+addEventListener('pageshow',lastWord)
+addEventListener('pagehide',()=>{try{sessionStorage.setItem('jn8.place',JSON.stringify([book.book,location.hash,addr(current)]))}catch{}})
 function find(){
  let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
  box.id='results'

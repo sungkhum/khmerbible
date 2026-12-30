@@ -7,11 +7,9 @@ const button=(s,fn)=>{const b=node('button',s);b.onclick=fn;return b}
 const link=(s,u)=>{const a=node('a',s);a.href=u;return a}
 const hebrew=s=>Object.assign(node('bdi',s),{lang:'he',dir:'rtl'})
 const key=id=>'#'+encodeURIComponent(id).replace('%2F','/')
-const path=(code,ref,pos)=> (location.protocol==='file:'?code+'.html':'/'+(code==='JHN'?'':code))+'#'+ref+(pos?'/word/'+pos:'/guide')
-const phone=matchMedia('(max-width:740px)')
+const path=(code,ref,pos)=>bible(code,'#'+ref+(pos?'/word/'+pos:'/guide'))
+const phone=matchMedia('(max-width:820px)')
 let shown='',active
-const local=location.protocol==='file:'
-if(local)$('read').href='JHN.html'
 $('mode').onclick=()=>setLighting(!dark)
 function results(){
  const raw=query.value,group=filter.value
@@ -39,6 +37,13 @@ function results(){
   }
  }
  more()
+}
+// Its own icon leads to the word list, as the page is already open.
+$('words').onclick=e=>{
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
+ e.preventDefault()
+ if(phone.matches&&document.body.classList.contains('showEntry'))back()
+ else query.focus()
 }
 function back(){
  history.replaceState(null,'',location.pathname+location.search)

@@ -25,7 +25,9 @@ header,.actions,.bar,#foot,.row{display:flex;align-items:center;gap:8px}
 #home strong{font:700 17px/1.8 var(--face);white-space:nowrap}
 :root{--rail:68px}
 .spine{display:flex;flex-direction:column;align-items:center;gap:9px;width:var(--rail);background:var(--spine);color:white}
-.spine button,header button{height:44px;min-width:44px}
+#dictionary{display:inline-flex;align-items:center;justify-content:center;color:inherit;border-radius:9px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#dictionary svg{width:20px;height:20px}
+.spine button,header button,#dictionary{height:44px;min-width:44px}
 .spine button:focus-visible{outline-color:#fff}
 @media(min-width:821px){
  :root{--header:0px}
@@ -36,7 +38,7 @@ header,.actions,.bar,#foot,.row{display:flex;align-items:center;gap:8px}
  #home svg{width:64px;height:64px;flex:none}
  #home strong{display:none}
  #library{background:#ffffff24}
- header button:focus-visible{outline-color:white}
+ header :is(button,a):focus-visible{outline-color:white}
  .actions{display:contents}
  #theme{margin-top:auto}
  #about{margin-top:0}
@@ -45,7 +47,7 @@ header,.actions,.bar,#foot,.row{display:flex;align-items:center;gap:8px}
  .spine button:hover:not(:disabled){background:#ffffff25;color:white}
 }
 @media(min-width:821px) and (hover:hover) and (pointer:fine){
- header button:hover:not(:disabled){background:#ffffff25;color:white}
+ header :is(button,a):hover:not(:disabled){background:#ffffff25;color:white}
 }
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(395px,38vw,630px);height:calc(100dvh - var(--header));position:relative;overflow:clip}
 #reading,#detail,#panel{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
@@ -284,9 +286,10 @@ body[aria-busy] [inert]{cursor:progress}
  #home svg{height:32px;width:32px}
  #home strong{width:4.15em;text-align:left}
  #library{display:none}
- #search{margin-left:auto}
+ #dictionary{margin-left:auto}
  .actions{gap:0}
- .actions button,#search{color:var(--muted);padding:0;min-width:40px}
+ .actions button,#search,#dictionary{color:var(--muted);padding:0;min-width:40px}
+ header>:is(#search,#dictionary){margin-right:-5px}
  main{display:flex;flex-direction:column;height:calc(100dvh - var(--header) - var(--bar))}
  #reading{flex:1;min-height:0;scroll-padding-top:14px}
  nav{position:fixed;inset:auto 0 0;height:var(--bar);border:0;border-top:1px solid var(--line);padding:0 12px env(safe-area-inset-bottom);box-shadow:0 -4px 14px #0c245307}
@@ -339,7 +342,8 @@ body[aria-busy] [inert]{cursor:progress}
  :root{--pad:19px;--sidepad:13px}
  #home strong{font-size:15px}
  header{padding-inline:8px;gap:3px}
- .actions button,#search{min-width:36px}
+ .actions button,#search,#dictionary{min-width:36px}
+ header>:is(#search,#dictionary){margin-right:-3px}
  nav{padding-inline:4px}
  .bar button,nav .bar button,.bar .chapternav button{padding-inline:4px}
  .chapternav #prev,.chapternav #next{min-width:38px}

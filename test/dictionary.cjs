@@ -9,7 +9,7 @@ async function check(browser,width,colorScheme){
  const page=await browser.newPage({viewport:{width,height:mobile?780:835},isMobile:mobile,hasTouch:mobile,colorScheme,reducedMotion:mobile?'reduce':'no-preference'})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120))})
+ page.on('console',e=>{if(e.type()==='error'&&!e.location().url.startsWith('file:///favicon.ico'))errors.push(e.text().slice(0,120))})
  page.setDefaultTimeout(7000)
  try{
   const visible=sel=>page.locator(sel).first().waitFor({state:'visible'})
@@ -79,8 +79,56 @@ async function check(browser,width,colorScheme){
   assert.deepEqual(errors,[])
  }
 }
+// The dictionary shares the reader's rail and leads back to the same place.
+async function roundTrip(browser,width){
+ const mobile=width<821
+ const context=await browser.newContext({viewport:{width,height:mobile?640:835},isMobile:mobile,hasTouch:mobile}),page=await context.newPage(),errors=[]
+ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000)
+ const url=code=>origin?origin+(code==='JHN'?'/':'/'+code):pathToFileURL('bundle/'+code+'.html').href
+ const ready=()=>page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!document.body.hasAttribute('aria-busy'))
+ const box=s=>page.locator(s).first().boundingBox()
+ await page.goto(url('2TH')+'#1:3/read');await ready()
+ // Every header target keeps its size without overlapping the next one.
+ const tools=await page.evaluate(()=>[...document.querySelectorAll('header :is(a,button)')].map(n=>n.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left,r.right,r.top,r.bottom]))
+ for(const [i,[l,r,t,b]] of tools.entries()){
+  assert(r-l>=36&&b-t>=32&&l>=0&&r<=width,JSON.stringify(tools))
+  const next=tools[i+1];if(next)assert(mobile?next[0]>=r-.5:next[2]>=b-.5,JSON.stringify(tools))
+ }
+ const reader=await box('#dictionary')
+ await page.click('#dictionary');await page.locator('#results a').first().waitFor()
+ assert.equal(await page.locator('#words').getAttribute('aria-current'),'page')
+ if(!mobile)assert.deepEqual(await box('#words'),reader,'The rail icon stays put')
+ const back=page.locator('#place a')
+ assert.equal(await back.textContent(),'២ ថេស្សាឡូនិក ១:៣')
+ assert.equal(await back.getAttribute('href'),(origin?'/2TH':'2TH.html')+'#1:3/read')
+ const place=await back.boundingBox()
+ assert(place.height>=44&&place.x>=0&&place.x+place.width<=width&&place.y+place.height<=(mobile?640:835))
+ await page.fill('#query','ជំនឿ');await page.press('#query','Enter')
+ await page.locator('#entry section[lang=km]').waitFor()
+ assert(await back.isVisible())
+ if(mobile){await page.click('#words');assert(await page.locator('#query').isVisible());await page.locator('#results a').first().click()}
+ const word=new URL(page.url()).hash
+ await back.focus();await page.keyboard.press('Enter')
+ await page.waitForURL(/2TH(\.html)?#1:3\/read$/);await ready()
+ assert.equal(await page.getAttribute('#dictionary','href'),(origin?'/dictionary':'dictionary.html')+word)
+ // The book drawer leads to the dictionary too, at the last word read.
+ await page.click('#choose');await page.click('#navigator [data-action=dictionary]')
+ await page.locator('#entry h2').waitFor();assert.equal(new URL(page.url()).hash,word)
+ // Bad stored values fall back to the start.
+ for(const bad of ['{','["https://x","#1:1","x"]','["JHN","javascript:1","x"]']){
+  await page.evaluate(v=>{sessionStorage.setItem('jn8.place',v);returnPlace()},bad)
+  assert.equal(await back.getAttribute('href'),origin?'/':'JHN.html')
+ }
+ await page.click('#home');await ready();assert.match(page.url(),origin?/\d\/#/:/JHN\.html#/)
+ assert.deepEqual(errors,[])
+ await context.close()
+ console.log('Dictionary round trip passed',width)
+}
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
- try{for(const width of [320,390,1280])for(const theme of ['light','dark'])await check(browser,width,theme)}
+ try{
+  for(const width of [320,390,1280])for(const theme of ['light','dark'])await check(browser,width,theme)
+  await Promise.all([320,390,1280].map(width=>roundTrip(browser,width)))
+ }
  finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

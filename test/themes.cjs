@@ -180,8 +180,7 @@ async function noFlash(browser,path){
  const {seen,count,shift}=await page.evaluate(()=>({seen:[...new Set(window.frames_)],count:window.frames_.length,shift:window.shift}))
  assert.equal(seen.length,1,JSON.stringify(seen))
  assert.match(seen[0],/#mark-aurora$/)
- // The dictionary's result list already moves by .02 when its data arrives.
- assert(shift<(path==='/dictionary'?.03:.001),'layout shift '+shift)
+ assert(shift<.001,'layout shift '+shift)
  assert.deepEqual(errors,[])
  await context.close()
  console.log('No theme flash across',count,'frames',path)
