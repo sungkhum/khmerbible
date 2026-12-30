@@ -281,10 +281,12 @@ function textPicker(p){
    if(face)b.style.fontFamily=face
    box.append(b)
   }
-  p.append(box)
+  const field=el('div',undefined,'field'),heading=el('small',label)
+  heading.ariaHidden='true'
+  field.append(heading,box);p.append(field)
  }
  const type=v=>set('plain',plain=v),space=v=>set('loose',loose=v)
- choices('ពុម្ពអក្សរ',plain,[['អក្សរមានជើង',false,type,'N'],['អក្សរធម្មតា',true,type,'K']])
+ choices('ពុម្ពអក្សរ',plain,[['បែបសៀវភៅ',false,type,'N'],['បែបទំនើប',true,type,'K']])
  choices('គម្លាតបន្ទាត់',loose,[['ធម្មតា',false,space,'','lines'],['ទូលាយ',true,space,'','spaced']])
 }
 // The cog shows every setting. The text button goes straight to size and type.
