@@ -51,7 +51,8 @@ Accounts turn on when `ACCOUNTS_DB` names a SQLite file. [Better Auth](https://b
 | `AUTH_SECRET` | At least 32 random characters. Changing it signs everyone out |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | A Turnstile widget that lists all three hostnames |
 | `MCP_REVIEWER_PASSWORD_HASH` | Optional Better Auth password hash from the [reviewer provisioning script](scripts/provision-reviewer.mjs). Enables the isolated study demo on the login origin. See [reviewer access](chatgpt/README.md#dedicated-reviewer-access) for setup and rotation |
-| `MAIL_FROM` | Sender of sign-in codes, on a domain the mail service has verified |
+| `PURELYMAIL_USER`, `PURELYMAIL_PASSWORD`, `PURELYMAIL_FROM` | For HTTPS deployments, use the primary mailbox address and an [SMTP-only app password](https://support.purelymail.com/support/solutions/articles/159000412945) as runtime secrets. The optional authorized sender defaults to contact@khmerbible.com. Allow outbound TLS to smtp.purelymail.com on port 465. Remove all three settings and restart to switch back to Cloudflare or Resend. |
+| `MAIL_FROM` | Verified sender for Cloudflare or Resend when Purelymail is absent |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_TOKEN` | Send through [Cloudflare Email Service](https://developers.cloudflare.com/email-service/). Give the token Email Sending read and write and nothing else. On Workers Free only addresses verified in the account receive mail, and the sign-in sheet says sign-up is still opening |
 | `RESEND_API_KEY` | Send through [Resend](https://resend.com/docs) instead, when the Cloudflare pair is absent |
 | `SUPERADMIN_EMAIL` | The owner's address. Only a sign-in with this address holds the role, and it is applied at startup |

@@ -1,3 +1,4 @@
+import {purelymail} from './purelymail.js'
 import {randomBytes} from 'node:crypto'
 import {activeIdentity,isReviewer,reviewerEmail,reviewerLogin} from './reviewer.js'
 import {provider,checkStudy,issuer} from './oauth.js'
@@ -29,12 +30,12 @@ if(secret.length<32)throw Error('Use an AUTH_SECRET of at least 32 characters')
 // Cloudflare's published test keys always pass. They are for local work only.
 export const turnstileSite=need('TURNSTILE_SITE_KEY')||'1x00000000000000000000AA'
 const turnstileSecret=need('TURNSTILE_SECRET_KEY')||'1x0000000000000000000000000000000AA'
-// Sign-in codes leave through Cloudflare Email Service when its account and a
-// send-only token are set, otherwise through Resend.
-const mailFrom=need('MAIL_FROM')
-const cloud=process.env.CLOUDFLARE_ACCOUNT_ID&&process.env.CLOUDFLARE_EMAIL_TOKEN
+// Use one provider per request. Never retry a code through another provider.
+const smtp=secure?purelymail(process.env):null
+const mailFrom=smtp?'':need('MAIL_FROM')
+const cloud=!smtp&&process.env.CLOUDFLARE_ACCOUNT_ID&&process.env.CLOUDFLARE_EMAIL_TOKEN
   ?{account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_EMAIL_TOKEN,api:process.env.CLOUDFLARE_API||'https://api.cloudflare.com/client/v4'}:null
-const mailKey=cloud?'':need('RESEND_API_KEY')
+const mailKey=smtp||cloud?'':need('RESEND_API_KEY')
 const superadmin=process.env.SUPERADMIN_EMAIL?.trim().toLowerCase()
 if(superadmin&&isReviewer(superadmin))throw Error('The reviewer identity is reserved for study access')
 const hosts=[...sites.keys()]
@@ -71,7 +72,13 @@ async function mailPlan(){
     mail.limited=limited
   }catch{}
 }
-if(cloud){
+if(smtp){
+  // Check delivery credentials without blocking the reader or sending mail.
+  smtp.verify().then(()=>console.info('Purelymail SMTP ready')).catch(error=>{
+    const reason=error?.code==='EAUTH'?'authentication':'connection'
+    console.error('Purelymail SMTP check failed',reason)
+  })
+}else if(cloud){
   await mailPlan()
   setInterval(mailPlan,900000).unref()
 }
@@ -79,13 +86,14 @@ if(cloud){
 // Never await the send inside a request. A slow provider would reveal which
 // addresses exist and hold the connection open.
 async function sendCode(email:string,otp:string){
-  if(!mailFrom||!(cloud||mailKey)){
+  if(!secure&&(!mailFrom||!(cloud||mailKey))){
     console.error('Sign-in code for',email,otp)
     return
   }
   const text='លេខកូដចូលប្រើព្រះគម្ពីរខ្មែររបស់អ្នកគឺ '+otp+'\nលេខកូដនេះប្រើបានក្នុងរយៈពេល ១០ នាទី។ បើអ្នកមិនបានស្នើសុំទេ សូមកុំអើពើនឹងសារនេះ។\n\n'
     +'Your Khmer Bible sign-in code is '+otp+'\nIt works for 10 minutes. If you did not ask for it, ignore this message.'
   const subject=otp+' · លេខកូដចូលប្រើ ព្រះគម្ពីរខ្មែរ'
+  if(smtp)return smtp.send(email,subject,text)
   const post=(url:string,key:string,body:object)=>fetch(url,{
     method:'POST',signal:AbortSignal.timeout(10000),
     headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),

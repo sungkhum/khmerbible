@@ -17,7 +17,7 @@ The four pages are live. Before submission, confirm the legal identity behind Le
 
 **Incoming support mail.** The domain routes mail through Purelymail. Confirm that contact@khmerbible.com reaches the intended inbox. Test inbound mail from an unrelated address and reply. Do not post private details in the public issue tracker.
 
-**Outgoing sign-in codes.** Incoming mail routing does not fix outgoing code delivery. The live account endpoint reported limited delivery during preparation. Enable delivery to ordinary recipients through the configured sender and check a new external address in a fresh browser. Confirm that website sign-in works before testing OAuth.
+**Outgoing sign-in codes.** Check the production log for `Purelymail SMTP ready` and confirm `/api/me` reports `limited: false`. These checks cannot confirm inbox delivery. Request a code at a new external address in a fresh browser and complete website sign-in before testing OAuth.
 
 ### Dedicated reviewer access
 
