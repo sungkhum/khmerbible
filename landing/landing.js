@@ -17,6 +17,23 @@ fillIcons()
 const bar=document.querySelector('header')
 bar.classList.add('held')
 new IntersectionObserver(([e])=>bar.classList.toggle('moved',!e.isIntersecting)).observe(document.querySelector('.edge'))
+// The name passes from the cover to the bar as it scrolls out of sight.
+new IntersectionObserver(([e])=>bar.classList.toggle('named',!e.isIntersecting),{rootMargin:'-64px 0px 0px'}).observe(document.querySelector('.name'))
+
+// Mark the part being read: the zone that crosses a line in the upper half of
+// the window. A zone without a link of its own belongs to the part before it,
+// and the cover and the footer belong to none.
+const parts=new Map()
+let part
+each('.top,.zone',zone=>{
+ part=zone.matches('.top,footer')?undefined:bar.querySelector('nav a[href="#'+zone.id+'"]')||part
+ parts.set(zone,part)
+})
+const reading=new IntersectionObserver(list=>{
+ const here=list.find(e=>e.isIntersecting)
+ if(here)for(const a of bar.querySelectorAll('nav a'))a.ariaCurrent=a===parts.get(here.target)?'location':null
+},{rootMargin:'-40% 0px -60%'})
+for(const zone of parts.keys())reading.observe(zone)
 
 
 // Scenes from the reader, played in place. Each is written finished, so
@@ -24,9 +41,8 @@ new IntersectionObserver(([e])=>bar.classList.toggle('moved',!e.isIntersecting))
 // numbers in data-at, and landing.css shows what each number brings. One
 // plays at a time, only while it is in view, and rests after a few rounds.
 const quiet=matchMedia('(prefers-reduced-motion: reduce)'),rounds=new Map(),inView=new Set()
-let paused=false,current=null,timer=0
-try{paused=localStorage.getItem('front.still')==='1'}catch{}
-const calm=()=>paused||quiet.matches
+let current=null,timer=0
+const calm=()=>quiet.matches
 // Clearing the one timer ends whatever was waiting on it.
 const wait=ms=>new Promise(done=>{timer=setTimeout(done,ms)})
 const reach=(el,n)=>{el.dataset.at=[1,2,3,4].slice(0,n).join(' ')}
@@ -178,25 +194,15 @@ new ResizeObserver(()=>{place(true);fit()}).observe(stage)
 find.classList.toggle('blink',!calm())
 document.addEventListener('visibilitychange',()=>{halt();start()})
 
-const motion=document.getElementById('motion')
-Object.assign(paths,{pause:'M8 5v14M16 5v14',play:'M7 4.5v15l12-7.5z'})
-function paintMotion(){
- motion.replaceChildren(icon(paused?'play':'pause'))
- motion.ariaLabel=motion.title=paused?'បើកចលនា':'ផ្អាកចលនា'
-}
+// Scenes stop after a few rounds. A reader who asks the device for less motion
+// sees them finished, and they follow that setting when it changes.
 function still(){
  halt()
  find.classList.toggle('blink',!calm())
  if(calm())for(const el of rounds.keys())finish(el)
  else{for(const el of rounds.keys())rounds.set(el,0);start()}
 }
-motion.onclick=()=>{
- paused=!paused
- try{localStorage.setItem('front.still',paused?'1':'0')}catch{}
- paintMotion();still()
-}
 quiet.addEventListener('change',still)
-paintMotion()
 
 // The closing book turns a page when it is reached and when its colors change.
 const near=new Set()

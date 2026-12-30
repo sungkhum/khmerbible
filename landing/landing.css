@@ -60,10 +60,10 @@ h3{font-size:clamp(22px,5.6vw,29px);font-weight:700;line-height:1.75;text-wrap:b
    the curve of the logo's own pages. */
 .top{position:relative;background:var(--spine);color:#fff}
 footer{--ground:var(--spine);color:#fff}
-.top{overflow:hidden;padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:var(--fold)}
+.top{overflow:hidden;padding-top:calc(64px + env(safe-area-inset-top));padding-bottom:var(--fold)}
 :is(header,.top,footer) :is(a,button):focus-visible{outline-color:#fff}
-header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;justify-content:flex-end;padding-top:calc(8px + env(safe-area-inset-top));color:#fff}
-header nav{display:none}
+header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;justify-content:flex-end;padding-block:calc(8px + env(safe-area-inset-top)) 8px;color:#fff}
+header nav,.brand{display:none}
 header button{width:48px;height:48px;padding:0;color:#ffffffd9}
 header button svg{width:22px;height:22px}
 #account{margin-right:-12px}
@@ -75,6 +75,18 @@ header::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:
 header.moved::before{opacity:1}
 .open{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:auto;padding:0 16px 0 18px;border-radius:22px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff8a;color:#fff;font-size:15px;font-weight:650;line-height:1.75;text-decoration:none;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color 200ms ease,color 200ms ease,box-shadow 200ms ease,transform 160ms var(--ease-out)}
 .open svg{order:1;flex:none;width:16px;height:16px}
+/* On a phone the button carries the book: white on the cover, and in the
+   theme's colors once the button turns white. The colors are laid over the
+   white book as ink on paper, so the pages in front take them purely and the
+   pages and edge beneath stay in shade. Ember and aurora have a book of their
+   own colors, which needs only enough to stand on white. */
+.open .pages{--tile:0;order:-1;width:27px;height:28px;margin-left:-4px;isolation:isolate;--ink:url(#tpskyt)}
+[data-theme=sunrise] .pages{--ink:url(#tpsunriset)}
+[data-theme=berry] .pages{--ink:url(#tpberryt)}
+[data-theme=ember] .pages{--ink:#ffa77e;--pour:.7}
+[data-theme=aurora] .pages{--ink:#7fd6e6;--pour:.7}
+.pages rect{fill:var(--ink);mix-blend-mode:multiply;opacity:0;transition:opacity 200ms ease}
+.moved .pages rect{opacity:var(--pour,1)}
 .moved .open{background:#fff;box-shadow:0 6px 18px -8px #0a142866;color:var(--deep)}
 .open:active{transform:scale(.97)}
 .start{margin-top:18px}
@@ -349,11 +361,36 @@ code{font:13px/1.7 ui-monospace,monospace}
  .responses li::before{background:linear-gradient(var(--wash) 40%,#0000)}
 }
 @media(min-width:900px){
- header{justify-content:flex-start}
- header nav{display:flex;gap:30px;margin-right:auto}
- .open{margin-right:10px}
- header nav a{display:inline-flex;align-items:center;min-height:48px;color:#fff;font-size:16px;text-decoration:none}
- .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:1fr auto minmax(var(--notice),auto) 1fr;--notice:121px;column-gap:clamp(36px,5vw,84px);--book:244px;min-height:max(min(calc(100svh - 60px - var(--fold)),760px),650px);align-content:center;padding-block:16px 20px}
+ /* Equal room above and below. The mark and the account icon stand on the two
+    edges of the column, and all that can be pressed is gathered at the end. */
+ header{justify-content:flex-start;min-height:calc(64px + env(safe-area-inset-top))}
+ /* The bar is cut from the top of the cover, so it takes its place unseen, and
+    its shade reaches both sides of the window. */
+ header::before{--fall:18px;bottom:calc(var(--fall)*-1);box-shadow:none;
+  background:linear-gradient(#0a14283d,#0a14281f 35%,#0a14280a 70%,#0a142800) 0 100%/100% var(--fall) no-repeat,var(--spine) 0 0/100% 860px no-repeat;background-clip:border-box,content-box;padding-bottom:var(--fall)}
+ .brand{--tile:0;display:inline-flex;align-items:center;gap:12px;min-height:44px;margin-right:auto;border-radius:8px;color:#fff;font-size:18px;font-weight:650;line-height:1.8;text-decoration:none;white-space:nowrap}
+ .brand svg{flex:none;width:31px;height:32px}
+ .brand span{opacity:0;transform:translateY(6px);transition:opacity 160ms ease,transform 200ms var(--ease-out)}
+ :is(.named .brand,.brand:focus-visible) span{opacity:1;transform:none}
+ .brand:focus-visible span{transition:none}
+ header nav{display:flex;margin-right:14px}
+ /* The links stand against the end of the bar, so each has its finished width
+    and none moves when the Khmer face arrives. */
+ header nav a{position:relative;box-sizing:content-box;display:inline-flex;align-items:center;justify-content:center;width:var(--w);min-height:44px;padding-inline:14px;white-space:nowrap;border-radius:12px;color:#ffffffe0;font-size:16px;text-decoration:none;transition:color 160ms ease}
+ header nav a:nth-child(1){--w:5.25em}
+ header nav a:nth-child(2){--w:3.66em}
+ header nav a:nth-child(3){--w:4.32em}
+ /* The part being read is marked as a word is in the reader, with a line. */
+ header nav a::after{content:"";position:absolute;inset:auto 14px 5px;height:2px;background:#fff;opacity:0;transform:scaleX(.6);transform-origin:0;transition:opacity 160ms ease,transform 200ms var(--ease-out)}
+ header nav a[aria-current]{color:#fff}
+ header nav a[aria-current]::after{opacity:1;transform:none}
+ .open .pages{display:none}
+ .open{position:relative;min-height:40px;margin-right:8px;border-radius:20px}
+ .open::after{content:"";position:absolute;inset:-2px 0}
+ .moved .open{box-shadow:none}
+ header button{width:44px;height:44px}
+ #account{margin-right:-15px}
+ .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:1fr auto minmax(var(--notice),auto) 1fr;--notice:121px;column-gap:clamp(36px,5vw,84px);--book:244px;min-height:max(min(calc(100svh - 64px - var(--fold)),760px),650px);align-content:center;padding-block:16px 20px}
  .intro{grid-area:2/1}
  .draft{grid-area:3/1}
  .name{font-size:clamp(68px,7.7vw,100px)}
@@ -427,21 +464,20 @@ code{font:13px/1.7 ui-monospace,monospace}
 .button,button{-webkit-touch-callout:none}
 .button,button svg,.segments button{transition:transform 160ms var(--ease-out)}
 .button:active,button:active svg,.segments button:active{transform:scale(.97)}
-button:active{opacity:.72}
+button:active,header nav a:active,.brand:active{opacity:.72}
 @media(hover:hover) and (pointer:fine){
  .join button:hover{background-color:var(--wash)}
  header button:hover,.segments button:not([aria-pressed=true]):hover,.themes button:hover{background:#ffffff24}
  .ways .button:not(.primary):hover{background:#ffffff2e}
  .button.primary:hover{filter:brightness(1.07)}
  .account button.primary:hover{color:#fff}
- header nav a:hover{text-decoration:underline;text-decoration-thickness:1px}
+ header nav a:hover{background:#ffffff24;color:#fff}
  header:not(.moved) .open:hover{background:#ffffff38}
  .moved .open:hover{background:#f1f4fb}
  .books a:hover{text-decoration-color:currentColor}
 }
 @media(prefers-reduced-motion:reduce){
- #motion{display:none}
- .scene *,.scene::after,.button,button,button svg,.open,header::before{transition:none!important}
+ .scene *,.scene::after,.button,button,button svg,.open,.pages rect,header::before,.brand span,header nav a,header nav a::after{transition:none!important}
  .button:active,button:active svg,.segments button:active,.open:active{transform:none}
 }
 /* The title is centered with the draft notice, so its room is held even if the
