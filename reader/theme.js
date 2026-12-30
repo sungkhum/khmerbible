@@ -10,13 +10,16 @@ function prefs(key,val){
 }
 const night=matchMedia('(prefers-color-scheme: dark)')
 // lighting is true for dark, false for light and null to follow the device.
-let theme,lighting,dark
+let theme,lighting,dark,plain
 function loadTheme(){
  const name=prefs('theme'),saved=prefs('dark')
  theme=Object.keys(themes).includes(name)?name:'sky'
  lighting=typeof saved==='boolean'?saved:null
- paintTheme()
+ plain=!!(prefs('plain')??true)
+ paintFace();paintTheme()
 }
+// Khmer text starts in the modern face. A saved false keeps the book style.
+function paintFace(){document.documentElement.style.setProperty('--face',plain?'K':'N')}
 function paintTheme(){
  const root=document.documentElement
  dark=lighting??night.matches
@@ -39,6 +42,6 @@ function setTheme(name){theme=name;prefs('theme',name);paintTheme()}
 function setLighting(value){lighting=value;prefs('dark',value);paintTheme()}
 night.addEventListener('change',()=>{if(lighting===null)paintTheme()})
 // Follow a change made in another tab, or on the page this one returns from.
-addEventListener('storage',e=>{if(e.key===null||e.key==='jn8.theme'||e.key==='jn8.dark')loadTheme()})
+addEventListener('storage',e=>{if(e.key===null||['jn8.theme','jn8.dark','jn8.plain'].includes(e.key))loadTheme()})
 addEventListener('pageshow',e=>{if(e.persisted)loadTheme()})
 loadTheme()

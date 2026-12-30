@@ -82,8 +82,10 @@ async function checkIcons(root){
     assert.match(csp,/img-src 'self' data:;/)
     const head=(await response.text()).split('<script>',1)[0]
     assert.ok(head.includes('rel="manifest" href="/site.webmanifest"'))
-    assert.ok(head.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'))
-    assert.ok(head.includes('rel="icon" href="/favicon.ico"'))
+    for(const file of ['apple-touch-icon.png','favicon.ico']){
+      const v=head.split('href="/'+file+'?v=')[1]?.slice(0,12)
+      assert.equal(v,hash(Buffer.from(await (await fetch(root+'/'+file+'?v='+v)).arrayBuffer())).slice(0,12),file)
+    }
     assert.ok(head.includes('href="data:image/svg+xml;base64,'))
   }
   assert.equal((await fetch(root+'/manifest.json')).status,404)
@@ -99,6 +101,7 @@ async function checkIcons(root){
     const response=await fetch(root+icon.src)
     assert.equal(response.headers.get('content-type'),'image/png')
     const png=Buffer.from(await response.arrayBuffer())
+    if(icon.purpose)assert.equal(icon.src.split('?v=')[1],hash(png).slice(0,12),'Run scripts/icons.cjs')
     assert.equal(png.readUInt32BE(0),0x89504e47)
     assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes)
   }

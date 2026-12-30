@@ -37,10 +37,10 @@ document.querySelectorAll('[data-i]').forEach(n=>{n.prepend(icon(n.dataset.i));i
 const el=(tag,t,cls)=>{let x=document.createElement(tag);if(t!==undefined)x.textContent=t;if(cls)x.className=cls;return x}
 function btn(t,fn,cls,ic){const b=el('button',t,cls);b.onclick=fn;if(ic)b.prepend(icon(ic));return b}
 function on(b,v){b.setAttribute('aria-pressed',String(v));return b}
-let lang=prefs('lang')||'km',scale=prefs('scale')||0,loose=!!prefs('loose'),plain=!!prefs('plain')
+let lang=prefs('lang')||'km',scale=prefs('scale')||0,loose=!!prefs('loose')
 function appearance(){
  const root=document.documentElement
- root.style.setProperty('--face',plain?'K':'N');root.style.setProperty('--f',((mobile.matches?19:21)+scale)+'px')
+ paintFace();root.style.setProperty('--f',((mobile.matches?19:21)+scale)+'px')
  root.style.setProperty('--lineheight',loose?'2.5':'2.12')
 }
 function themeControls(){

@@ -5,7 +5,7 @@
 .askBox select{color:var(--blue);font:550 16px/1.8 K;border:0;background:var(--surface);min-height:40px;max-width:62%}
 .askBox .submitQ{background:var(--blue);color:var(--paper);padding:6px 15px;min-height:40px;font-weight:600}
 .privacy{display:block;font-size:12px;margin:8px 0 0}
-#detail .questionTitle p{font:650 19px/1.88 N,system-ui;color:var(--ink);margin:0 0 14px}
+#detail .questionTitle p{font:650 19px/1.88 var(--face),system-ui;color:var(--ink);margin:0 0 14px}
 #detail .questionTitle [lang=en]{font:600 18px/1.55 system-ui}
 .noteTitle,.tryQ b{color:var(--blue);font-size:14px}
 #detail .caution p{color:var(--muted);font-size:14px;border-left:2px solid var(--accent);padding-left:12px}

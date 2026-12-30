@@ -2,6 +2,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright')
 const {readFileSync,writeFileSync}=require('node:fs')
 const {resolve}=require('node:path')
+const {createHash}=require('node:crypto')
 const brand=resolve(__dirname,'../brand')
 const save=(name,bytes)=>writeFileSync(resolve(brand,'icons',name),bytes)
 const tab=readFileSync(resolve(brand,'favicon.svg'),'utf8')
@@ -65,6 +66,10 @@ async function exportIcons(){
   for(const [name,svg,size] of [
    ['apple-touch-icon',full,180],['icon-192',app,192],['icon-512',app,512],['icon-maskable-512',masked,512]
   ])save(name+'.png',Buffer.from(await render(svg,size),'base64'))
+  // Version each address in the manifest, as the pages do for their icons.
+  const manifest=resolve(brand,'icons/site.webmanifest')
+  writeFileSync(manifest,readFileSync(manifest,'utf8').replace(/"\/(icon-[\w-]+\.png)(\?v=\w+)?"/g,(_,name)=>
+   '"/'+name+'?v='+createHash('sha256').update(readFileSync(resolve(brand,'icons',name))).digest('hex').slice(0,12)+'"'))
  }finally{await browser.close()}
 }
 exportIcons().catch(error=>{console.error(error);process.exitCode=1})

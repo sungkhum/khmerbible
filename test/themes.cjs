@@ -21,13 +21,18 @@ async function expect(page,theme,dark){
  assert.deepEqual([now.theme,now.dark,now.bar,now.mark,now.tab],[theme,dark,now.paper,'#mark-'+theme,theme])
  return now.paper
 }
+// Khmer text and headings share one face, modern unless the reader chose otherwise.
+async function face(page,name){
+ const faces=await page.evaluate(()=>['.passage','h1','.books button','article'].flatMap(q=>{const n=document.querySelector(q);return n&&!(q==='article'&&document.querySelector('.passage'))&&!(q==='h1'&&!document.querySelector('.passage'))?[getComputedStyle(n).fontFamily.split(',')[0]]:[]}))
+ assert(faces.length);assert.deepEqual([...new Set(faces)],[name])
+}
 async function start(browser,width,colorScheme='light'){
  const phone=width<821
  const context=await browser.newContext({viewport:{width,height:phone?780:900},isMobile:phone,hasTouch:phone,colorScheme})
  const page=await context.newPage(),errors=[]
  context.on('weberror',e=>errors.push(e.error().message))
  // The ICO fallback exists only on the server.
- context.on('console',e=>{if(e.type()==='error'&&e.location().url!=='file:///favicon.ico')errors.push(e.text().slice(0,160))})
+ context.on('console',e=>{if(e.type()==='error'&&!e.location().url.startsWith('file:///favicon.ico'))errors.push(e.text().slice(0,160))})
  page.setDefaultTimeout(8000)
  return {context,page,errors}
 }
@@ -86,6 +91,11 @@ async function choose(browser,width){
  assert.deepEqual([...sizes],Array.from({length:8},(_,i)=>normal-4+2*i))
  await range.focus();await page.keyboard.press('Home');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight')
  assert.equal(await size(),normal)
+ // The modern face is the default. A choice of the book style is remembered.
+ await face(page,'K')
+ const book=page.locator('.segments button').filter({hasText:'បែបសៀវភៅ'})
+ await book.click();await face(page,'N')
+ assert.equal(await book.getAttribute('aria-pressed'),'true')
  await page.keyboard.press('Escape')
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
  // The draft notice lives in the information panel.
@@ -94,11 +104,13 @@ async function choose(browser,width){
  await page.keyboard.press('Escape')
  await page.reload();await ready(page)
  await expect(page,'berry',false)
+ await face(page,'N')
  // Chrome gives each offline file its own storage, so sharing needs the server.
  if(origin){
   // The dictionary shares the choice, and going back picks up a change there.
   await page.goto(dictionary)
   await expect(page,'berry',false)
+  await face(page,'N')
   await page.click('#mode')
   await expect(page,'berry',true)
   await page.goBack();await ready(page)

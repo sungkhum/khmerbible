@@ -19,7 +19,7 @@ nav a{display:block;padding:12px 15px;border-bottom:1px solid var(--line);color:
 nav a b,nav a small{display:block}
 nav a[aria-current=true]{background:var(--wash);color:var(--blue)}
 nav button{margin-top:14px;width:100%}
-article{padding-inline:clamp(26px,6vw,112px);padding-top:40px;outline:none;font:19px/2.05 N,serif}
+article{padding-inline:clamp(26px,6vw,112px);padding-top:40px;outline:none;font:19px/2.05 var(--face),serif}
 article>*{max-width:740px;margin-inline:auto}
 h2{font-size:clamp(28px,3vw,40px);line-height:1.65;margin-block:5px 12px}
 h3,summary,article button,article select,.links,.label{font:600 16px/1.9 K,system-ui,sans-serif;color:var(--blue)}
