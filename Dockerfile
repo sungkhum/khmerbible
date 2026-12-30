@@ -8,7 +8,7 @@ RUN npm exec -- tsc && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 BIND=0.0.0.0 STUDY_DIR=/data/nt-v5 PUBLIC_ORIGIN=https://khmerbible.com
+ENV NODE_ENV=production PORT=8080 BIND=0.0.0.0 STUDY_DIR=/data/nt-v6 PUBLIC_ORIGIN=https://khmerbible.com
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules node_modules/
 COPY --from=build /app/dist dist/

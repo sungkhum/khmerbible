@@ -8,7 +8,7 @@ export const dir=resolve(process.env.STUDY_DIR||resolve(project,'bundle'))
 export const hash=(text:string|Buffer)=>createHash('sha256').update(text).digest('hex')
 export const ntCodes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ')
 // Dictionary positions use stable numeric indices. Append new books here.
-export const otCodes=['RUT','GEN','EXO']
+export const otCodes=['RUT','GEN','EXO','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
 export const codes=[...ntCodes,...otCodes]
 import type {Dictionary} from './dictionary.js'
 type Manifest={dictionary:{html:string,data:string},edition:number,status:string,data:string,books:Record<string,{html:string,data:string}>}

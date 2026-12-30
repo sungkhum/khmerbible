@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {codes,load,loadDictionary} from '../dist/artifacts.js'
+import {codes,otCodes,load,loadDictionary} from '../dist/artifacts.js'
 import {createDictionary} from '../dist/dictionary.js'
 import {createStudy} from '../dist/study.js'
 
@@ -57,12 +57,12 @@ test('each verse has focused study in both languages, independent of its transla
    }
   }
  }
- assert.deepEqual([insights,textual,comparisons,links,questions],[5247,70,4363,11563,3099])
+ assert.deepEqual([insights,textual,comparisons,links,questions],[5638,70,4363,11563,3099])
 })
 
 test('every Hebrew concordance entry points to the indexed OSHB word',()=>{
  const {manifest}=load('RUT'),d=loadDictionary(manifest),api=createDictionary(d)
- const books={RUT:load('RUT').book, GEN:load('GEN').book, EXO:load('EXO').book}
+ const books=Object.fromEntries(otCodes.map(code=>[code,load(code).book]))
  const seen=new Set()
  for(const [id,item] of Object.entries(d.hebrew)){
   const key='hebrew/'+id
@@ -78,5 +78,5 @@ test('every Hebrew concordance entry points to the indexed OSHB word',()=>{
    seen.add(code+ref+'/'+position)
   }
  }
- assert.equal(seen.size,38619)
+ assert.equal(seen.size,44027)
 })

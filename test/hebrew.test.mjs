@@ -164,3 +164,42 @@ test('Exodus preserves the reviewed text, grammar, Hebrew numbering and clause r
   assert.equal(study.studyWord('30:32',5).word.grammar.length,0)
   assert.equal(study.explain('30:32').grammarContext[0].marker,'មិន')
 })
+
+test('the eight prophetic books preserve Hebrew numbering, source links and bilingual study',()=>{
+  const expected={
+    JOL:[4,73,957,23,1],OBA:[1,21,291,5,1],JON:[4,48,688,13,0],NAM:[3,47,558,11,4],
+    HAB:[3,56,671,14,1],ZEP:[3,53,767,12,2],HAG:[2,38,600,7,1],MAL:[3,55,876,13,0]
+  }
+  const resolver=createStudy(load().book)
+  for(const [code,totals] of Object.entries(expected)){
+    const {book}=load(code),study=createStudy(book),meta=book.catalog[code]
+    assert.match(book.credits,/Human language and textual review pending/)
+    for(const name of [code,meta.title,meta.name,meta.abbr]){
+      assert.equal(resolver.target(name+' ១:១')?.code,code,name)
+      assert.equal(study.ask(name+' ១:១').record.citation.book,code,name)
+    }
+    const units=new Set()
+    let words=0,readings=0
+    for(const [ref,row] of Object.entries(book.rows)){
+      const record=study.explain(ref),guide=study.studyGuide(ref)
+      assert.ok(record.citation.hebrew.startsWith(book.hebrew+'#L'))
+      assert.ok(record.citation.ulb.includes('-'+code+'.usfm#L'))
+      pair(guide.insight.text)
+      for(const part of guide.sections){
+        pair(part.question);pair(part.answer);pair(part.text)
+        units.add(part.range)
+      }
+      for(const g of record.grammar)pair(g.explanation)
+      for(const g of record.grammarContext||[])pair(g.reason)
+      words+=row.g.length
+      readings+=row.readings.length
+    }
+    assert.deepEqual([meta.chapters,Object.keys(book.rows).length,words,units.size,readings],totals,code)
+  }
+  for(const [code,ref,target] of [
+    ['JOL','3:1','2:28'],['JOL','4:21','3:21'],['JON','2:1','1:17'],['JON','2:11','2:10'],
+    ['NAM','2:1','1:15'],['NAM','2:14','2:13'],['MAL','3:19','4:1'],['MAL','3:24','4:6']
+  ])assert.equal(createStudy(load(code).book).compare(ref).citation.ulbRef,target)
+  const split=createStudy(load('ZEP').book).compare('2:5')
+  assert.deepEqual(split.ulbClauses.map(x=>[x.first,x.last,x.ref]),[[1,6,'2:4'],[7,15,'2:5']])
+})

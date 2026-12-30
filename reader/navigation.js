@@ -202,7 +202,7 @@ function dictionaryLink(id,label){
 function find(){
  let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
  box.id='results'
- q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(book.book==='GEN'?' ១:១ · בראשית':book.book==='EXO'?' ១:១ · משה':isHebrew?' ១:១ · רות':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
+ q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(book.book==='GEN'?' ១:១ · בראשית':book.book==='EXO'?' ១:១ · משה':book.book==='RUT'?' ១:១ · רות':isHebrew?' ១:១':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
  p.append(q,box);q.focus()
  function results(){
    const target=study.target(q.value)

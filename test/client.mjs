@@ -64,6 +64,12 @@ export async function exercise(url){
     assert.equal((await call('study_word',{reference:'និក្ខមនំ ៣៥:៣៤',position:3})).word.grammar[0].marker,'គាត់')
     assert.equal((await call('explain_translation',{reference:'Exodus 40:38'})).citation.book,'EXO')
     assert.deepEqual((await call('compare_readings',{reference:'Ex 8:22'})).ulbClauses.map(x=>x.ref),['8:26','8:27'])
+    for(const [name,code] of Object.entries({Joel:'JOL',Obadiah:'OBA',Jonah:'JON',Nahum:'NAM',Habakkuk:'HAB',Zephaniah:'ZEP',Haggai:'HAG',Malachi:'MAL'})){
+      assert.equal((await call('explain_translation',{reference:name+' 1:1'})).citation.book,code)
+    }
+    assert.equal((await call('compare_readings',{reference:'ម៉ាឡាគី ៣:២៤'})).citation.ulbRef,'4:6')
+    assert.deepEqual((await call('compare_readings',{reference:'ZEP 2:5'})).ulbClauses.map(x=>x.ref),['2:4','2:5'])
+    assert.equal((await call('study_word',{reference:'Jonah 2:1',position:3})).word.oshbId,'32tkJ')
     assert.equal((await c.listResources()).resources.length,2)
     assert.match((await c.readResource({uri:'khmerbible://john/credits'})).contents[0].text,/Wycliffe/)
     assert.equal((await c.listPrompts()).prompts[0].name,'study_with_evidence')
