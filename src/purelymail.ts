@@ -9,7 +9,7 @@ export function purelymail(env:NodeJS.ProcessEnv,connect=createTransport){
   if(!user||!pass||!mailbox.safeParse(user).success||!mailbox.safeParse(address).success)
     throw Error('Check Purelymail sign-in mail settings')
   const smtp=connect({
-    host:'smtp.purelymail.com',port:465,secure:true,tls:{minVersion:'TLSv1.2'},
+    host:'smtp.purelymail.com',port:587,secure:false,requireTLS:true,tls:{minVersion:'TLSv1.2'},
     auth:{user,pass},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000,
     disableFileAccess:true,disableUrlAccess:true,
   })

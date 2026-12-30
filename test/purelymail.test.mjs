@@ -16,8 +16,9 @@ test('SMTP verifies without sending and uses a single recipient and an authorize
   const sent=[]
   const smtp=purelymail(env,options=>{
     assert.equal(options.host,'smtp.purelymail.com')
-    assert.equal(options.port,465)
-    assert.equal(options.secure,true)
+    assert.equal(options.port,587)
+    assert.equal(options.secure,false)
+    assert.equal(options.requireTLS,true)
     assert.equal(options.tls.minVersion,'TLSv1.2')
     assert.equal(options.disableFileAccess,true)
     assert.equal(options.disableUrlAccess,true)

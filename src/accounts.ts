@@ -74,10 +74,17 @@ async function mailPlan(){
 }
 if(smtp){
   // Check delivery credentials without blocking the reader or sending mail.
-  smtp.verify().then(()=>console.info('Purelymail SMTP ready')).catch(error=>{
-    const reason=error?.code==='EAUTH'?'authentication':'connection'
+  mail.limited=true
+  const check=()=>smtp.verify().then(()=>{
+    mail.limited=false
+    console.info('Purelymail SMTP ready')
+  }).catch(error=>{
+    const code=error?.code
+    const reason=['EAUTH','ETIMEDOUT','ECONNECTION','EDNS','ESOCKET','ETLS'].includes(code)?code:'connection'
     console.error('Purelymail SMTP check failed',reason)
+    if(code!=='EAUTH')setTimeout(check,300000).unref()
   })
+  void check()
 }else if(cloud){
   await mailPlan()
   setInterval(mailPlan,900000).unref()
