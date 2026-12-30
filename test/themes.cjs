@@ -139,8 +139,10 @@ async function reveal(browser,width){
    const result={};window.reveals.push(result)
    const transition=start(update)
    transition.ready.then(()=>{
-    const snapshot=getComputedStyle(root,'::view-transition-new(root)')
+    const group=root.classList.contains('theme-reveal-palette')?'theme-palette':'root'
+    const snapshot=getComputedStyle(root,'::view-transition-new('+group+')')
     result.clip=snapshot.clipPath;result.duration=snapshot.animationDuration
+    result.edge=getComputedStyle(root,'::view-transition-group('+group+')').filter
     const old=getComputedStyle(root,'::view-transition-old(root)')
     result.old=old.clipPath;result.closing=old.animationDuration
    },()=>{})
@@ -158,6 +160,7 @@ async function reveal(browser,width){
  assert.match(animation.clip,new RegExp('^circle\\(.* at '+x+'px '+y+'px\\)$'))
  assert.equal(animation.duration,'0.42s')
  assert.equal(animation.old,'none')
+ assert.match(animation.edge,/^drop-shadow\(/)
  await expect(page,'sunrise',false)
  assert.equal(await verse(),before)
  assert(await page.locator('#modal').evaluate(n=>n.open))
@@ -179,7 +182,7 @@ async function reveal(browser,width){
  await page.waitForFunction(()=>window.reveals[2]?.finished)
  const closing=(await page.evaluate(()=>window.reveals))[2]
  assert.match(closing.old,new RegExp('^circle\\([1-9]\\d*px at '+lx+'px '+ly+'px\\)$'))
- assert.deepEqual([closing.clip,closing.closing],['none','0.42s'])
+ assert.deepEqual([closing.clip,closing.closing,closing.edge],['none','0.42s','none'])
  await expect(page,'sunrise',false)
  assert.equal(await page.evaluate(()=>document.documentElement.className.includes('theme-')),false)
  await page.emulateMedia({reducedMotion:'reduce'})

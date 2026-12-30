@@ -221,16 +221,7 @@ function paintLooks(){
  each('[data-theme-name]',b=>b.setAttribute('aria-pressed',b.dataset.themeName===theme))
  each('[data-dark]',b=>b.setAttribute('aria-pressed',b.dataset.dark===String(lighting)))
 }
-// A pressed mark washes its colors over the page. Keys and older browsers
-// change at once.
-function wash(e,change){
- if(!e.detail||calm()||!document.startViewTransition)return change()
- const {clientX:x,clientY:y}=e,far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))
- document.startViewTransition(change).ready.then(()=>document.documentElement.animate(
-  {clipPath:['circle(0 at '+x+'px '+y+'px)','circle('+far+'px at '+x+'px '+y+'px)']},
-  {duration:500,easing:'cubic-bezier(.77,0,.175,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{})
-}
-each('[data-theme-name]',b=>{b.title=themes[b.dataset.themeName];b.onclick=e=>wash(e,()=>choose(()=>setTheme(b.dataset.themeName)))})
+each('[data-theme-name]',b=>{b.title=themes[b.dataset.themeName];b.onclick=e=>choose(()=>setTheme(b.dataset.themeName,calm()?undefined:e))})
 each('[data-dark]',b=>{b.onclick=e=>choose(()=>setLighting(JSON.parse(b.dataset.dark),calm()?undefined:e))})
 document.addEventListener('themechange',paintLooks)
 // The head script ran before the marks existed.

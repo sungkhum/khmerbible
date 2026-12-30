@@ -68,11 +68,15 @@ function updateTheme(event,closing){
  root.style.setProperty('--theme-reveal-radius',`${Math.ceil(radius)}px`)
  root.classList.add('theme-reveal')
  root.classList.toggle('theme-close',!!closing)
- const transition=document.startViewTransition(()=>{if(cancelThemeReveal===cancel)paintTheme()})
+ const transition=document.startViewTransition(()=>{
+  if(cancelThemeReveal!==cancel)return
+  if(!closing)root.classList.add('theme-reveal-palette')
+  paintTheme()
+ })
  function clear(){
   if(cancelThemeReveal!==cancel)return
   cancelThemeReveal=null
-  root.classList.remove('theme-reveal','theme-close')
+  root.classList.remove('theme-reveal','theme-close','theme-reveal-palette')
   root.style.removeProperty('--theme-reveal-origin')
   root.style.removeProperty('--theme-reveal-radius')
  }

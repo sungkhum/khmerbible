@@ -423,9 +423,6 @@ code{font:13px/1.7 ui-monospace,monospace}
  .made .scene:not([data-at~="1"])::after{transform:scaleX(0)}
 }
 
-/* A new theme washes out from the mark that was pressed. */
-::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
-
 /* Only what can be pressed responds, and at once. */
 .button,button{-webkit-touch-callout:none}
 .button,button svg,.segments button{transition:transform 160ms var(--ease-out)}

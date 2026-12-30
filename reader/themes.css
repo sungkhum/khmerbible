@@ -85,13 +85,20 @@ html{background:var(--paper)}
 .theme-reveal::view-transition{pointer-events:none}
 .theme-reveal::view-transition-group(root){animation:none}
 .theme-reveal::view-transition-old(root),.theme-reveal::view-transition-new(root){animation:none;mix-blend-mode:normal}
-.theme-reveal::view-transition-new(root){animation:reveal-theme var(--theme-reveal-time) var(--theme-reveal-ease) both}
+/* Give the clipped palette its own group so the accent follows the edge. */
+.theme-reveal-palette{view-transition-name:theme-palette}
+.theme-reveal::view-transition-group(theme-palette){
+ animation:none;z-index:1;
+ filter:drop-shadow(0 0 2px color-mix(in srgb,var(--active) 80%,transparent))
+}
+.theme-reveal::view-transition-new(theme-palette){
+ animation:reveal-theme var(--theme-reveal-time) var(--theme-reveal-ease) both;mix-blend-mode:normal
+}
 @keyframes reveal-theme{
  from{clip-path:circle(0px at var(--theme-reveal-origin))}
  to{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-origin))}
 }
 /* A change of light runs the other way: the old view closes into the control. */
-.theme-close::view-transition-new(root){animation:none}
 .theme-close::view-transition-old(root){z-index:1;animation:close-theme var(--theme-reveal-time) var(--theme-reveal-ease) both}
 @keyframes close-theme{
  from{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-origin))}
