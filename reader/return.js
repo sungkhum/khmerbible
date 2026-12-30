@@ -1,5 +1,6 @@
 // Runs before the dictionary data arrives, so the way back to the Bible is
 // ready at once. The reader leaves its place in this tab's session storage.
+fillIcons()
 paintTheme()
 const local=location.protocol==='file:'
 const bible=(code,hash='')=>(local?code+'.html':'/'+(code==='JHN'?'':code))+hash

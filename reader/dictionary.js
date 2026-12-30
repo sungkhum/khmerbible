@@ -165,7 +165,13 @@ function openEntry(id,move=true){
 function route(){
  let id=''
  try{id=decodeURIComponent(location.hash.slice(1))}catch{}
- if(id)openEntry(id)
+ // A search passed on from the reader.
+ if(id.startsWith('search/')){
+  query.value=id.slice(7);filter.value='all';results()
+  const first=list.querySelector('a')
+  if(first&&!phone.matches)openEntry(first.dataset.key,false)
+  else document.body.classList.remove('showEntry')
+ }else if(id)openEntry(id)
  else{document.body.classList.remove('showEntry');openEntry('faith',false)}
 }
 query.oninput=results

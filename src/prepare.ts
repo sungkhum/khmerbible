@@ -29,7 +29,27 @@ const marks='<svg width="0" height="0" style="position:absolute" aria-hidden="tr
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
 const books:Record<string,{html:string,data:string}>={}
+// Khmer text of every verse, by book and chapter, for searching the whole
+// Bible in the browser. Pages load it only when someone searches past a book.
+const verseText=Object.fromEntries(codes.map(code=>{
+  const chapters:string[][]=[]
+  for(const [ref,{km}] of Object.entries(all[code].rows))(chapters[Number(ref.split(':')[0])-1]??=[]).push(km)
+  return [code,chapters]
+}))
+// Words the edition uses, from the reviewed links and the runtime's word
+// breaker, let the search split Khmer typed without spaces.
+const {searchKey}=new Function(readFileSync(resolve(project,'reader/search.js'),'utf8')+';return createSearch()')() as {searchKey:(s:string)=>string}
+const tally=new Map<string,number>(),breaker=new Intl.Segmenter('km',{granularity:'word'})
+for(const {rows} of Object.values(all))for(const {km,wordLinks} of Object.values(rows)){
+  const linked=wordLinks.map(([a,b])=>km.slice(a,b))
+  // The links are reviewed, so they win wherever the breaker disagrees.
+  const broken=[...breaker.segment(km)].filter(s=>!wordLinks.some(([a,b])=>s.index<b&&a<s.index+s.segment.length)).map(s=>s.segment)
+  for(const word of new Set([...linked,...broken].map(w=>searchKey(w))))if(/^[ក-ឳ].*[^។៕:]$/u.test(word)&&word.length<=24)tally.set(word,(tally.get(word)||0)+1)
+}
+const words=[...tally].filter(([,n])=>n>1).map(([word])=>word).sort()
+const searchText='loadVerses('+JSON.stringify({verses:verseText,words:words.join(' ')})+')\n',search=hash(searchText)
 mkdirSync(dir,{recursive:true})
+writeFileSync(resolve(dir,'search.js'),searchText)
 // The picker can validate references to any book without a network request.
 const counts=Object.fromEntries(codes.map(code=>{
   const sizes:number[]=[]
@@ -98,11 +118,12 @@ patch('/*CSS*/',asset('app.css')+'\n'+read('ask.css'))
 // Keep the text available before the much larger study payload arrives.
 const inline=(value:unknown)=>JSON.stringify(value).replaceAll('<','\\u003c')
 const {title,catalog,headings}=book
-patch('/*BOOK*/',inline({book:code,language:book.language,title,catalog,headings,counts}))
-patch('/*START*/',asset('start.js'))
+patch('/*BOOK*/',inline({book:code,language:book.language,title,catalog,headings,counts,search:search.slice(0,12)}))
+patch('/*START*/',asset('icons.js')+asset('start.js'))
+html+='\n<!--'+asset('lucide.license')+'-->'
 patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{km,alternate,bracketed}])=>[ref,{km,alternate,bracketed}]))))
 patch('/*STUDY*/',createStudy.toString())
-patch('/*NAVIGATION*/',asset('navigation.js'))
+patch('/*NAVIGATION*/',asset('search.js')+asset('navigation.js'))
 patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
 patch('/*THEMES*/',asset('themes.css'))
 patch('/*THEME*/',asset('theme.js'))
@@ -136,13 +157,14 @@ inject('/*THEME*/',asset('theme.js'))
 inject('<!--MARKS-->',marks)
 inject('<!--APP-ICONS-->',icons)
 inject('/*STYLE*/',asset('dictionary.css'))
-inject('/*RETURN*/',asset('return.js'))
+inject('/*RETURN*/',asset('icons.js')+asset('return.js'))
+page+='\n<!--'+asset('lucide.license')+'-->'
 inject('/*FACTORY*/',createDictionary.toString())
 inject('/*APP*/',asset('dictionary.js'))
 inject('/*DICTIONARY*/',JSON.stringify(d).replaceAll('<','\\u003c'))
 writeFileSync(resolve(dir,'dictionary.html'),page)
 writeFileSync(resolve(dir,'dictionary.json'),raw)
 const dictionary={data:hash(raw),html:hash(page)}
-const manifest={dictionary,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
+const manifest={dictionary,search,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
 writeFileSync(resolve(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
 console.log('Built',codes.length,'books',chapters,verses,manifest.data)

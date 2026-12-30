@@ -191,7 +191,7 @@ function dismiss(){$('modal').close()}
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u200b-\u200d\s]/g,'').replaceAll('្ដ','្ត').replaceAll('ឲ្យ','ឱ្យ').replace(/[០-៩]/g,c=>c.charCodeAt(0)-6112).toLowerCase().replaceAll('ς','σ')
 let searchIndex
 function searchRows(){
- if(!searchIndex)searchIndex=Object.entries(rows).map(([r,v])=>[r,normalize(v.km),normalize((v.g||[]).map(w=>w[0]).join(' ')),normalize((v.g||[]).map(w=>w[2]).join(' '))])
+ if(!searchIndex)searchIndex=Object.entries(rows).map(([r,v])=>[r,normalize((v.g||[]).map(w=>w[0]).join(' ')),normalize((v.g||[]).map(w=>w[2]).join(' '))])
  return searchIndex
 }
 const dictionaryURL=location.protocol==='file:'?'dictionary.html':'/dictionary'
@@ -210,37 +210,144 @@ function lastWord(){
 lastWord()
 addEventListener('pageshow',lastWord)
 addEventListener('pagehide',()=>{try{sessionStorage.setItem('jn8.place',JSON.stringify([book.book,location.hash,addr(current)]))}catch{}})
+// Whole-Bible text loads once, when a search first needs it, and is searched
+// here in the browser. Queries are never sent or stored.
+const verses=createSearch()
+let library,lastSearch='',scopeBook=book.book
+async function keyed(list){
+ let start=performance.now()
+ for(const e of list){
+  e.key=verses.searchKey(e.km)
+  // Leave the keyboard responsive on slower phones.
+  if(performance.now()-start>12){await new Promise(r=>setTimeout(r));start=performance.now()}
+ }
+ return list
+}
+function wholeBible(){
+ library??=(location.protocol==='file:'?new Promise((done,fail)=>{
+  const s=document.createElement('script')
+  window.loadVerses=done;s.src='search.js';s.onerror=()=>fail(Error('Missing search text'));document.head.append(s)
+ }):fetch('/verses.json?v='+book.search).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}))
+  .then(async text=>({
+   words:new Set(text.words.split(' ')),
+   list:await keyed(codes.flatMap(code=>text.verses[code].flatMap((c,i)=>c.map((km,j)=>({code,ref:(i+1)+':'+(j+1),km})))))
+  }))
+ library.then(all=>Object.assign(library,all),()=>{library=undefined})
+ return library
+}
+let ownVerses
+const thisBook=()=>ownVerses??=Object.entries(rows).map(([ref,v])=>({code:book.book,ref,km:v.km,key:verses.searchKey(v.km)}))
+// Until the whole vocabulary arrives, use the words linked in this book.
+let ownWords
+const vocabulary=()=>library?.words||(ready?ownWords??=new Set(Object.values(rows).flatMap(v=>v.wordLinks.map(([a,b])=>verses.searchKey(v.km.slice(a,b))))):undefined)
+const inScope=(scope,code)=>scope==='all'||(scope==='ot'?oldTestament.includes(code):scope==='nt'?!oldTestament.includes(code):code===scopeBook)
 function find(){
- let p=modal('ស្វែងរកក្នុង'+book.title),q=el('input'),box=el('div')
- box.id='results'
- q.type='search';q.id='query';q.dir='auto';q.placeholder=book.title+(book.book==='GEN'?' ១:១ · בראשית':book.book==='EXO'?' ១:១ · משה':book.book==='RUT'?' ១:១ · רות':isHebrew?' ១:១':' ១:១ · ពន្លឺ · λόγος');q.ariaLabel='ស្វែងរក'
- p.append(q,box);q.focus()
- function results(){
-   const target=study.target(q.value)
-   let term=target?.ref||normalize(q.value).replace(/[៖.]/,':')
-   box.replaceChildren();box.scrollTop=0
-   if(target&&target.code!==book.book){
-    const {code,ref}=target
-    if(hasVerse(code,ref))box.append(btn(book.catalog[code].title+' '+num(ref),()=>visit(code,ref),'result','right'))
-    else box.append(el('p','រកឃើញ ០ ខ','mini'))
-    return
+ const p=modal('ស្វែងរក'),q=el('input'),box=el('div'),scopes=el('div',undefined,'segments scopes')
+ const saved=prefs('scope');let scope=['all','ot','nt','book'].includes(saved)?saved:'all',drawn=0
+ box.id='results';scopeBook=book.book
+ q.type='search';q.id='query';q.dir='auto';q.maxLength=120;q.placeholder='ពាក្យ ឬខ · យ៉ូហាន ៣:១៦';q.ariaLabel='ស្វែងរក';q.autocomplete='off';q.value=lastSearch
+ scopes.role='group';scopes.ariaLabel='ស្វែងរកក្នុង'
+ const pick=value=>{scope=value;prefs('scope',value);paintScope();results()}
+ for(const [value,label,name] of [['all','ទាំងអស់','ព្រះគម្ពីរទាំងមូល'],['ot','សញ្ញាចាស់'],['nt','សញ្ញាថ្មី']]){
+  const b=btn(label,()=>pick(value));b.dataset.scope=value;if(name)b.ariaLabel=name;scopes.append(b)
+ }
+ // The first option only names the control, so any book can be chosen.
+ const picker=el('select'),field=el('label',undefined,'bookScope'),name=el('span')
+ picker.ariaLabel='ស្វែងរកក្នុងកណ្ឌមួយ'
+ picker.add(Object.assign(new Option('តាមកណ្ឌ',''),{disabled:true,hidden:true}))
+ for(const [label,list] of [['សញ្ញាចាស់',codes.filter(c=>oldTestament.includes(c))],['សញ្ញាថ្មី',codes.filter(c=>!oldTestament.includes(c))]]){
+  const group=document.createElement('optgroup');group.label=label
+  for(const code of list)group.append(new Option(book.catalog[code].title,code))
+  picker.append(group)
+ }
+ picker.onchange=()=>{scopeBook=picker.value;pick('book')}
+ field.append(name,icon('down'),picker);scopes.append(field)
+ function paintScope(){
+  for(const b of scopes.querySelectorAll('button'))on(b,b.dataset.scope===scope)
+  picker.value=scope==='book'?scopeBook:''
+  name.textContent=scope==='book'?book.catalog[scopeBook].title:'តាមកណ្ឌ'
+  field.dataset.on=scope==='book'
+ }
+ paintScope()
+ p.append(q,scopes,box);q.focus();q.select()
+ function open(code,ref,i,view='notes'){
+  if(code===book.book){dismiss();go(ref,view,i)}
+  // Left open on this page, the results are still here on the way back.
+  else visit(code,ref)
+ }
+ function verse({code,ref,km},marks,i,view){
+  const body=el('span');let last=0
+  for(const [a,b] of marks?verses.marked(km,marks):[]){body.append(km.slice(last,a),el('mark',km.slice(a,b)));last=b}
+  body.append(km.slice(last))
+  const b=btn('',()=>open(code,ref,i??(code===book.book?rows[ref].focus:undefined),view),'result')
+  b.append(el('b',book.catalog[code].title+' '+num(ref)),body);return b
+ }
+ function list(groups,status){
+  const flat=groups.flatMap(g=>g.hits.map((e,i)=>[e,g,i])),shown=[]
+  const total=flat.length
+  box.append(Object.assign(el('div',status||'រកឃើញ '+num(total)+' ខ','mini'),{role:'status'}))
+  let i=0
+  const more=btn('បង្ហាញបន្ថែម',()=>{const last=more.previousElementSibling;add();last.nextElementSibling?.focus()},'quiet')
+  function add(){
+   more.remove()
+   for(const end=Math.min(i+30,total);i<end;i++){
+    const [e,g,n]=flat[i]
+    if(!n&&g.kind!=='phrase')box.append(el('h3',(g.kind==='words'?'ខដែលមានពាក្យទាំងនេះ':'ខដែលស្រដៀងបំផុត')+' · '+num(g.hits.length)))
+    box.append(verse(e,g.marks,e.word,e.word?'word':undefined))
    }
-   if(!term){box.append(dictionaryLink('',dictionaryTitle),el('p','ខសម្រាប់សិក្សា','minor'));for(let r of isHebrew?['1:1','1:16','2:12','3:9','4:17']:['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}));return}
-   // Unprefixed numbers are chapter references. An OSHB code is an exact word lookup.
+   if(i<total)box.append(more)
+  }
+  add()
+ }
+ function results(){
+  const value=lastSearch=q.value,target=study.target(value),run=++drawn
+  const term=target?.ref||normalize(value).replace(/[៖.]/,':')
+  const keep=box.scrollTop
+  box.replaceChildren();box.scrollTop=0
+  if(target&&target.code!==book.book){
+   const {code,ref}=target
+   if(hasVerse(code,ref))box.append(btn(book.catalog[code].title+' '+num(ref),()=>visit(code,ref),'result','right'))
+   else box.append(el('p','រកឃើញ ០ ខ','mini'))
+   return
+  }
+  if(!term){
+   if(scope!=='book'||scopeBook!==book.book)wholeBible().catch(()=>{})
+   box.append(dictionaryLink('',dictionaryTitle),el('p','ខសម្រាប់សិក្សា','minor'))
+   for(let r of isHebrew?['1:1','1:16','2:12','3:9','4:17']:['1:1','1:18','3:16','8:12','11:35','14:6','20:31'])if(rows[r])box.append(reference(r,rows[r].km,()=>{dismiss();go(r)}))
+   return
+  }
+  // Unprefixed numbers are chapter references in this book.
+  if(/^[0-9]+(:[0-9]+)?$/.test(term)){
+   list([{kind:'phrase',hits:thisBook().filter(e=>e.ref===term||e.ref===term+':1')}]);return
+  }
+  // Greek, Hebrew and OSHB codes match the words behind this book. The
+  // dictionary lists where a word appears in the rest of the Bible.
+  if(/[a-zα-ωא-ת]/u.test(term)){
    const code=isHebrew&&term.match(/^oshb(\d+[a-z+]?|[a-z])$/)?.[1]
-   const numOnly=/^[0-9]+(:[0-9]+)?$/.test(term)
-   const matchesCode=w=>normalize(w[2])===code
-   const hits=searchRows().filter(([r,...texts])=>{
-    if(code)return rows[r].g?.some(matchesCode)
-    return numOnly?(r===term||r===term+':1'):texts.some(t=>t.includes(term))
-   })
-   box.append(el('div','រកឃើញ '+num(hits.length)+' ខ','mini'))
-   let i=0,more=btn('បង្ហាញបន្ថែម',add,'quiet')
-   function add(){more.remove();for(let k=0;k<30&&i<hits.length;k++,i++){
-    let r=hits[i][0],v=rows[r],j=(v.g||[]).findIndex(code?matchesCode:w=>[w[0],w[2]].some(t=>t&&normalize(t).includes(term)))
-    box.append(reference(r,v.km,()=>{dismiss();go(r,j>=0?'word':'notes',j>=0?j+1:v.focus)}))
-   }if(i<hits.length)box.append(more)}
-   add()
+   const hits=[]
+   for(const [ref,g,l] of searchRows()){
+    if(code?!rows[ref].g?.some(w=>normalize(w[2])===code):!g.includes(term)&&!l.includes(term))continue
+    const j=(rows[ref].g||[]).findIndex(w=>code?normalize(w[2])===code:[w[0],w[2]].some(t=>t&&normalize(t).includes(term)))
+    hits.push({code:book.book,ref,km:rows[ref].km,word:j+1||undefined})
+   }
+   box.append(dictionaryLink('search/'+value.trim(),'រក «'+value.trim()+'» ក្នុងវចនានុក្រម ›'))
+   list([{kind:'phrase',hits}],book.title+' · រកឃើញ '+num(hits.length)+' ខ')
+   return
+  }
+  const own=scope==='book'&&scopeBook===book.book
+  const loaded=library?.list,entries=own?thisBook():(loaded||thisBook()).filter(e=>inScope(scope,e.code))
+  if(own||loaded){
+   list(verses.search(entries,value,vocabulary()))
+   if(scope!=='all'&&!box.querySelector('.result'))box.append(btn('ស្វែងរកក្នុងព្រះគម្ពីរទាំងមូល',()=>{pick('all');q.focus()},'quiet'))
+   return
+  }
+  // Show this book at once while the others arrive.
+  list(verses.search(entries,value,vocabulary()),'កំពុងស្វែងរកក្នុងកណ្ឌផ្សេងទៀត…')
+  wholeBible().then(()=>{if(run===drawn&&box.isConnected){results();box.scrollTop=keep}},()=>{
+   if(run!==drawn||!box.isConnected)return
+   const note=box.querySelector('.mini')
+   note.replaceChildren('មិនអាចស្វែងរកក្នុងកណ្ឌផ្សេងបានទេ។ ',btn('ព្យាយាមម្ដងទៀត',results,'quiet'))
+  })
  }
  q.oninput=results;q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();box.querySelector('.result')?.click()}};results()
 }

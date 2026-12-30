@@ -15,6 +15,7 @@ The public export carries wordLinks as ordered, disjoint triples of start, exclu
 - One Node application serves a compressed, self-contained reader and the Streamable HTTP endpoint. The same TypeScript search and evidence functions run in the browser and in the server. The browser makes no question requests. Model hosts send tool arguments to the endpoint. The application does not log questions. Proxy, host and model-provider policies are separate.
 - Serve one immutable edition with 11,181 numbered verses across 377 chapters. Keep compressed and plain pages in memory and load study indexes on demand, retaining John and up to two other books. No managed database, queue, vector service, model subscription or dedicated GPU is required by this application. Existing host resources, data transfer, domain renewal and clients' model usage can still incur costs.
 - Each page downloads one book with local fonts and study records. The manifest binds all book pages and data files to the same edition. Preserve Khmer clusters and wrap at natural breaks following [W3C Khmer layout guidance](https://www.w3.org/TR/khmr-lreq/). Test zoom, screen readers and touch targets with Cambodian readers using [WCAG target size guidance](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+- Verse search runs in the browser. `src/prepare.ts` writes every verse and the edition's vocabulary to `bundle/search.js`. The server sends it as `/verses.json` when someone first searches beyond the open book, and offline pages load the file beside them. The manifest binds it to the edition. `reader/search.js` compares keys made of whole Khmer clusters, so a word is not found inside a longer one, and splits text typed without spaces into the fewest known words.
 - Begin with lexical retrieval. Normalize Khmer digits and spelling variants only in the lookup index. Keep the underlying verse text and offsets intact. Greek searches fold accents for discovery. Exact lemma counts retain accents. When adding more books, benchmark latency, memory, payload and relevance first. A read-only SQLite index with presegmented Khmer tokens is the next low-cost option. Keep lemma IDs and exact references independent of ranked text. Use a transactional database for collaborative review only if the editorial workflow needs it.
 
 ## MCP contract
@@ -56,6 +57,10 @@ The book pages include [Open Graph](https://ogp.me/) and X card tags before the 
 Set PUBLIC_ORIGIN at build time as well as runtime for any domain other than https://khmerbible.com. The build versions each image URL using the JPEG content. Deploy the reader bundle and Docker image from the same revision, since the bundle contains the tags and the container serves the images.
 
 The 1200 × 630 JPEGs in [brand/share](brand/share/) are ready to use. They place the logo's book and a title in the modern Khmer face on blue, with everything inside a central square for apps that crop. To refresh the artwork after a logo, font or catalog change, run `npm run build`, then `node scripts/share-images.cjs` with the same Playwright setup as the navigation tests, then `npm test` to rebuild the pages and check the image URLs.
+
+## Interface icons
+
+`reader/icons.js` holds the interface icons. They come from [Lucide](https://lucide.dev) 1.97.0, apart from the two line-spacing icons, which are ours. Take new ones from the same set. Its [license](reader/lucide.license) travels with every page.
 
 ## Browser and home-screen icons
 

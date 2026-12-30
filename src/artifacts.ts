@@ -11,7 +11,7 @@ export const ntCodes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1T
 export const otCodes=['RUT','GEN','EXO','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
 export const codes=[...ntCodes,...otCodes]
 import type {Dictionary} from './dictionary.js'
-type Manifest={dictionary:{html:string,data:string},edition:number,status:string,data:string,books:Record<string,{html:string,data:string}>}
+type Manifest={dictionary:{html:string,data:string},search:string,edition:number,status:string,data:string,books:Record<string,{html:string,data:string}>}
 export function load(code='JHN'){
  const manifest:Manifest=JSON.parse(readFileSync(resolve(dir,'manifest.json'),'utf8'))
  if(!codes.includes(code)||manifest.status!=='draft'||manifest.edition!==8||hash(JSON.stringify(manifest.books))!==manifest.data)throw Error('Invalid Bible draft')

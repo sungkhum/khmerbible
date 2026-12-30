@@ -15,9 +15,13 @@ if(hash(html)!==(code==='dictionary'?manifest.dictionary:manifest.books[code]).h
 const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
 if(!scripts.length)throw Error('Missing reader')
 const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
-const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+const csp="default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 return [code,{html,gzip:gzipSync(html,{level:4}),csp}] as const
 }))
+// The page asks for this file by its hash, so browsers may keep it.
+const searchText=readFileSync(resolve(dir,'search.js'),'utf8')
+if(hash(searchText)!==manifest.search)throw Error('Search text checksum mismatch')
+const verses=Buffer.from(searchText.slice('loadVerses('.length,-2)),versesGzip=gzipSync(verses,{level:9})
 const images=new Map(codes.map(code=>{
   const {path,bytes}=shareImage(code)
   return [path,bytes] as const
@@ -90,6 +94,15 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     res.setHeader('Content-Length',asset.bytes.length)
     res.setHeader('Cache-Control',asset.type==='application/manifest+json'?'no-cache':'public, max-age=86400')
     res.end(asset.bytes)
+    return
+  }
+  if(path==='/verses.json'){
+    const compress=/\bgzip\b/.test(req.headers['accept-encoding']||'')
+    if(compress)res.setHeader('Content-Encoding','gzip')
+    res.setHeader('Vary','Accept-Encoding')
+    res.setHeader('Content-Type','application/json')
+    res.setHeader('Cache-Control',req.url?.split('?v=')[1]===manifest.search.slice(0,12)?'public, max-age=31536000, immutable':'no-cache')
+    res.end(compress?versesGzip:verses)
     return
   }
   if(path==='/robots.txt'){res.setHeader('Content-Type','text/plain');res.end(robots);return}

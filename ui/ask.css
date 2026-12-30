@@ -8,7 +8,7 @@
 #detail .questionTitle p{font:650 19px/1.88 var(--face),system-ui;color:var(--ink);margin:0 0 14px}
 #detail .questionTitle [lang=en]{font:600 18px/1.55 system-ui}
 .noteTitle,.tryQ b{color:var(--blue);font-size:14px}
-#detail .caution p{color:var(--muted);font-size:14px;border-left:2px solid var(--accent);padding-left:12px}
+#detail .caution p{color:var(--muted);font-size:14px}
 #askResult:focus{outline:none}
 .qWord,.tryQ{width:100%;text-align:left;justify-content:start;gap:13px}
 .qWord{background:var(--wash);color:var(--blue);margin-top:11px;padding:12px 16px;font-weight:550}
