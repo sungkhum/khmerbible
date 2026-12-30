@@ -12,6 +12,10 @@ each('a[data-review]',a=>{
 })
 document.getElementById('review').hidden=!review
 fillIcons()
+// The header follows the page, and takes a ground once the top has gone.
+const bar=document.querySelector('header')
+bar.classList.add('held')
+new IntersectionObserver(([e])=>bar.classList.toggle('moved',!e.isIntersecting)).observe(document.querySelector('.edge'))
 
 
 // Scenes from the reader, played in place. Each is written finished, so

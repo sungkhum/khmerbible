@@ -67,6 +67,18 @@ header nav{display:none}
 header button{width:48px;height:48px;padding:0;color:#ffffffd9}
 header button svg{width:22px;height:22px}
 #account{margin-right:-12px}
+/* The way into the reader stays in reach. Once the page has moved, the bar
+   takes the cover's color so it reads over every zone. */
+.edge{position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none}
+header.held{position:fixed}
+header::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:100vw;margin-left:-50vw;background:var(--spine);box-shadow:0 1px #ffffff1f,0 10px 26px -14px #000a;opacity:0;transition:opacity 200ms ease;pointer-events:none}
+header.moved::before{opacity:1}
+.open{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:auto;padding:0 16px 0 18px;border-radius:22px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff8a;color:#fff;font-size:15px;font-weight:650;line-height:1.75;text-decoration:none;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color 200ms ease,color 200ms ease,box-shadow 200ms ease,transform 160ms var(--ease-out)}
+.open svg{order:1;flex:none;width:16px;height:16px}
+.moved .open{background:#fff;box-shadow:0 6px 18px -8px #0a142866;color:var(--deep)}
+.open:active{transform:scale(.97)}
+.start{margin-top:18px}
+#read{scroll-margin-top:40px}
 
 .hero{display:grid;grid-template-columns:minmax(0,1fr);padding-block:0 26px}
 /* The logo without its tile. It is open from the first paint and never
@@ -337,6 +349,7 @@ code{font:13px/1.7 ui-monospace,monospace}
 @media(min-width:900px){
  header{justify-content:flex-start}
  header nav{display:flex;gap:30px;margin-right:auto}
+ .open{margin-right:10px}
  header nav a{display:inline-flex;align-items:center;min-height:48px;color:#fff;font-size:16px;text-decoration:none}
  .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:1fr auto minmax(var(--notice),auto) 1fr;--notice:121px;column-gap:clamp(36px,5vw,84px);--book:244px;min-height:max(min(calc(100svh - 60px - var(--fold)),760px),650px);align-content:center;padding-block:16px 20px}
  .intro{grid-area:2/1}
@@ -423,12 +436,14 @@ button:active{opacity:.72}
  .button.primary:hover{filter:brightness(1.07)}
  .account button.primary:hover{color:#fff}
  header nav a:hover{text-decoration:underline;text-decoration-thickness:1px}
+ header:not(.moved) .open:hover{background:#ffffff38}
+ .moved .open:hover{background:#f1f4fb}
  .books a:hover{text-decoration-color:currentColor}
 }
 @media(prefers-reduced-motion:reduce){
  #motion{display:none}
- .scene *,.scene::after,.button,button,button svg{transition:none!important}
- .button:active,button:active svg,.segments button:active{transform:none}
+ .scene *,.scene::after,.button,button,button svg,.open,header::before{transition:none!important}
+ .button:active,button:active svg,.segments button:active,.open:active{transform:none}
 }
 /* The title is centered with the draft notice, so its room is held even if the
    page paints before that part of it has arrived. */
