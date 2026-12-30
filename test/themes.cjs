@@ -15,8 +15,11 @@ const state=page=>page.evaluate(()=>({
  tab:decodeURIComponent(document.querySelector('link[rel=icon][type="image/svg+xml"]').href).match(/id="tp([a-z]+)t"/)?.[1],
 }))
 async function expect(page,theme,dark){
- // A device change reaches the page with the next frame.
- await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,dark,{timeout:2000}).catch(()=>{})
+ // A pointer or device change can reach the page with the next frame.
+ await page.waitForFunction(([theme,dark])=>{
+  const root=document.documentElement
+  return root.dataset.theme===theme&&root.classList.contains('dark')===dark
+ },[theme,dark],{timeout:2000})
  const now=await state(page)
  assert.deepEqual([now.theme,now.dark,now.bar,now.mark,now.tab],[theme,dark,now.paper,'#mark-'+theme,theme])
  return now.paper
@@ -58,7 +61,7 @@ async function choose(browser,width){
   assert(box.width>=44&&box.height>=44,name+' '+JSON.stringify(box))
   assert(await button.evaluate(n=>n.scrollWidth<=n.clientWidth),name+' label')
   await button.click()
-  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  await page.waitForFunction(name=>document.querySelector('.themes [data-name='+name+']').getAttribute('aria-pressed')==='true',name)
   assert.equal(await page.locator('.themes [aria-pressed=true]').count(),1)
   for(const [value,dark] of [['true',true],['false',false]]){
    await page.click('.lighting [data-dark='+value+']')
@@ -124,6 +127,56 @@ async function choose(browser,width){
  assert.deepEqual(errors,[])
  await context.close()
  console.log('Theme picker passed',width)
+}
+async function reveal(browser,width){
+ const {context,page,errors}=await start(browser,width)
+ await page.goto(reader.replace(/\/read$/,'/notes'));await ready(page)
+ await page.locator('#settings').click()
+ await page.evaluate(()=>{
+  const root=document.documentElement,start=document.startViewTransition.bind(document)
+  window.reveals=[]
+  document.startViewTransition=update=>{
+   const result={};window.reveals.push(result)
+   const transition=start(update)
+   transition.ready.then(()=>{
+    const snapshot=getComputedStyle(root,'::view-transition-new(root)')
+    result.clip=snapshot.clipPath;result.duration=snapshot.animationDuration
+   },()=>{})
+   transition.finished.then(()=>{result.finished=true})
+   return transition
+  }
+ })
+ const verse=()=>page.locator('.verse.current').evaluate(n=>n.getBoundingClientRect().top)
+ const before=await verse(),target=page.locator('.themes [data-name=sunrise]')
+ const box=await target.boundingBox(),x=Math.round(box.x+10),y=Math.round(box.y+12)
+ if(width<821)await page.touchscreen.tap(x,y)
+ else await page.mouse.click(x,y)
+ await page.waitForFunction(()=>window.reveals[0]?.finished)
+ const [animation]=await page.evaluate(()=>window.reveals)
+ assert.match(animation.clip,new RegExp('^circle\\(.* at '+x+'px '+y+'px\\)$'))
+ assert.equal(animation.duration,'0.22s')
+ await expect(page,'sunrise',false)
+ assert.equal(await verse(),before)
+ assert(await page.locator('#modal').evaluate(n=>n.open))
+ await page.evaluate(()=>{
+  // Both choices must survive when the second arrives before the first snapshot.
+  for(const selector of ['.themes [data-name=berry]','.lighting [data-dark=true]']){
+   document.querySelector(selector).dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:50,clientY:50}))
+  }
+ })
+ await page.waitForFunction(()=>window.reveals[1]?.finished)
+ await expect(page,'berry',true)
+ await target.focus();await page.keyboard.press('Enter')
+ await expect(page,'sunrise',true)
+ assert.equal(await target.evaluate(n=>n===document.activeElement),true)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.locator('.lighting [data-dark=false]').click()
+ await expect(page,'sunrise',false)
+ assert.equal(await page.evaluate(()=>window.reveals.length),2)
+ assert.equal(await verse(),before)
+ assert.deepEqual(errors,[])
+ await context.close()
+ console.log('Theme reveal passed',width)
 }
 async function preferences(browser){
  const {context,page,errors}=await start(browser,390,'dark')
@@ -191,6 +244,7 @@ async function noFlash(browser,path){
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
  try{
   await Promise.all([320,390,1280].map(width=>choose(browser,width)))
+  for(const width of [390,1280])await reveal(browser,width)
   await preferences(browser)
   if(origin)for(const path of ['/#3:16/notes','/dictionary'])await noFlash(browser,path)
  }finally{await browser.close()}

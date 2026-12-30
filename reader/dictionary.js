@@ -10,7 +10,7 @@ const key=id=>'#'+encodeURIComponent(id).replace('%2F','/')
 const path=(code,ref,pos)=>bible(code,'#'+ref+(pos?'/word/'+pos:'/guide'))
 const phone=matchMedia('(max-width:820px)')
 let shown='',active
-$('mode').onclick=()=>setLighting(!dark)
+$('mode').onclick=toggleLighting
 function results(){
  const raw=query.value,group=filter.value
  list.replaceChildren()

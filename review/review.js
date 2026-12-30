@@ -1369,11 +1369,11 @@ function openSettings(){
   const colors=el('div',undefined,'themes'),light=el('div',undefined,'segments'),size=el('div',undefined,'segments'),source=el('div',undefined,'segments')
   const paint=()=>{for(const b of colors.children)on(b,b.dataset.name===theme);for(const b of light.children)on(b,b.dataset.dark===String(lighting))}
   for(const [name,label] of Object.entries(themes)){
-   const b=btn('',()=>{setTheme(name);paint()});b.dataset.name=name
+   const b=btn('',event=>{setTheme(name,event);paint()});b.dataset.name=name
    const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS(s.namespaceURI,'use')
    s.setAttribute('viewBox','0 0 40 40');s.setAttribute('aria-hidden','true');u.setAttribute('href','#mark-'+name);s.append(u);b.append(s,el('span',label));colors.append(b)
   }
-  for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){const b=btn(label,()=>{setLighting(value);paint()});b.dataset.dark=String(value);light.append(b)}
+  for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){const b=btn(label,event=>{setLighting(value,event);paint()});b.dataset.dark=String(value);light.append(b)}
   const shown=el('output',num((phone.matches?19:21)+scale)),by=step=>()=>{scale=Math.max(-4,Math.min(10,scale+step));prefs('scale',scale);appearance();shown.textContent=num((phone.matches?19:21)+scale)}
   const less=btn('ក',by(-1),'less'),more=btn('ក',by(1),'more');less.ariaLabel='អក្សរតូចជាង';more.ariaLabel='អក្សរធំជាង';size.append(less,shown,more)
   for(const [label,value] of [['លាក់',false],['បង្ហាញ',true]]){const b=on(btn(label,()=>{setOriginal(value);for(const x of source.children)on(x,x===b)}),original()===value);source.append(b)}
@@ -1438,7 +1438,7 @@ fillIcons($('top'))
 paintTheme();paintLighting();appearance()
 document.addEventListener('themechange',paintLighting)
 phone.addEventListener('change',()=>{appearance();if(here){here.panel.inert=!here.ref&&phone.matches;if(here.ref){placeFoot();roomToWrite()}else emptyPanel()}})
-$('lighting').onclick=()=>setLighting(!dark)
+$('lighting').onclick=toggleLighting
 $('settings').onclick=$('menu').onclick=openSettings
 $('who').onclick=()=>account.open()
 // Point back at the verse in view, at the moment the link is used.

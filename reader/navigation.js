@@ -461,11 +461,11 @@ function themePicker(p){
  const colors=el('div',undefined,'themes'),light=el('div',undefined,'segments lighting')
  for(const [box,label] of [[colors,'ពណ៌'],[light,'ពន្លឺ']]){box.role='group';box.ariaLabel=label}
  for(const [name,label] of Object.entries(themes)){
-  const b=btn(label,()=>setTheme(name));b.dataset.name=name
+  const b=btn(label,event=>setTheme(name,event));b.dataset.name=name
   b.prepend(themeMark(name));colors.append(b)
  }
  for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){
-  const b=btn(label,()=>setLighting(value));b.dataset.dark=value;light.append(b)
+  const b=btn(label,event=>setLighting(value,event));b.dataset.dark=value;light.append(b)
  }
  p.append(colors,light);themeControls()
 }
@@ -514,7 +514,7 @@ function settings(all){
  textPicker(box)
  if(all)box.append(accountSlot('accountPlace',accountRow))
 }
-$('theme').onclick=()=>setLighting(!dark)
+$('theme').onclick=toggleLighting
 $('settings').onclick=()=>settings(true)
 $('search').onclick=find;$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=()=>settings()
 $('dismiss').onclick=dismiss

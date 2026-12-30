@@ -77,3 +77,13 @@
 html{background:var(--paper)}
 /* Change every color in the same frame instead of fading controls in late. */
 .recolor,.recolor *,.recolor *::before,.recolor *::after{transition:none!important}
+
+/* Keep each snapshot's ink and paper together as the new palette is revealed. */
+.theme-reveal::view-transition{pointer-events:none}
+.theme-reveal::view-transition-group(root){animation:none}
+.theme-reveal::view-transition-old(root),.theme-reveal::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.theme-reveal::view-transition-new(root){animation:reveal-theme 220ms var(--ease-out) both}
+@keyframes reveal-theme{
+ from{clip-path:circle(0px at var(--theme-reveal-origin))}
+ to{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-origin))}
+}

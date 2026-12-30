@@ -26,14 +26,15 @@ function prefs(key,val){
  }catch{return val===undefined?null:false}
 }
 const night=matchMedia('(prefers-color-scheme: dark)')
+const themeMotion=matchMedia('(prefers-reduced-motion: no-preference)')
 // lighting is true for dark, false for light and null to follow the device.
-let theme,lighting,dark,plain
+let theme,lighting,dark,plain,cancelThemeReveal
 function loadTheme(){
  const name=prefs('theme'),saved=prefs('dark')
  theme=Object.keys(themes).includes(name)?name:'sky'
  lighting=typeof saved==='boolean'?saved:null
  plain=!!(prefs('plain')??true)
- paintFace();paintTheme()
+ paintFace();updateTheme()
 }
 // Khmer text starts in the modern face. A saved false keeps the book style.
 function paintFace(){document.documentElement.style.setProperty('--face',plain?'K':'N')}
@@ -55,9 +56,39 @@ function paintTheme(){
  root.classList.remove('recolor')
  document.dispatchEvent(new Event('themechange'))
 }
-function setTheme(name){theme=name;prefs('theme',name);paintTheme()}
-function setLighting(value){lighting=value;prefs('dark',value);paintTheme()}
-night.addEventListener('change',()=>{if(lighting===null)paintTheme()})
+function updateTheme(event){
+ // An interrupted snapshot must never repaint over a more recent choice.
+ if(cancelThemeReveal){cancelThemeReveal();paintTheme();return}
+ if(!event?.detail||!themeMotion.matches||!document.startViewTransition){paintTheme();return}
+ const root=document.documentElement,{clientX:x,clientY:y}=event
+ const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))
+ root.style.setProperty('--theme-reveal-origin',`${x}px ${y}px`)
+ root.style.setProperty('--theme-reveal-radius',`${Math.ceil(radius)}px`)
+ root.classList.add('theme-reveal')
+ const transition=document.startViewTransition(()=>{if(cancelThemeReveal===cancel)paintTheme()})
+ function clear(){
+  if(cancelThemeReveal!==cancel)return
+  cancelThemeReveal=null
+  root.classList.remove('theme-reveal')
+  root.style.removeProperty('--theme-reveal-origin')
+  root.style.removeProperty('--theme-reveal-radius')
+ }
+ function cancel(){transition.skipTransition();clear()}
+ cancelThemeReveal=cancel
+ transition.ready.catch(()=>{}) // A skipped snapshot still applies the theme.
+ transition.finished.then(clear,clear)
+}
+function setTheme(name,event){
+ const changed=theme!==name
+ theme=name;prefs('theme',name);updateTheme(changed?event:undefined)
+}
+function setLighting(value,event){
+ const changed=(lighting??night.matches)!==(value??night.matches)
+ lighting=value;prefs('dark',value);updateTheme(changed?event:undefined)
+}
+function toggleLighting(event){setLighting(!(lighting??night.matches),event)}
+night.addEventListener('change',()=>{if(lighting===null)updateTheme()})
+themeMotion.addEventListener('change',()=>{if(!themeMotion.matches&&cancelThemeReveal)updateTheme()})
 // Follow a change made in another tab, or on the page this one returns from.
 // The other tab's cookie may not be visible here yet, so take the value from the event.
 addEventListener('storage',e=>{
