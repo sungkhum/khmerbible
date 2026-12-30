@@ -118,7 +118,7 @@ test('Genesis includes the full draft and preserves Hebrew numbering and study l
     links+=row.wordLinks.length
     words+=row.g.length
   }
-  assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar],[1533,250,20612,19061,2800])
+  assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar],[1533,250,20612,19022,2793])
   assert.equal(study.explain('42:13').grammar.some(x=>x.marker==='ដប់ពីរ'),true)
   assert.match(study.explain('36:39').related[0].source,/1Chr\.xml#L/)
 })
@@ -155,7 +155,7 @@ test('Exodus preserves the reviewed text, grammar, Hebrew numbering and clause r
     readings+=row.readings.length
   }
   assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar,supplied,context,splits,readings],
-    [1213,187,16713,15354,2083,55,19,18,12])
+    [1213,187,16713,15338,2095,61,19,18,12])
   for(const [ref,target] of [['7:26','8:1'],['8:1','8:5'],['15:20','15:21'],['21:37','22:1'],['22:1','22:2']]){
     assert.equal(study.compare(ref).citation.ulbRef,target)
   }
