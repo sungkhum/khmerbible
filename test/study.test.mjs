@@ -53,7 +53,7 @@ test('HTTP interoperability and request limits',{timeout:25000},async t=>{
   await t.test('Open Graph and X cards for every reader route',()=>checkSharing(root,page,html))
   await t.test('browser and home-screen icons',()=>checkIcons(root))
   assert.match(html,/askPanel/)
-  assert.match(html,/kb-tile/)
+  for(const name of ['sky','sunrise','berry','ember','aurora'])assert.match(html,new RegExp('<symbol id="mark-'+name+'"'))
   assert.match(html,/class="bookTitle"/)
   assert.doesNotMatch(html,/class="scene"|id="grain"|<!--ART-->/)
   assert.match(html,/data:image\/svg\+xml;base64,/)
@@ -148,16 +148,38 @@ async function checkSharing(root,page,html){
   assert.equal(images.size,codes.length)
   assert.equal((await fetch(root+'/share/unknown.jpg')).status,404)
 }
-test('reader text retains contrast in both palettes',async()=>{
+test('every color theme retains contrast in light and dark',async()=>{
   const {readFileSync}=await import('node:fs')
-  const css=readFileSync('reader/app.css','utf8')
+  const css=readFileSync('reader/themes.css','utf8')
   function luminance(hex){
     if(hex.length===3)hex=hex.replace(/./g,c=>c+c)
     const rgb=hex.match(/../g).map(t=>parseInt(t,16)/255)
     return rgb.map(t=>t<=.04045?t/12.92:((t+.055)/1.055)**2.4).reduce((sum,t,i)=>sum+t*[.2126,.7152,.0722][i],0)
   }
-  for(const name of [':root{',':root.dark{']){
-    const values=Object.fromEntries([...css.split(name)[1].split('}')[0].matchAll(/--(\w+):#([\da-f]+)/gi)].map(m=>[m[1],luminance(m[2])+.05]))
+  const script=readFileSync('reader/theme.js','utf8').match(/const themes=\{([^}]+)\}/)[1]
+  const names=[...script.matchAll(/(\w+):/g)].map(m=>m[1])
+  assert.deepEqual(names,['sky','sunrise','berry','ember','aurora'])
+  const blocks=names.flatMap(name=>['',".dark"].map(mode=>'\n:root'+mode+(name==='sky'?'':'[data-theme='+name+']')+'{'))
+  let roles
+  for(const name of blocks){
+    assert.equal(css.split(name).length,2,name)
+    const block=css.split(name)[1].split('}')[0]
+    const values=Object.fromEntries([...block.matchAll(/--(\w+):#([\da-f]+)/gi)].map(m=>[m[1],luminance(m[2])+.05]))
+    // A role missing from one theme would silently fall back to Sky.
+    assert.deepEqual(Object.keys(values),roles??=Object.keys(values),name)
+    const against=(fg,bg)=>Math.max(values[fg]/values[bg],values[bg]/values[fg])
+    // White labels on the button and side rail, including the draft label's 10% white fill.
+    for(const [gradient,veil] of [['button',0],['spine',25/255]]){
+      const stops=[...block.split('--'+gradient+':')[1].split(/[;\n]/)[0].matchAll(/#([\da-f]{6})/gi)].map(m=>m[1])
+      assert(stops.length>1)
+      for(const stop of stops){
+        const fill=stop.replace(/../g,t=>Math.round(parseInt(t,16)*(1-veil)+255*veil).toString(16).padStart(2,'0'))
+        assert(1.05/(luminance(fill)+.05)>=4.5,name+gradient+stop)
+      }
+    }
+    // Lines that carry meaning need 3:1 against what they sit on.
+    for(const [fg,bg] of [['underline','highlight'],['underline','paper'],['active','surface'],['active','paper'],['accent','highlight']])assert(against(fg,bg)>=3,name+fg+bg)
+    assert(against('paper','blue')>=4.5)
     for(const fg of ['ink','muted','accent','blue'])for(const bg of ['paper','tint','surface','wash']){
       assert(Math.max(values[fg]/values[bg],values[bg]/values[fg])>=4.5,name+fg+bg)
     }

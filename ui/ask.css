@@ -19,8 +19,8 @@
 .qActions button{padding:8px;font-size:14px;color:var(--blue)}
 .tryQ{padding:12px 0;border-bottom:1px solid var(--line);border-radius:0;line-height:1.9}
 .tryQ b{min-width:41px}
-#openAsk,.askBox .submitQ{background:var(--button);color:white;box-shadow:0 2px 5px #254fbd20;border-radius:11px}
-@media(hover:hover) and (pointer:fine){#openAsk:hover,.askBox .submitQ:hover{color:white;box-shadow:0 2px 8px #254fbd48}}
+#openAsk,.askBox .submitQ{background:var(--button);color:white;box-shadow:0 2px 5px color-mix(in srgb,var(--active) 13%,transparent);border-radius:11px}
+@media(hover:hover) and (pointer:fine){#openAsk:hover,.askBox .submitQ:hover{color:white;box-shadow:0 2px 8px color-mix(in srgb,var(--active) 28%,transparent)}}
 #openAsk{padding-inline:14px;font-weight:600}
 #openAsk svg{width:18px;height:18px}
 .askBox:focus-within{border-color:var(--blue)}

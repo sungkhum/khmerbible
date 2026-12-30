@@ -1,7 +1,6 @@
 *{box-sizing:border-box}
-:root{--page:#fff;--side:#f7f9fe;--ink:#18243c;--muted:#51617c;--line:#dfe5ef;--blue:#2056bb;--wash:#eaf1ff;--ease-out:cubic-bezier(.23,1,.32,1)}
-:root.dark{color-scheme:dark;--page:#101622;--side:#141e30;--ink:#edf3ff;--muted:#b2c2df;--line:#304059;--blue:#8ac4ff;--wash:#1c3354}
-body{margin:0;background:var(--page);font:16px/1.85 K,system-ui,sans-serif;color:var(--ink);height:100dvh;display:grid;grid-template-rows:auto 1fr;overscroll-behavior:none}
+:root{--ease-out:cubic-bezier(.23,1,.32,1)}
+body{margin:0;background:var(--paper);font:16px/1.85 K,system-ui,sans-serif;color:var(--ink);height:100dvh;display:grid;grid-template-rows:auto 1fr;overscroll-behavior:none}
 a,button{color:var(--blue);touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-decoration:none;cursor:pointer}
 button,select,input{font:inherit;min-height:44px;border-radius:11px;padding:6px 13px}
 button{background:var(--wash);border:0;font-weight:600;user-select:none}
@@ -10,9 +9,9 @@ header{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:1
 header a{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink)}
 header svg{height:38px;width:38px}h1{font-size:19px;margin:0;font-weight:650}header small{margin-left:auto}#mode{font-size:23px;line-height:1;min-width:44px}
 main{min-height:0;display:grid;grid-template-columns:minmax(300px,31%) 1fr}
-aside{background:var(--side);padding:24px 20px 0;display:flex;flex-direction:column;min-height:0;gap:10px;border-right:1px solid var(--line)}
+aside{background:var(--tint);padding:24px 20px 0;display:flex;flex-direction:column;min-height:0;gap:10px;border-right:1px solid var(--line)}
 label{font-weight:650}
-input,select{color:var(--ink);border:1px solid var(--line);width:100%;background:var(--page)}
+input,select{color:var(--ink);border:1px solid var(--line);width:100%;background:var(--paper)}
 #count,small,footer{font:14px/1.8 K,system-ui,sans-serif;color:var(--muted)}
 nav,article{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 nav{padding:2px 4px 40px;margin-inline:-4px}

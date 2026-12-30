@@ -1,0 +1,79 @@
+/* Color themes for every page. Each has its own light and dark values.
+   Roles keep the same job in all of them: --blue is the main reading accent,
+   --accent marks grammar and --underline marks word links. Paper stays close
+   to neutral so the saturated colors belong to controls and the mark.
+   Hues follow the icons in brand/. Lightness was solved in OKLCH against the
+   hardest background for each role. test/study.test.mjs checks the contrast. */
+:root{
+ color-scheme:light;--paper:#ffffff;--tint:#f5f7fc;--surface:#ffffff;--ink:#18243c;--muted:#51617c;
+ --blue:#2056bb;--accent:#5746ba;--line:#dfe5ef;--wash:#eaf1ff;
+ --highlight:#cddfff;--underline:#3170e4;--active:#2268e5;
+ --button:linear-gradient(118deg,#0862d9,#4649dd);
+ --spine:linear-gradient(168deg,#1768bd,#274caa 50%,#323b8b)
+}
+:root.dark{
+ color-scheme:dark;--paper:#101622;--tint:#141e30;--surface:#1c2940;--ink:#edf3ff;--muted:#b2c2df;
+ --blue:#8ac4ff;--accent:#c2b5ff;--line:#304059;--wash:#1c3354;
+ --highlight:#2a4c80;--underline:#78b8ff;--active:#6aafff;
+ --button:linear-gradient(115deg,#155ece,#5442d3);
+ --spine:linear-gradient(168deg,#1a4379,#1d3368 50%,#272856)
+}
+:root[data-theme=sunrise]{
+ color-scheme:light;--paper:#fefdfc;--tint:#fcf6f0;--surface:#ffffff;--ink:#33211b;--muted:#6e5a51;
+ --blue:#a53c01;--accent:#ae2b58;--line:#ece0d4;--wash:#ffedde;
+ --highlight:#ffd8b0;--underline:#cf4d00;--active:#cf4d00;
+ --button:linear-gradient(118deg,#ca4c03,#c21955);
+ --spine:linear-gradient(168deg,#ae4104,#a01c2f 50%,#7c1a4b)
+}
+:root.dark[data-theme=sunrise]{
+ color-scheme:dark;--paper:#19120f;--tint:#221915;--surface:#2f231e;--ink:#f4ede6;--muted:#cebeb1;
+ --blue:#ffb578;--accent:#ffafc0;--line:#4c3c34;--wash:#442b1f;
+ --highlight:#704328;--underline:#ff9d54;--active:#ff9d54;
+ --button:linear-gradient(115deg,#bd4600,#a9164a);
+ --spine:linear-gradient(168deg,#6c2d0a,#5e191f 50%,#4a152d)
+}
+:root[data-theme=berry]{
+ color-scheme:light;--paper:#fffcff;--tint:#faf4fb;--surface:#ffffff;--ink:#2d2037;--muted:#67586f;
+ --blue:#a12597;--accent:#6a43c4;--line:#e8dce9;--wash:#fae9fb;
+ --highlight:#f6cdf1;--underline:#c535af;--active:#c535af;
+ --button:linear-gradient(118deg,#c40a8f,#6d11be);
+ --spine:linear-gradient(168deg,#aa167d,#7e068e 50%,#4c1096)
+}
+:root.dark[data-theme=berry]{
+ color-scheme:dark;--paper:#17101a;--tint:#201724;--surface:#2d2133;--ink:#f4eef5;--muted:#cbbcd2;
+ --blue:#ffaaec;--accent:#cbbbff;--line:#4a3a52;--wash:#432649;
+ --highlight:#713975;--underline:#ff8fe1;--active:#ff8fe1;
+ --button:linear-gradient(115deg,#b41584,#6519ae);
+ --spine:linear-gradient(168deg,#6b184f,#4d1656 50%,#30145c)
+}
+:root[data-theme=ember]{
+ color-scheme:light;--paper:#fef8f0;--tint:#faefe3;--surface:#fffcf8;--ink:#391d1f;--muted:#735151;
+ --blue:#a22f45;--accent:#834d13;--line:#e8d3c3;--wash:#fde2d6;
+ --highlight:#ffc7b2;--underline:#cb3b44;--active:#cb3b44;
+ --button:linear-gradient(118deg,#b32228,#741432);
+ --spine:linear-gradient(168deg,#7c2135,#5f162b 50%,#421022)
+}
+:root.dark[data-theme=ember]{
+ color-scheme:dark;--paper:#200f13;--tint:#2b141a;--surface:#3c1e25;--ink:#f8ecdf;--muted:#dabfb3;
+ --blue:#ffb7a5;--accent:#f0c168;--line:#5d373e;--wash:#55232c;
+ --highlight:#84383b;--underline:#ff9e91;--active:#ff9e91;
+ --button:linear-gradient(115deg,#ba2c25,#8b173a);
+ --spine:linear-gradient(168deg,#67212f,#4f1726 50%,#3b101f)
+}
+:root[data-theme=aurora]{
+ color-scheme:light;--paper:#fbfefe;--tint:#eef9f9;--surface:#ffffff;--ink:#112937;--muted:#48626d;
+ --blue:#056972;--accent:#654abb;--line:#d1e4e6;--wash:#d7f6f3;
+ --highlight:#a9ebdb;--underline:#098585;--active:#098585;
+ --button:linear-gradient(118deg,#007671,#364ab5);
+ --spine:linear-gradient(168deg,#056965,#045066 50%,#2b3077)
+}
+:root.dark[data-theme=aurora]{
+ color-scheme:dark;--paper:#07141d;--tint:#081c27;--surface:#0b2835;--ink:#e6f3f2;--muted:#aac9d1;
+ --blue:#60ddbf;--accent:#cac0fe;--line:#234552;--wash:#033940;
+ --highlight:#025959;--underline:#4fcb9c;--active:#4fcb9c;
+ --button:linear-gradient(115deg,#076f6b,#3c41ae);
+ --spine:linear-gradient(168deg,#034441,#003343 50%,#1b1f51)
+}
+html{background:var(--paper)}
+/* Change every color in the same frame instead of fading controls in late. */
+.recolor,.recolor *,.recolor *::before,.recolor *::after{transition:none!important}

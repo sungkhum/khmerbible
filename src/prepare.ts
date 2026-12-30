@@ -13,6 +13,13 @@ const icons=`<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="ព្រះគម្ពីរ">
 <link rel="manifest" href="/site.webmanifest">`
+// One symbol per color theme. Sky is the public logo and the default.
+const marks='<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+['sky','sunrise','berry','ember','aurora'].map(name=>{
+  const svg=readFileSync(resolve(project,'brand',name==='sky'?'khmerbible.svg':'themes/'+name+'.svg'),'utf8')
+  const mark=svg.match(/^<svg [^>]*viewBox="([^"]+)"[^>]*><title>[^<]*<\/title>([\s\S]+)<\/svg>\s*$/)
+  assert(mark,'Check the mark for '+name)
+  return `<symbol id="mark-${name}" viewBox="${mark[1]}">${mark[2]}</symbol>`
+}).join('')+'</svg>'
 
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
@@ -92,8 +99,9 @@ patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{
 patch('/*STUDY*/',createStudy.toString())
 patch('/*NAVIGATION*/',asset('navigation.js'))
 patch('/*JS*/',[asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
-const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
-patch('<!--BRAND-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
+patch('/*THEMES*/',asset('themes.css'))
+patch('/*THEME*/',asset('theme.js'))
+patch('<!--MARKS-->',marks)
 patch('<!--APP-ICONS-->',icons)
 patch('/*DATA*/',JSON.stringify(book).replaceAll('</','<\\/'))
 books[code]={data:hash(raw),html:hash(html)}
@@ -118,8 +126,9 @@ for(const font of ['kantumruy-pro','noto-serif-khmer']){
  inject('FONT-'+font,readFileSync(resolve(project,'reader',font+'.woff2')).toString('base64'))
  page+='\n<!--'+asset(font+'.license')+'-->'
 }
-const brand=(name:string)=>readFileSync(resolve(project,'brand',name+'.svg'),'utf8')
-inject('<!--ICON-->',brand('khmerbible').replace('role="img" aria-labelledby="kb-title"','aria-hidden="true"'))
+inject('/*THEMES*/',asset('themes.css'))
+inject('/*THEME*/',asset('theme.js'))
+inject('<!--MARKS-->',marks)
 inject('<!--APP-ICONS-->',icons)
 inject('/*STYLE*/',asset('dictionary.css'))
 inject('/*FACTORY*/',createDictionary.toString())

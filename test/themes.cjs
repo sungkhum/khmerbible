@@ -1,0 +1,166 @@
+// Run after npm test. With no URL, exercise the offline pages.
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+const origin=process.argv[2]
+const reader=(origin?origin+'/':pathToFileURL('bundle/JHN.html').href)+'#3:16/read'
+const dictionary=origin?origin+'/dictionary':pathToFileURL('bundle/dictionary.html').href
+const names=['sky','sunrise','berry','ember','aurora']
+const state=page=>page.evaluate(()=>({
+ theme:document.documentElement.dataset.theme,
+ dark:document.documentElement.classList.contains('dark'),
+ paper:getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+ bar:document.querySelector('meta[name=theme-color]').content,
+ mark:document.querySelector('.brandMark use').getAttribute('href'),
+ tab:decodeURIComponent(document.querySelector('link[rel=icon][type="image/svg+xml"]').href).match(/id="tp([a-z]+)t"/)?.[1],
+}))
+async function expect(page,theme,dark){
+ // A device change reaches the page with the next frame.
+ await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,dark,{timeout:2000}).catch(()=>{})
+ const now=await state(page)
+ assert.deepEqual([now.theme,now.dark,now.bar,now.mark,now.tab],[theme,dark,now.paper,'#mark-'+theme,theme])
+ return now.paper
+}
+async function start(browser,width,colorScheme='light'){
+ const phone=width<821
+ const context=await browser.newContext({viewport:{width,height:phone?780:900},isMobile:phone,hasTouch:phone,colorScheme})
+ const page=await context.newPage(),errors=[]
+ context.on('weberror',e=>errors.push(e.error().message))
+ // The ICO fallback exists only on the server.
+ context.on('console',e=>{if(e.type()==='error'&&e.location().url!=='file:///favicon.ico')errors.push(e.text().slice(0,160))})
+ page.setDefaultTimeout(8000)
+ return {context,page,errors}
+}
+const ready=page=>page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'))
+async function choose(browser,width){
+ const {context,page,errors}=await start(browser,width)
+ await page.goto(reader);await ready(page)
+ await expect(page,'sky',false)
+ const y=()=>page.locator('.verse.current').evaluate(n=>n.getBoundingClientRect().top)
+ const before=await y(),papers=new Set()
+ // page.click would scroll the sticky toolbar's pane before pressing.
+ const font=await page.locator('#font').boundingBox()
+ await page.mouse.click(font.x+font.width/2,font.y+font.height/2)
+ for(const name of names){
+  const button=page.locator('.themes [data-name='+name+']')
+  const box=await button.boundingBox()
+  assert(box.width>=44&&box.height>=44,name+' '+JSON.stringify(box))
+  assert(await button.evaluate(n=>n.scrollWidth<=n.clientWidth),name+' label')
+  await button.click()
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('.themes [aria-pressed=true]').count(),1)
+  for(const [value,dark] of [['true',true],['false',false]]){
+   await page.click('.lighting [data-dark='+value+']')
+   papers.add(await expect(page,name,dark))
+  }
+ }
+ assert.equal(papers.size,10)
+ for(const label of await page.locator('.lighting button').all())assert(await label.evaluate(n=>n.scrollWidth<=n.clientWidth&&n.offsetHeight<50))
+ // Keyboard choice keeps focus where it was.
+ await page.locator('.themes [data-name=berry]').focus()
+ await page.keyboard.press('Enter')
+ await expect(page,'berry',false)
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.name),'berry')
+ // Recoloring never moves the verse being read.
+ assert(Math.abs(await y()-before)<2)
+ // Changing the font keeps this longer panel in place.
+ await page.locator('#panel').evaluate(n=>n.scrollTop=n.scrollHeight)
+ const top=await page.locator('#panel').evaluate(n=>n.scrollTop)
+ const plain=page.locator('#panel > button').nth(1)
+ await plain.click()
+ // The sample text can get shorter, which lowers the furthest scroll position.
+ const [now,furthest]=await page.locator('#panel').evaluate(n=>[n.scrollTop,n.scrollHeight-n.clientHeight])
+ assert(Math.abs(now-Math.min(top,furthest))<3,[now,top,furthest].join())
+ await page.locator('#panel > button').first().click()
+ await page.keyboard.press('Escape')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+ await page.reload();await ready(page)
+ await expect(page,'berry',false)
+ // Chrome gives each offline file its own storage, so sharing needs the server.
+ if(origin){
+  // The dictionary shares the choice, and going back picks up a change there.
+  await page.goto(dictionary)
+  await expect(page,'berry',false)
+  await page.click('#mode')
+  await expect(page,'berry',true)
+  await page.goBack();await ready(page)
+  await expect(page,'berry',true)
+  // An open tab follows another one.
+  const other=await context.newPage()
+  await other.goto(origin+'/dictionary')
+  await page.bringToFront();await page.click('#theme')
+  await other.waitForFunction(()=>!document.documentElement.classList.contains('dark'))
+ }
+ assert.deepEqual(errors,[])
+ await context.close()
+ console.log('Theme picker passed',width)
+}
+async function preferences(browser){
+ const {context,page,errors}=await start(browser,390,'dark')
+ await page.goto(reader);await ready(page)
+ await expect(page,'sky',true)
+ // Without a saved choice, follow the device as it changes.
+ await page.emulateMedia({colorScheme:'light'})
+ await expect(page,'sky',false)
+ await page.evaluate(()=>{setTheme('ember');setLighting(true)})
+ await expect(page,'ember',true)
+ await page.click('#font');await page.click('.lighting [data-dark=null]')
+ await expect(page,'ember',false)
+ await page.emulateMedia({colorScheme:'dark'})
+ await expect(page,'ember',true)
+ // Settings from before color themes keep working. Bad values are ignored.
+ for(const [theme,dark,expected] of [[null,'false',['sky',false]],['"nope"','"x"',['sky',true]],['{broken','null',['sky',true]],['["ember"]','1',['sky',true]],['"constructor"','true',['sky',true]]]){
+  await page.evaluate(([theme,dark])=>{localStorage.clear();if(theme)localStorage.setItem('jn8.theme',theme);localStorage.setItem('jn8.dark',dark)},[theme,dark])
+  await page.reload();await ready(page)
+  await expect(page,...expected)
+ }
+ assert.deepEqual(errors,[])
+ await context.close()
+ // With storage blocked, a choice still applies until the page closes.
+ const blocked=await start(browser,390)
+ await blocked.page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError')}}))
+ await blocked.page.goto(reader);await ready(blocked.page)
+ await blocked.page.click('#font');await blocked.page.click('.themes [data-name=aurora]')
+ await expect(blocked.page,'aurora',false)
+ assert.deepEqual(blocked.errors,[])
+ await blocked.context.close()
+ console.log('Theme preferences passed')
+}
+// Sample every painted frame of a slow load for the wrong paper or mark.
+async function noFlash(browser,path){
+ const {context,page,errors}=await start(browser,390,'light')
+ await context.addInitScript(()=>{
+  localStorage.setItem('jn8.theme','"aurora"');localStorage.setItem('jn8.dark','true')
+  window.frames_=[];window.shift=0
+  new PerformanceObserver(l=>{for(const e of l.getEntries())window.shift+=e.value}).observe({type:'layout-shift',buffered:true})
+  const look=()=>{
+   if(document.body){
+    const mark=document.querySelector('.brandMark use')
+    window.frames_.push(getComputedStyle(document.documentElement).backgroundColor+' '+(mark?.getAttribute('href')??'#mark-aurora'))
+   }
+   requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+ })
+ const session=await context.newCDPSession(page)
+ await session.send('Network.enable')
+ await session.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:900000,uploadThroughput:200000})
+ await page.goto(origin+path,{timeout:30000})
+ await page.waitForTimeout(400)
+ const {seen,count,shift}=await page.evaluate(()=>({seen:[...new Set(window.frames_)],count:window.frames_.length,shift:window.shift}))
+ assert.equal(seen.length,1,JSON.stringify(seen))
+ assert.match(seen[0],/#mark-aurora$/)
+ // The dictionary's result list already moves by .02 when its data arrives.
+ assert(shift<(path==='/dictionary'?.03:.001),'layout shift '+shift)
+ assert.deepEqual(errors,[])
+ await context.close()
+ console.log('No theme flash across',count,'frames',path)
+}
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ try{
+  await Promise.all([320,390,1280].map(width=>choose(browser,width)))
+  await preferences(browser)
+  if(origin)for(const path of ['/#3:16/notes','/dictionary'])await noFlash(browser,path)
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

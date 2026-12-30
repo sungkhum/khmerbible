@@ -37,12 +37,16 @@ function btn(t,fn,cls,ic){const b=el('button',t,cls);b.onclick=fn;if(ic)b.prepen
 function on(b,v){b.setAttribute('aria-pressed',String(v));return b}
 let lang=prefs('lang')||'km',scale=prefs('scale')||0,loose=!!prefs('loose'),plain=!!prefs('plain')
 function appearance(){
- let root=document.documentElement;root.classList.toggle('dark',dark)
- document.querySelector('meta[name=theme-color]').content=dark?'#101622':'#ffffff'
+ const root=document.documentElement
  root.style.setProperty('--face',plain?'K':'N');root.style.setProperty('--f',((mobile.matches?19:21)+scale)+'px')
  root.style.setProperty('--lineheight',loose?'2.5':'2.12')
- $('theme').replaceChildren(icon(dark?'sun':'moon'))
 }
+function themeControls(){
+ $('theme').replaceChildren(icon(dark?'sun':'moon'))
+ for(const b of document.querySelectorAll('.themes button'))on(b,b.dataset.name===theme)
+ for(const b of document.querySelectorAll('.lighting button'))on(b,b.dataset.dark===String(lighting))
+}
+document.addEventListener('themechange',themeControls)
 const chapters=Array.from({length:book.catalog[book.book].chapters},(_,i)=>i+1)
 const tabLabels={notes:'ការបកប្រែ',guide:'សិក្សា',word:'ភាសា'+languageName,links:'ខពាក់ព័ន្ធ',source:'ប្រភព',ask:'សួរ'}
 // A verse can fill several screens above the mobile study sheet. Follow
@@ -162,6 +166,7 @@ function readText(verses){
  if(!current.endsWith(':1'))reveal(true)
 }
 appearance()
+paintTheme()
 selectionFromHash()
 chapterLabel(current.split(':')[0])
 document.addEventListener('pointerdown',()=>document.body.classList.add('pointer'),true)

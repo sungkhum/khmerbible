@@ -238,13 +238,29 @@ function saved(){
  if(!marked.size)p.append(el('p','ចុចរូបសញ្ញាចំណាំលើផ្ទាំងសិក្សា ដើម្បីរក្សាទុកខគម្ពីរនៅលើឧបករណ៍នេះ។','help'))
  for(let r of marked)p.append(reference(r,rows[r].km,()=>{dismiss();go(r)}))
 }
+function themeMark(name){
+ const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use')
+ s.setAttribute('viewBox','0 0 40 40');s.setAttribute('aria-hidden','true');use.setAttribute('href','#mark-'+name)
+ s.append(use);return s
+}
 function settings(){
  const p=modal('របៀបអាន')
  function set(k,v){
   const button=[...p.querySelectorAll('button')].indexOf(document.activeElement)
-  prefs(k,v);keepPlace(appearance);settings()
+  const top=p.scrollTop
+  prefs(k,v);keepPlace(appearance);settings();p.scrollTop=top
   p.querySelectorAll('button')[button]?.focus({preventScroll:true})
  }
+ const colors=el('div',undefined,'themes'),light=el('div',undefined,'lighting')
+ for(const [box,label] of [[colors,'ពណ៌'],[light,'ពន្លឺ']]){box.role='group';box.ariaLabel=label}
+ for(const [name,label] of Object.entries(themes)){
+  const b=btn(label,()=>setTheme(name));b.dataset.name=name
+  b.prepend(themeMark(name));colors.append(b)
+ }
+ for(const [label,value] of [['ភ្លឺ',false],['ងងឹត',true],['តាមឧបករណ៍',null]]){
+  const b=btn(label,()=>setLighting(value));b.dataset.dark=value;light.append(b)
+ }
+ p.append(title('ពណ៌'),colors,light);themeControls()
  let s=el('div',undefined,'row')
  s.append(btn('ក −',()=>set('scale',scale=Math.max(-4,scale-2))),el('span',num((mobile.matches?19:21)+scale)+' px'),btn('ក +',()=>set('scale',scale=Math.min(10,scale+2))))
  p.append(title('ទំហំអក្សរ'),s,el('p','ព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់។','passage'),title('ពុម្ពអក្សរ'))
@@ -252,7 +268,7 @@ function settings(){
  p.append(title('គម្លាតបន្ទាត់'))
  for(let [x,v] of [['ធម្មតា',false],['ទូលាយ',true]])p.append(on(btn(x,()=>set('loose',loose=v)),loose===v))
 }
-$('theme').onclick=()=>{dark=!dark;prefs('dark',dark);appearance()}
+$('theme').onclick=()=>setLighting(!dark)
 $('search').onclick=find;$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=settings
 $('dismiss').onclick=dismiss
 $('modal').onclick=e=>{const a=$('modal').getBoundingClientRect();if(e.target===$('modal')&&(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom))dismiss()}

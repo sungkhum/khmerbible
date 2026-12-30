@@ -12,15 +12,7 @@ const phone=matchMedia('(max-width:740px)')
 let shown='',active
 const local=location.protocol==='file:'
 if(local)$('read').href='JHN.html'
-function readTheme(){
- document.querySelector('meta[name=theme-color]').content=document.documentElement.classList.contains('dark')?'#101622':'#ffffff'
-}
-$('mode').onclick=()=>{
- const v=document.documentElement.classList.toggle('dark')
- try{localStorage.setItem('jn8.dark',JSON.stringify(v))}catch{}
- readTheme()
-}
-readTheme()
+$('mode').onclick=()=>setLighting(!dark)
 function results(){
  const raw=query.value,group=filter.value
  list.replaceChildren()

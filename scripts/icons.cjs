@@ -6,10 +6,14 @@ const brand=resolve(__dirname,'../brand')
 const save=(name,bytes)=>writeFileSync(resolve(brand,'icons',name),bytes)
 const tab=readFileSync(resolve(brand,'favicon.svg'),'utf8')
 const app=readFileSync(resolve(brand,'khmerbible.svg'),'utf8')
-// Apple and Android supply their own corner masks. Extend all three gradients
+// Apple and Android supply their own corner masks. Extend the tile gradient
 // to the edge and keep the Android book inside the central 80% safe circle.
-const full=app.replace(/<path id="kb-tile" [^>]+>/,'<rect id="kb-tile" width="256" height="256"/>')
-const masked=full.replace('rotate(-11 128 128)','translate(128 128) scale(.9) translate(-128 -128) rotate(-11 128 128)')
+function swap(svg,from,to){
+ if(!from.test(svg))throw Error('The logo no longer matches '+from)
+ return svg.replace(from,to)
+}
+const full=swap(app,/<path (fill="url\(#tpskyt\)") d="[^"]+"\/>/,'<rect $1 x="256" y="256" width="512" height="512"/>')
+const masked=swap(full,/scale\(1\.05\)/,'scale(.96)')
 
 // Legacy ICO readers expect bottom-up BGRA bitmaps and a 1-bit transparency mask.
 function ico(frames){
