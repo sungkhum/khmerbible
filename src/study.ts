@@ -2,6 +2,8 @@ type Pair = {km:string,en:string}
 type Word = [string,string,string?,string?,string?]
 type GrammarKind = 'clause'|'genitive'|'possessive'|'person'|'plural'|'past'|'future'|'passive'|'other'|'lexical'
 type Verse = {
+  ulbClauses?:{first:number,last:number,ref:string,line:number,text:string}[],
+  grammarContext?:{marker:string,reason:Pair}[],
   grammarNotes?:Record<string,Pair>,
   grammarLinks:[number,number,number[],GrammarKind][],
   alternate?:string,bracketed?:string,sourceRef?:string,offset?:number,sourcePositions?:[string,number][],adjacentSource?:{ref:string,xml:number,m:number},review?:Pair,flow?:Pair,supplement?:{note:Pair,km:string,g:Word[]},explicitContext?:unknown,
@@ -186,7 +188,7 @@ export function createStudy(book:Book) {
     if(hebrew){
       for(const item of v.issues||[])notes.push(item.alternative,item.reason)
       for(const item of v.senses||[])notes.push(item.sense)
-      for(const item of v.supplied||[])notes.push(item.reason)
+      for(const item of [...v.supplied||[],...v.grammarContext||[]])notes.push(item.reason)
       notes.push(...Object.values(v.grammarNotes||{}))
     }
     // Prefer a verse's recorded explanation over a match in broader study material.
@@ -257,7 +259,7 @@ export function createStudy(book:Book) {
       reader:'https://khmerbible.com/'+(book.book==='JHN'?'':book.book)+'#'+ref+'/notes/'+v.focus,
       hebrew:xml,greek:hebrew?undefined:book.greek+(v.alternate?'sblgntapp/xml/'+book.xmlName+'.xml#L'+v.app.at(-1):'sblgnt/xml/'+book.xmlName+'.xml#L'+v.xml),
       morphology:hebrew?xml:v.m?book.resources.morph.base+book.morphFile+'#L'+v.m:null,
-      ulbRef:v.ulbRef,ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
+      ulbRef:v.ulbRef,ulbClauses:v.ulbClauses?.map(({first,last,ref,line})=>({first,last,ref,line})),ulb:book.ulb.url+'/src/commit/'+book.ulb.commit+'/'+book.ulb.file.split('/').pop()+'#L'+v.line}
   }
   // Offsets point into the untouched verse. A phrase can include several
   // original words and can also have a narrower link for just one of them.
@@ -313,7 +315,7 @@ export function createStudy(book:Book) {
   function explain(ref:string) {
     const v=rows[ref]
     const text=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
-    const original=hebrew?{hebrew:text,readings:v.readings,issues:v.issues,senses:v.senses,supplied:v.supplied}:{greek:text}
+    const original=hebrew?{hebrew:text,readings:v.readings,issues:v.issues,senses:v.senses,supplied:v.supplied,grammarContext:v.grammarContext}:{greek:text}
     const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
@@ -335,7 +337,7 @@ export function createStudy(book:Book) {
   }
   function compare(ref:string){
     const v=rows[ref]
-    return {citation:cite(ref),edition8:v.km,revision:v.revision,previous:v.previous?.km,ulb:v.ulb,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
+    return {citation:cite(ref),edition8:v.km,revision:v.revision,previous:v.previous?.km,ulb:v.ulb,ulbClauses:v.ulbClauses,earlier:v.history?{'6':v.history['6'],'7B':v.history['7B']}:null,
       readings:v.readings,apparatus:hebrew?undefined:v.app.map((line,i)=>({reading:v.alt[i]??null,url:book.greek+'sblgntapp/xml/'+book.xmlName+'.xml#L'+line})),
       note:v.note,editorial:v.decision??v.edit??null}
   }

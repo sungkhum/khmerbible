@@ -211,6 +211,10 @@ function translationChoices(s,v){
   const d=fold(v.issues.length>1?label+' · '+num(i+1):label)
   pair(d,alternative);pair(d,reason);s.append(d)
  }
+ for(const {marker,reason} of v.grammarContext||[]){
+  const d=fold((lang==='en'?'Grammar in context':'វេយ្យាករណ៍ក្នុងបរិបទ')+' · '+marker)
+  pair(d,reason);s.append(d)
+ }
  for(const {start,marker,reason} of v.supplied||[]){
   const d=fold((lang==='en'?'Supplied in Khmer':'ពាក្យបន្ថែមក្នុងភាសាខ្មែរ')+' · '+marker)
   d.dataset.supplied=start
@@ -403,8 +407,15 @@ function sources(v){
   d.append(link('SBLGNT · Apparatus ↗',data.greek+'sblgntapp/xml/'+data.xmlName+'.xml#L'+v.app[0]+(v.app.length>1?'-L'+v.app.at(-1):'')));s.append(d)
  }
  const c=block('ប្រៀបធៀបសំណៅ','split')
- for(let [t,x] of [['សំណៅទី៨',v.km],['Khmer ULB 12.1'+(v.ulbRef&&v.ulbRef!==current?' · '+addr(v.ulbRef):''),v.ulb],['សំណៅទី៨ មុនកែសម្រួល',v.previous?.km],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
- c.append(link('Khmer ULB · '+(v.ulbRef?addr(v.ulbRef)+' · ':'')+'L'+v.line+' ↗',data.ulb.url+'/src/commit/'+data.ulb.commit+'/'+data.ulb.file.split('/').pop()+'#L'+v.line))
+ c.append(el('b','សំណៅទី៨','mini'),el('p',v.km))
+ const parallels=v.ulbClauses||[{ref:v.ulbRef,line:v.line,text:v.ulb}]
+ for(const {ref,text,first,last} of parallels){
+  const label=ref&&(ref!==current||first)?' · '+addr(ref):''
+  const range=first?' · '+(lang==='en'?'Hebrew words ':'ពាក្យហេព្រើរ ')+num(first+'–'+last):''
+  c.append(el('b','Khmer ULB 12.1'+label+range,'mini'),el('p',text))
+ }
+ for(let [t,x] of [['សំណៅទី៨ មុនកែសម្រួល',v.previous?.km],['សំណៅទី៦',v.history?.['6']],['សំណៅ 7B',v.history?.['7B']]])if(x)c.append(el('b',t,'mini'),el('p',x))
+ for(const {ref,line} of parallels)c.append(link('Khmer ULB · '+(ref?addr(ref)+' · ':'')+'L'+line+' ↗',data.ulb.url+'/src/commit/'+data.ulb.commit+'/'+data.ulb.file.split('/').pop()+'#L'+line))
  let e=block('ឯកសារសម្រាប់សិក្សា','study')
  e.append(el('small','តំណទៅឯកសារដើម។ ប្រើលេខសម្គាល់ដើម្បីរកមើលកំណត់សម្គាល់។'))
  let seen=new Set()

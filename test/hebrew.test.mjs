@@ -122,3 +122,45 @@ test('Genesis includes the full draft and preserves Hebrew numbering and study l
   assert.equal(study.explain('42:13').grammar.some(x=>x.marker==='ដប់ពីរ'),true)
   assert.match(study.explain('36:39').related[0].source,/1Chr\.xml#L/)
 })
+
+test('Exodus preserves the reviewed text, grammar, Hebrew numbering and clause references',()=>{
+  const {book}=load('EXO'),study=createStudy(book)
+  const units=new Set()
+  let words=0, links=0, grammar=0, supplied=0, context=0, splits=0, readings=0
+  for(const [ref,row] of Object.entries(book.rows)){
+    const record=study.explain(ref),guide=study.studyGuide(ref)
+    pair(guide.insight.text)
+    const [unit]=guide.sections
+    pair(unit.answer);pair(unit.question);pair(unit.text)
+    units.add(unit.range)
+    assert.match(record.citation.hebrew,/Exod\.xml#L\d+$/)
+    assert.match(record.citation.ulb,/02-EXO\.usfm#L\d+$/)
+    for(const g of record.grammar)pair(g.explanation)
+    for(const g of record.grammarContext||[])pair(g.reason)
+    if(row.ulbClauses){
+      splits++
+      let first=1
+      for(const clause of row.ulbClauses){
+        assert.equal(clause.first,first)
+        assert.ok(clause.text&&clause.line&&clause.ref)
+        first=clause.last+1
+      }
+      assert.equal(first,row.g.length+1)
+    }
+    grammar+=record.grammar.length
+    supplied+=record.supplied.length
+    context+=record.grammarContext?.length||0
+    links+=row.wordLinks.length
+    words+=row.g.length
+    readings+=row.readings.length
+  }
+  assert.deepEqual([Object.keys(book.rows).length,units.size,words,links,grammar,supplied,context,splits,readings],
+    [1213,187,16713,15354,2083,55,19,18,12])
+  for(const [ref,target] of [['7:26','8:1'],['8:1','8:5'],['15:20','15:21'],['21:37','22:1'],['22:1','22:2']]){
+    assert.equal(study.compare(ref).citation.ulbRef,target)
+  }
+  assert.deepEqual(study.compare('35:8').ulbClauses.map(x=>x.ref),['35:7','35:8'])
+  assert.equal(study.studyWord('35:34',3).word.grammar[0].marker,'គាត់')
+  assert.equal(study.studyWord('30:32',5).word.grammar.length,0)
+  assert.equal(study.explain('30:32').grammarContext[0].marker,'មិន')
+})

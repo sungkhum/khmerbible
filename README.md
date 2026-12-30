@@ -2,9 +2,9 @@
 
 # Khmer Bible · ព្រះគម្ពីរខ្មែរ
 
-[Read Genesis](https://khmerbible.com/GEN) · [Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)
+[Read Genesis](https://khmerbible.com/GEN) · [Read Exodus](https://khmerbible.com/EXO) · [Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)
 
-A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Genesis, Ruth and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
+A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Genesis, Exodus, Ruth and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
 
 ## Finding a passage
 
@@ -16,7 +16,7 @@ Use the clock in the picker to revisit a passage or clear recent places. The rea
 
 Open [Ruth 1:16](https://khmerbible.com/RUT#1:16/word/19) and select a Hebrew word to see its Khmer equivalent. The dashed underline on របស់ shows how the suffix on the Hebrew word expresses the relationship. The guide offers a question and answer for each of 18 passages. The source tab shows written and read forms separately, including additions and omissions.
 
-Genesis and Ruth have 21,906 written positions grouped under 1,904 OSHB codes. The Hebrew numbering in Genesis 32 differs from the Khmer ULB. See the source tab for the corresponding verse. The first form in the book identifies the group. Draft glosses give possible contextual senses. Search with or without Hebrew vowel points. [Ruth’s name](https://khmerbible.com/dictionary#hebrew/7327) is one example.
+Genesis, Exodus and Ruth have 38,619 written positions grouped under 2,540 OSHB codes. Hebrew numbering differs from the Khmer ULB in Genesis 32 and Exodus 7–8 and 21–22. The [source tab in Exodus 8:22](https://khmerbible.com/EXO#8:22/source/1) shows the corresponding Khmer ULB verses for both parts of the verse. The first form in the book identifies the group. Draft glosses give possible contextual senses. Search with or without Hebrew vowel points. [Ruth’s name](https://khmerbible.com/dictionary#hebrew/7327) is one example.
 
 ## Greek word links
 
@@ -45,12 +45,12 @@ Include the book name or code with a reference, such as Luke 2:11 or 1CO.13.4. B
 | Tool | Purpose |
 | --- | --- |
 | ask_translation | Retrieve a verse record or rank possible passages |
-| explain_translation | Inspect Khmer, Greek, decision fields, source lines and related verses |
+| explain_translation | Inspect Khmer, Hebrew, Greek, decision fields, source lines and related verses |
 | study_word | Explain a one-based word position, see phrase alignments and page through lemma occurrences |
 | study_passage | Retrieve bilingual study material, discussion prompts, parallel passages, dictionary suggestions and credits |
-| lookup_dictionary | Search by Khmer, English, Greek form or Strong number. Supply an entry ID and optional book code for a paged concordance |
+| lookup_dictionary | Search by Khmer, English, Hebrew or Greek form or Strong number. Supply an entry ID and optional book code for a paged concordance |
 | compare_readings | Compare the ULB, draft, earlier pilot editions where available and the Greek apparatus |
-| search_study | Find text, Greek forms or notes using keywords |
+| search_study | Find text, Hebrew or Greek forms or notes using keywords |
 | read_context | Read up to five verses before and after a verse |
 
 Read `khmerbible://john/method` and `khmerbible://john/credits` for scope and sources. Study links point to further reading. They do not establish that a particular resource informed a choice. John 5:4 and 7:53–8:11 are labeled separately as Robinson–Pierpont readings from the SBLGNT apparatus. They have no MorphGNT analysis here.
@@ -63,7 +63,7 @@ The verse guide distinguishes bilingual draft insights, textual variants, questi
 
 ## Local development
 
-Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json, RUT.json and GEN.json with dictionary.json in its parent directory.
+Use Node 24 LTS or newer. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json, RUT.json, GEN.json and EXO.json with dictionary.json in its parent directory.
 
 ```sh
 npm ci
@@ -74,8 +74,8 @@ npm start
 
 Open http://127.0.0.1:8080/ or connect to http://127.0.0.1:8080/mcp. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 29 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 30 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v4 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 30 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 31 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v5 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Use /healthz for readiness. No database, account system or embedding service is required.
 
-The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/genesis.cjs http://127.0.0.1:8080` to verify the book picker and Genesis, `node test/ruth.cjs http://127.0.0.1:8080` for Ruth and `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
+The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/genesis.cjs http://127.0.0.1:8080` to verify the book picker and Genesis, `node test/exodus.cjs http://127.0.0.1:8080` for Exodus, `node test/ruth.cjs http://127.0.0.1:8080` for Ruth and `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
 
 The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).

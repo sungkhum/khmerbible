@@ -62,7 +62,7 @@ for(const [ref,v] of Object.entries(book.rows)){
   for(const [a,b,ids,kind] of v.grammarLinks){
     assert(Number.isInteger(a)&&Number.isInteger(b)&&lastMarker<=a&&a<b&&b<=v.km.length,ref)
     assert(v.p.some(([x,y])=>x<=a&&b<=y),ref)
-    assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(ids.includes(i)&&((x<=a&&b<=y)||(book.language==='he'&&a<=x&&y<=b)))),ref)
+    assert(v.wordLinks.every(([x,y,i])=>y<=a||b<=x||(ids.includes(i)&&((x<=a&&b<=y)||(book.language==='he'&&code!=='EXO'&&a<=x&&y<=b)))),ref)
     assert(ids.length&&ids.every(i=>Number.isInteger(i)&&v.g[i-1]?.[4]),ref)
     if(kind==='clause'||book.language==='he')assert(v.grammarNotes?.[a]?.km&&v.grammarNotes[a].en,ref)
     assert((book.language==='he'&&['other','lexical'].includes(kind))||['clause','genitive','possessive','person','plural','past','future','passive'].includes(kind),ref)
@@ -100,13 +100,13 @@ books[code]={data:hash(raw),html:hash(html)}
 writeFileSync(resolve(dir,code+'.html'),html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
-assert.equal(verses,9577);assert.equal(chapters,314)
+assert.equal(verses,10790);assert.equal(chapters,354)
 // Keep the full concordance out of individual book downloads.
 const d:Dictionary=JSON.parse(readFileSync(resolve(path,'../dictionary.json'),'utf8'))
 assert.deepEqual(Object.keys(d.books),codes)
 assert.equal(Object.keys(d.km).length,1046)
 assert.equal(Object.keys(d.greek).length,5460)
-assert.equal(Object.keys(d.hebrew).length,1904)
+assert.equal(Object.keys(d.hebrew).length,2540)
 const raw=JSON.stringify(d)+'\n'
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
 let page=asset('dictionary.html')
