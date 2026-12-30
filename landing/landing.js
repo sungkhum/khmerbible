@@ -230,7 +230,7 @@ function wash(e,change){
   {duration:500,easing:'cubic-bezier(.77,0,.175,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{})
 }
 each('[data-theme-name]',b=>{b.title=themes[b.dataset.themeName];b.onclick=e=>wash(e,()=>choose(()=>setTheme(b.dataset.themeName)))})
-each('[data-dark]',b=>{b.onclick=()=>choose(()=>setLighting(JSON.parse(b.dataset.dark)))})
+each('[data-dark]',b=>{b.onclick=e=>choose(()=>setLighting(JSON.parse(b.dataset.dark),calm()?undefined:e))})
 document.addEventListener('themechange',paintLooks)
 // The head script ran before the marks existed.
 paintTheme()

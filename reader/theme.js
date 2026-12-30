@@ -56,7 +56,9 @@ function paintTheme(){
  root.classList.remove('recolor')
  document.dispatchEvent(new Event('themechange'))
 }
-function updateTheme(event){
+// A new color opens from the control. A change of light closes the old view
+// into it instead, so the two read as different kinds of choice.
+function updateTheme(event,closing){
  // An interrupted snapshot must never repaint over a more recent choice.
  if(cancelThemeReveal){cancelThemeReveal();paintTheme();return}
  if(!event?.detail||!themeMotion.matches||!document.startViewTransition){paintTheme();return}
@@ -65,11 +67,12 @@ function updateTheme(event){
  root.style.setProperty('--theme-reveal-origin',`${x}px ${y}px`)
  root.style.setProperty('--theme-reveal-radius',`${Math.ceil(radius)}px`)
  root.classList.add('theme-reveal')
+ root.classList.toggle('theme-close',!!closing)
  const transition=document.startViewTransition(()=>{if(cancelThemeReveal===cancel)paintTheme()})
  function clear(){
   if(cancelThemeReveal!==cancel)return
   cancelThemeReveal=null
-  root.classList.remove('theme-reveal')
+  root.classList.remove('theme-reveal','theme-close')
   root.style.removeProperty('--theme-reveal-origin')
   root.style.removeProperty('--theme-reveal-radius')
  }
@@ -84,7 +87,7 @@ function setTheme(name,event){
 }
 function setLighting(value,event){
  const changed=(lighting??night.matches)!==(value??night.matches)
- lighting=value;prefs('dark',value);updateTheme(changed?event:undefined)
+ lighting=value;prefs('dark',value);updateTheme(changed?event:undefined,true)
 }
 function toggleLighting(event){setLighting(!(lighting??night.matches),event)}
 night.addEventListener('change',()=>{if(lighting===null)updateTheme()})
@@ -116,3 +119,13 @@ try{
  if(Object.keys(had).length)look(had)
 }catch{}
 loadTheme()
+// A mark that arrives while the page is still loading takes its theme before
+// it is drawn, however the page is cut into pieces on a slow connection.
+if(document.readyState==='loading'){
+ const marks=new MutationObserver(()=>{
+  const id='#mark-'+theme
+  if(document.getElementById(id.slice(1)))for(const use of document.querySelectorAll('.brandMark use'))if(use.getAttribute('href')!==id)use.setAttribute('href',id)
+ })
+ marks.observe(document.documentElement,{childList:true,subtree:true})
+ addEventListener('DOMContentLoaded',()=>marks.disconnect(),{once:true})
+}

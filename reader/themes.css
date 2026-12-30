@@ -87,3 +87,10 @@ html{background:var(--paper)}
  from{clip-path:circle(0px at var(--theme-reveal-origin))}
  to{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-origin))}
 }
+/* A change of light runs the other way: the old view closes into the control. */
+.theme-close::view-transition-new(root){animation:none}
+.theme-close::view-transition-old(root){z-index:1;animation:close-theme 220ms var(--ease-out) both}
+@keyframes close-theme{
+ from{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-origin))}
+ to{clip-path:circle(0px at var(--theme-reveal-origin))}
+}

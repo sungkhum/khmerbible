@@ -141,6 +141,8 @@ async function reveal(browser,width){
    transition.ready.then(()=>{
     const snapshot=getComputedStyle(root,'::view-transition-new(root)')
     result.clip=snapshot.clipPath;result.duration=snapshot.animationDuration
+    const old=getComputedStyle(root,'::view-transition-old(root)')
+    result.old=old.clipPath;result.closing=old.animationDuration
    },()=>{})
    transition.finished.then(()=>{result.finished=true})
    return transition
@@ -155,6 +157,7 @@ async function reveal(browser,width){
  const [animation]=await page.evaluate(()=>window.reveals)
  assert.match(animation.clip,new RegExp('^circle\\(.* at '+x+'px '+y+'px\\)$'))
  assert.equal(animation.duration,'0.22s')
+ assert.equal(animation.old,'none')
  await expect(page,'sunrise',false)
  assert.equal(await verse(),before)
  assert(await page.locator('#modal').evaluate(n=>n.open))
@@ -169,10 +172,20 @@ async function reveal(browser,width){
  await target.focus();await page.keyboard.press('Enter')
  await expect(page,'sunrise',true)
  assert.equal(await target.evaluate(n=>n===document.activeElement),true)
- await page.emulateMedia({reducedMotion:'reduce'})
- await page.locator('.lighting [data-dark=false]').click()
+ // A change of light closes the old view into the control instead.
+ const light=await page.locator('.lighting [data-dark=false]').boundingBox(),lx=Math.round(light.x+10),ly=Math.round(light.y+12)
+ if(width<821)await page.touchscreen.tap(lx,ly)
+ else await page.mouse.click(lx,ly)
+ await page.waitForFunction(()=>window.reveals[2]?.finished)
+ const closing=(await page.evaluate(()=>window.reveals))[2]
+ assert.match(closing.old,new RegExp('^circle\\([1-9]\\d*px at '+lx+'px '+ly+'px\\)$'))
+ assert.deepEqual([closing.clip,closing.closing],['none','0.22s'])
  await expect(page,'sunrise',false)
- assert.equal(await page.evaluate(()=>window.reveals.length),2)
+ assert.equal(await page.evaluate(()=>document.documentElement.className.includes('theme-')),false)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.locator('.lighting [data-dark=true]').click()
+ await expect(page,'sunrise',true)
+ assert.equal(await page.evaluate(()=>window.reveals.length),3)
  assert.equal(await verse(),before)
  assert.deepEqual(errors,[])
  await context.close()
