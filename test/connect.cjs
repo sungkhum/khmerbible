@@ -39,6 +39,7 @@ async function run(){
    assert.equal(pageResponse.status(),200)
    assert.equal(await page.locator('[aria-current=page]').getAttribute('href'),'/'+path)
    assert.equal(await page.locator('header span').textContent(),'Lectio')
+   assert.match(await page.locator('footer').textContent(),/published by Nathan Wells/)
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    if(process.env.CHECK_SHOTS)await page.screenshot({path:process.env.CHECK_SHOTS+'/'+path+'-'+width+'-'+colorScheme+'.png'})
   }

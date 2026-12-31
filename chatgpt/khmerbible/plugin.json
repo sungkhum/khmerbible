@@ -3,14 +3,14 @@
   "name": "khmerbible",
   "version": "1.0.1",
   "description": "Read Khmer Bible passages and explore their Hebrew and Greek sources with KhmerBible.com.",
-  "author": {"name": "Lectio"},
+  "author": {"name": "Nathan Wells"},
   "homepage": "https://khmerbible.com/",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Khmer Bible",
         "shortDescription": "Study the Bible in Khmer",
-        "developerName": "Lectio",
+        "developerName": "Nathan Wells",
         "category": "Education & Research",
         "websiteURL": "https://khmerbible.com/chatgpt",
         "supportURL": "https://khmerbible.com/support",

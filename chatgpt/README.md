@@ -1,8 +1,8 @@
 # Khmer Bible for ChatGPT
 
-Lectio • Education & Research • Free for all signed-in Khmer Bible users • All available countries
+Nathan Wells • Education & Research • Free for all signed-in Khmer Bible users • All available countries
 
-**Draft for review by Lectio.** The directory subtitle is “Study the Bible in Khmer”. The [listing and cases](khmerbible/plugin.json) and [OAuth configuration](khmerbible/mcp.json) use OpenAI's [plugin submission process](https://developers.openai.com/plugins/deploy/submission). The ZIP includes the existing blue Bible mark for both light and dark themes. Check the listing logo and the smaller prompt icon in both themes before recording. The website and its database run separately. No credentials belong in these files.
+**Individual publisher.** Lectio operates the study library. The directory subtitle is “Study the Bible in Khmer”. The [listing and cases](khmerbible/plugin.json) and [OAuth configuration](khmerbible/mcp.json) use OpenAI's [plugin submission process](https://developers.openai.com/plugins/deploy/submission). The ZIP includes the existing blue Bible mark for both light and dark themes. Check the listing logo and the smaller prompt icon in both themes before recording. The website and its database run separately. No credentials belong in these files.
 
 ## 1. Confirm the pages and access
 
@@ -87,7 +87,7 @@ The builder checks page markers and the server's discovery and authentication ch
 
 ## 5. Upload, submit and publish separately
 
-1. In [organization settings](https://platform.openai.com/settings/organization/general), verify the intended Lectio identity. Use the owning organization and project. Submission requires an owner or Apps Management Write.
+1. In [organization settings](https://platform.openai.com/settings/organization/general), verify the intended individual identity for Nathan Wells. Use the owning organization and project. Submission requires an owner or Apps Management Write.
 2. In [Plugins](https://platform.openai.com/plugins), choose **Upload new or existing plugin**, the verified developer identity and the draft or review ZIP. Reuse the existing dashboard draft if present. Confirm the developer name, branding, eight cases, free access, all countries and four URLs. Resolve findings under **Metadata & Skills**.
 3. Choose **MCPs → Connect**. Set OPENAI_APPS_CHALLENGE on the service to the exact public challenge supplied for khmerbible.com. Restart the service and confirm that https://khmerbible.com/.well-known/openai-apps-challenge returns just that text. Complete verification, authenticate and inspect the scan. Resolve issues and rescan.
 4. In **Review information → Review details**, supply verified test access, confirm the walkthrough URL and check the imported fields. Run all eight cases against this saved version. Record actual tools, arguments, visible results and failures. Resolve required checks before proceeding.

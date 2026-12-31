@@ -33,7 +33,7 @@ def get(path):
 def verify_live(auth):
     for path, title in PAGES.values():
         html = get(path)
-        check(title in html and "Lectio" in html, "Check content for " + path)
+        check(title in html and "Lectio" in html and "published by Nathan Wells" in html, "Check content for " + path)
     resource = json.loads(get("/.well-known/oauth-protected-resource/mcp"))
     check(resource["resource"] == SITE + "/mcp", "Wrong MCP resource")
     check(resource["authorization_servers"] == [SITE + "/api/auth"], "Wrong issuer")
@@ -96,6 +96,7 @@ def build():
         fields = saved["interface"]
         for key, limit in (("displayName", 30), ("shortDescription", 30), ("longDescription", 4000), ("developerName", 80)):
             check(0 < len(fields[key].strip()) <= limit, key)
+        check(fields["developerName"] == manifest["author"]["name"] == "Nathan Wells", "Check individual publisher")
         check(fields["category"] == "Education & Research", "Check listing category")
         check(len(set(fields["defaultPrompt"])) == 3 and all(0 < len(p) <= 128 for p in fields["defaultPrompt"]), "Check prompts")
         check(saved["publication"]["countries"] == [] and saved["review"]["commerce"] is False, "Check availability")

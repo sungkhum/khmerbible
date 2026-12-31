@@ -432,6 +432,7 @@ test('remote MCP requires scoped OAuth for every account role',async()=>{
     const page=await call('site','/'+slug)
     assert.equal(page.status,200)
     assert.match(page.text,/Lectio/)
+    assert.match(page.text,/published by Nathan Wells/)
     assert.match(page.text,/Khmer Bible/)
     assert.doesNotMatch(page.text,/<!--ARTICLE-->|<!--NAV-->/)
   }
