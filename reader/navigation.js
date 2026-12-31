@@ -374,13 +374,14 @@ function accountRow(n,user){
  const b=btn('',()=>{dismiss();account.open()},'accountRow','user'),label=el('span')
  label.append(el('b',user?user.name||user.email:'ចូលប្រើ'),el('small',!user?'មានខ និងចំណាំនៅគ្រប់ឧបករណ៍':user.name?user.email:'គណនីរបស់អ្នក'))
  b.append(label);n.append(b)
- if(user&&account.sites.review){const a=el('a','ពិនិត្យ','reviewHome');a.href=account.sites.review;a.title='ពិនិត្យសេចក្ដីបកប្រែ';n.append(a)}
+ if(account.sites.review){const a=el('a','ជួយពិនិត្យ','reviewHome');a.href=account.sites.review;a.title='ពិនិត្យសេចក្ដីបកប្រែ';n.append(a)}
  else b.append(icon('right'))
 }
 const unsent=()=>Object.values(savedLog()).some(refs=>Object.values(refs).some(entry=>!entry[2]))||codes.some(code=>Object.values(notesIn(code)).some(n=>!n[3]))
 // Verses or notes a person put here, not only the markers of removals.
 const holdsAny=()=>Object.values(savedLog()).some(refs=>Object.values(refs).some(entry=>!entry[1]))||codes.some(code=>Object.values(notesIn(code)).some(n=>n[0]))
 const undecided=()=>!!account.user&&kept('owner')!==account.user.id&&kept('guest')?.[0]===account.user.id
+const holdsLocal=()=>holdsAny()||codes.some(code=>kept(keyFor('highlights',code))?.length)
 function savedWhere(n,user){
  if(undecided()){n.append(el('small','ខ្លះមកពីគណនីមុន ហើយមិនទាន់បញ្ជូនទេ។'),btn('ជ្រើសរើស',askMerge,'quiet'));return}
  if(user){n.append(el('small',unsent()?'នៅលើឧបករណ៍នេះ។ នឹងបញ្ជូនទៅគណនីពេលភ្ជាប់បាន។':'រក្សាទុកក្នុងគណនីរបស់អ្នក។'));return}
@@ -389,7 +390,7 @@ function savedWhere(n,user){
   if(await account.open('ចូលប្រើ ដើម្បីមានខ និងចំណាំរបស់អ្នកនៅគ្រប់ឧបករណ៍។'))saved()
  },'quiet'))
  // Someone signed out here, on another of the sites, or chose to keep these.
- if(kept('owner')&&holdsAny())n.append(btn('លុបចេញពីឧបករណ៍នេះ',askClear,'quiet clearHere'))
+ if(kept('owner')&&holdsLocal())n.append(btn('លុបចេញពីឧបករណ៍នេះ',askClear,'quiet clearHere'))
 }
 // Saved verses and notes from every book, the open one first.
 function saved(){

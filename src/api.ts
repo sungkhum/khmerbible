@@ -256,7 +256,9 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
     }else if(route==='/sign-in/social'){
       const callbackURL=string(input.callbackURL,4096)
       if(!providers.includes(input.provider as string)||!callbackURL.startsWith(here.origin+'/'))fail(400,'provider')
-      shaped={provider:input.provider,callbackURL}
+      // Only homepage sign-ins go to the reader. Keep passage and consent URLs intact.
+      const home=here.origin===origins.site&&['/','/index.html'].includes(new URL(callbackURL).pathname)
+      shaped={provider:input.provider,callbackURL:home?origins.reader+'/':callbackURL}
     }else if(route==='/update-user')shaped={name:visible(string(input.name,200)).slice(0,60)}
     else if(route==='/delete-user'||route==='/sign-out')shaped={}
     else if(route==='/admin/set-role'||route==='/admin/ban-user'||route==='/admin/unban-user'){

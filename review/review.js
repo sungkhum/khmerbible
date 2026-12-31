@@ -353,8 +353,9 @@ function parse(){
   const asked=decodeHash(location.hash),[,c,v]=asked.match(/^([1-9]\d*)(?::([1-9]\d*))?$/)||(asked?[]:[0,1])
   const chapter=Number(c),verse=Number(v||1)
   if(!(chapter<=bookOf(code).chapters))return {name:'missing',book:code,asked}
-  // #3:1 is how a chapter is addressed, so verse 1 opens only when tapped.
-  return {name:'book',book:code,chapter,ref:chapter+':'+verse,open:history.state?.open??verse>1}
+  // Chapter links also use verse one. Open it for an explicit verse review.
+  const review=new URLSearchParams(location.search).get('action')==='review'
+  return {name:'book',book:code,chapter,ref:chapter+':'+verse,open:history.state?.open??(verse>1||review)}
  }
  return {name:path==='/'?'home':path.slice(1).toLowerCase(),query:new URLSearchParams(location.search)}
 }

@@ -372,7 +372,7 @@ const account=(()=>{
   out.type='button';out.onclick=()=>{
    if(!store?.holds()){busy(body,say,()=>end().then(()=>dialog.close()));return}
    let warned=false
-   choose('ចេញពីគណនី','បើអ្នកដទៃប្រើឧបករណ៍នេះដែរ សូមលុបខ និងចំណាំរបស់អ្នកចេញពីឧបករណ៍។ អ្វីដែលបានរក្សាទុកក្នុងគណនីនៅដដែល។',[
+   choose('ចេញពីគណនី','បើអ្នកដទៃប្រើឧបករណ៍នេះដែរ សូមលុបខដែលបានរក្សាទុក ចំណាំ និងពណ៌ដែលបានគូសចេញពីឧបករណ៍។ អ្វីដែលបានរក្សាទុកក្នុងគណនីនៅដដែល។',[
     ['ចេញ ហើយលុបពីឧបករណ៍នេះ',()=>{const sure=warned;return end(true,sure).catch(e=>{warned=!!e.say;throw e})},'primary'],
     ['ចេញ ហើយទុកលើឧបករណ៍នេះ',()=>end()],
    ])
@@ -385,7 +385,7 @@ const account=(()=>{
    remove.disabled=true
    try{
     await call('/api/auth/delete-user',{});signedOut()
-    if(store?.holds())choose('បានលុបគណនីហើយ','ខ និងចំណាំរបស់អ្នកនៅលើឧបករណ៍នេះនៅឡើយ។ តើចង់លុបចេញដែរឬទេ?',[
+    if(store?.holds())choose('បានលុបគណនីហើយ','ខដែលបានរក្សាទុក ចំណាំ និងពណ៌ដែលបានគូសនៅលើឧបករណ៍នេះនៅឡើយ។ តើចង់លុបចេញដែរឬទេ?',[
      ['លុបចេញពីឧបករណ៍នេះ',()=>store.clear(),'primary'],['ទុកលើឧបករណ៍នេះ',()=>{}],
     ])
     else dialog.close()

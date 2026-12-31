@@ -116,7 +116,7 @@ patch('/*TEXT*/',inline(Object.fromEntries(Object.entries(book.rows).map(([ref,{
 patch('/*STUDY*/',createStudy.toString())
 patch('/*NAVIGATION*/','const createSearch='+createSearch.toString()+'\n'+asset('navigation.js'))
 // Sign-in loads with the study tools. Reading never waits for it.
-patch('/*JS*/',[read('account.js'),asset('helps.js'),asset('app.js'),read('ask.js')].join('\n'))
+patch('/*JS*/',[read('account.js'),asset('helps.js'),asset('app.js'),asset('verse-menu.js'),asset('correction.js'),read('ask.js')].join('\n'))
 patch('/*THEMES*/',asset('themes.css'))
 patch('/*THEME*/',asset('theme.js'))
 patch('<!--MARKS-->',marks)

@@ -83,6 +83,137 @@ async function signIn({page,press},email,{khmer=false,name='',asked=false}={}){
  if(!asked)await page.waitForFunction(()=>!document.querySelector('dialog.account[open]'))
 }
 
+// The homepage opens the reader after sign-in, including the optional name step.
+// Returning to the homepage and managing an existing account both stay there.
+async function homepage(browser,width,scheme){
+ const it=await open(browser,{width,scheme,motion:'reduce'}),{page,phone,press,errors}=it
+ const home=origin.replace('//app.','//')+'/',email='home'+scheme+'@example.test'
+ const activate=selector=>phone?press(selector):page.locator(selector).press('Enter')
+ await page.goto(home)
+ await page.waitForSelector('body[data-account=out]')
+ await activate('#account')
+ await page.keyboard.press('Escape')
+ await page.locator('dialog.account').waitFor({state:'hidden'})
+ assert.equal(page.url(),home)
+ await activate(phone?'#signIn':'#account')
+ await signIn(it,email,{name:'សុខា'})
+ await page.waitForURL(url=>url.origin===origin&&url.pathname==='/')
+ await page.waitForFunction(()=>account.user&&accountKnown)
+ assert.equal(await page.evaluate(()=>account.user.name),'សុខា')
+ await page.goto(home)
+ await page.waitForSelector('body[data-account=in]')
+ await activate('#account')
+ await page.locator('.accountEnd').waitFor()
+ await activate('.accountClose')
+ await page.locator('dialog.account').waitFor({state:'hidden'})
+ assert.equal(page.url(),home)
+ assert.deepEqual(errors,[])
+ await it.context.close()
+ console.log('Homepage sign-in passed',width,scheme)
+}
+
+// Menus act on the requested verse without changing the reader selection.
+// Exercise the actual review queue on the throwaway server.
+async function verseActions(browser,width,scheme){
+ const it=await open(browser,{width,scheme,motion:'reduce',keyboard:width===320}),{page,go,press,phone,errors,server}=it
+ const review=origin.replace('//app.','//review.')+'/JHN'
+ await go('/#3:16/notes')
+ await press('#settings')
+ assert.equal(await page.getAttribute('.reviewHome','href'),new URL(review).origin)
+ await press('#dismiss')
+ assert.equal(await page.getAttribute('#reviewChapter','href'),review+'#3:1')
+ const menu=page.locator('#verseMenu'),more=page.locator('#verseMore'),number=page.locator('[id="v3:17"] .num')
+ const ref=phone?'3:16':'3:17'
+ const show=async()=>phone?more.tap():number.click({button:'right'})
+ await more.press('Enter');await page.keyboard.press('End')
+ assert.equal(await page.evaluate(()=>document.activeElement.tagName),'A')
+ await page.keyboard.press('Escape')
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'verseMore')
+ assert(await page.locator('body.open').count())
+ if(!phone){
+  await number.press('Shift+F10');await menu.waitFor()
+  await page.keyboard.press('ArrowDown')
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}}))
+  await page.keyboard.press('Enter')
+  assert(await page.evaluate(()=>copied.includes(rows['3:17'].km)&&copied.includes('CC BY-SA 4.0')))
+  assert.equal(await page.evaluate(()=>{
+   const s=getSelection(),p=document.querySelector('.verse.current .piece')
+   s.selectAllChildren(p)
+   const native=p.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+   s.removeAllRanges();return native
+  }),true,'selected text keeps the browser menu')
+  await page.evaluate(()=>{
+   const piece=document.querySelector('.verse.current .piece')
+   piece.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:2,pointerType:'mouse'}))
+   getSelection().selectAllChildren(piece)
+   piece.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+  })
+  await menu.waitFor();await page.keyboard.press('Escape')
+ }
+ await show();await menu.waitFor()
+ inside(await menu.boundingBox(),width,phone?844:900)
+ assert.equal(await menu.locator('a').getAttribute('href'),review+'#'+ref)
+ await press('#verseMenu button:first-of-type')
+ assert(await page.locator('[id="v'+ref+'"].highlighted').count())
+ await page.reload();await page.waitForFunction(()=>accountKnown&&ready)
+ assert(await page.locator('[id="v'+ref+'"].highlighted').count())
+ await show();await press('#verseMenu button:first-of-type')
+ assert.equal(await page.locator('.highlighted').count(),0)
+ const y=()=>page.locator('.verse.current').evaluate(n=>n.getBoundingClientRect().top)
+ const top=await y(),before=page.url()
+ await show();await press('#verseMenu button:last-of-type')
+ const text=page.locator('.correction [name=proposal]'),note=page.locator('.correction [name=comment]'),send=page.locator('.correction button')
+ const original=await page.evaluate(r=>rows[r].km,ref)
+ assert.equal(await text.inputValue(),original)
+ assert(await send.isDisabled())
+ if(width===320){
+  await note.tap();await page.evaluate(()=>type(330))
+  const box=await note.boundingBox()
+  assert(box.y>=0&&box.y+box.height<=514)
+  await page.evaluate(()=>type(0))
+ }
+ if(phone)await note.fill('សូមពិនិត្យមើលម្ដងទៀត។')
+ else await text.fill(original+' ក')
+ await press('.correction button')
+ await page.locator('dialog.account[open]').waitFor()
+ await page.keyboard.press('Escape')
+ await page.waitForSelector('.correction button:enabled')
+ assert.equal(await text.inputValue(),phone?original:original+' ក')
+ await press('.correction button')
+ await signIn(it,'correct'+width+'-'+Date.now()+'@example.test',{name:'សុខា'})
+ await page.waitForSelector('.correctionDone')
+ if(process.env.SHOTS){
+  await page.waitForTimeout(350)
+  await page.screenshot({path:join(process.env.SHOTS,'verse-done'+width+'.png')})
+ }
+ const {feedback:mine}=await server('/api/review/mine')
+ assert.equal(mine.length,1)
+ assert.deepEqual([mine[0].ref,mine[0].kind,mine[0].km],[ref,phone?'issue':'suggestion',original])
+ assert.equal(phone?mine[0].comment:mine[0].proposal,phone?'សូមពិនិត្យមើលម្ដងទៀត។':original+' ក')
+ assert.equal(await page.getAttribute('.correctionDone a','href'),review+'#'+(phone?'3:17':'3:18'))
+ await press('.correctionDone button')
+ assert.equal(page.url(),before);assert(Math.abs(await y()-top)<1)
+ assert.equal(await page.evaluate(()=>current),'3:16')
+ // A rejected submission keeps the edited text so it can be checked.
+ await press('#verseMore');await press('#verseMenu button:last-of-type')
+ const changed=await text.inputValue()+' ក'
+ await text.fill(changed)
+ await page.route('**/api/review/feedback',r=>r.fulfill({status:409,json:{error:'changed'}}))
+ await press('.correction button')
+ await page.locator('.correction [role=status]').filter({hasText:'ផ្ទុកទំព័រ'}).waitFor()
+ assert.equal(await text.inputValue(),changed)
+ await page.keyboard.press('Escape')
+ await go('/#3:1/notes')
+ await press('#verseMore')
+ const [other]=await Promise.all([page.waitForEvent('popup'),press('#verseMenu a')])
+ await other.waitForSelector('.verse.current[data-ref="3:1"]')
+ await other.waitForSelector('.choice[data-kind=ok]')
+ await other.close()
+ assert.deepEqual(errors.filter(e=>!e.includes('409')),[])
+ await it.context.close()
+ console.log('Verse actions passed',width,scheme)
+}
+
 // Trouble is named for what it is, and what was typed stays.
 async function trouble(browser){
  const it=await open(browser,{width:360,height:640}),{context,page,press,go}=it,dialog=page.locator('dialog.account')
@@ -207,7 +338,7 @@ async function journey(browser,width,scheme){
  const second=await open(browser,{width:width===390?1280:390}),other=second.page
  await second.go('/#3:16/mine')
  assert.equal(await other.inputValue('#mineText'),'')
- await second.press('.tail .quiet')
+ await second.press('.tail .signIn')
  await signIn(second,email)
  await until(async()=>await other.inputValue('#mineText')===words,'the note arrives in an open pane')
  assert(await other.locator('.verse.current .num.stored.noted').count())
@@ -368,7 +499,10 @@ async function offline(browser){
  await page.goto(pathToFileURL(resolve('bundle/JHN.html')).href+'#3:16/notes')
  await page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'))
  await page.waitForTimeout(400)
- assert.equal(await page.locator('#mine:visible,.reviewVerse').count(),0)
+ assert.equal(await page.locator('#mine:visible,.reviewVerse,#reviewChapter:visible').count(),0)
+ await page.click('#verseMore')
+ assert.equal(await page.locator('#verseMenu [role=menuitem]').count(),2)
+ await page.keyboard.press('Escape')
  await page.click('#star');assert.deepEqual(await page.evaluate(()=>prefs('saved')),['3:16'])
  await page.click('#settings');assert.equal(await page.locator('.accountSlot:visible').count(),0);await page.click('#dismiss')
  await page.click('#saved');assert.equal(await page.locator('.savedList .result').count(),1)
@@ -381,6 +515,8 @@ async function offline(browser){
  await start()
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
  try{
+  await verseActions(browser,1280,'light');await verseActions(browser,320,'dark')
+  for(const scheme of ['light','dark'])for(const width of [390,1280])await homepage(browser,width,scheme)
   await offline(browser);await keyboard(browser);await trouble(browser)
   for(const width of [320,390])await phone(browser,width)
   await journey(browser,390,'light');await journey(browser,1280,'dark')

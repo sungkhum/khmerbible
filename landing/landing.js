@@ -235,7 +235,11 @@ paintTheme()
 
 // Both account states already hold their place. Show the one that is true.
 const mine=document.getElementById('account'),who=document.getElementById('who')
-for(const b of [mine,who,document.getElementById('signIn')])b.onclick=()=>account.open()
+for(const b of [mine,who,document.getElementById('signIn')])b.onclick=async()=>{
+ const signingIn=!account.user
+ const user=await account.open()
+ if(signingIn&&user&&reader)location.assign(reader)
+}
 account.onchange(user=>{
  document.body.dataset.account=!account.enabled?'':user?'in':'out'
  const name=user?user.name||user.email:''

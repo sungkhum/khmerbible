@@ -36,8 +36,9 @@
 <path d="M34 23C25 24 21 20 16 15L25 17M46 23C55 24 59 20 64 15L55 17"/>
 <path fill="currentColor" stroke="none" d="M40 10Q36 16 40 21Q44 16 40 10M7 14l3 3-3 3-3-3zm66 0 3 3-3 3-3-3z"/>
 </svg></div></div>
-<div id="text"></div><div id="foot"></div></article></section>
-<aside inert id="study" aria-label="សិក្សាខគម្ពីរ"><div class="station"><div class="bar"><i data-i="study"></i><h2 id="address"></h2><div class="spacer"></div><button id="star" data-i="save" aria-label="រក្សាទុកខនេះ"></button><button id="mine" data-i="pencil" aria-label="ចំណាំខ្ញុំ"></button><button id="copy" data-i="copy" aria-label="ចម្លងខនេះ"></button><button id="close" data-i="x" aria-label="បិទផ្ទាំងសិក្សា"></button></div>
+<div id="text"></div><div id="foot"></div>
+<a id="reviewChapter" hidden data-i="check">ជួយពិនិត្យជំពូកនេះ</a></article></section>
+<aside inert id="study" aria-label="សិក្សាខគម្ពីរ"><div class="station"><div class="bar"><i data-i="study"></i><h2 id="address"></h2><div class="spacer"></div><button id="star" data-i="save" aria-label="រក្សាទុកខនេះ"></button><button id="mine" data-i="pencil" aria-label="ចំណាំខ្ញុំ"></button><button id="copy" data-i="copy" aria-label="ចម្លងខនេះ"></button><button id="verseMore" data-i="more" aria-label="ជម្រើសសម្រាប់ខនេះ" aria-haspopup="menu" aria-expanded="false" aria-controls="verseMenu"></button><button id="close" data-i="x" aria-label="បិទផ្ទាំងសិក្សា"></button></div>
 <div id="tabs"></div></div><div id="detail"><div class="placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div></aside></main>
 <dialog id="modal" aria-labelledby="modalTitle"><div class="bar"><h2 id="modalTitle"></h2><div class="spacer"></div><button id="dismiss" data-i="x" aria-label="បិទ"></button></div><div id="panel"></div></dialog>
 <dialog id="navigator" aria-labelledby="navTitle">
@@ -58,6 +59,7 @@
 <button id="readChapter"></button>
 </div>
 </dialog>
+<div hidden id="verseMenu" role="menu" aria-labelledby="menuRef"></div>
 <div role="status" id="toast"></div>
 </template>
 <script>

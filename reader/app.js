@@ -476,8 +476,9 @@ $('star').onclick=()=>{
  paintMarks();syncSoon()
  msg(!ok?'រក្សាទុកក្នុងទំព័រនេះប៉ុណ្ណោះ':marked.has(current)?'បានរក្សាទុក':'បានដកចេញ')
 }
-$('copy').onclick=async()=>{
- const str=addr(current)+' · '+rows[current].km+'\nព្រះបន្ទូល · សេចក្ដីព្រាងទី៨ · Khmer ULB 12.1 adapted · CC BY-SA 4.0 · '+data.ulb.url
+$('copy').onclick=()=>copyVerse(current)
+async function copyVerse(ref){
+ const str=addr(ref)+' · '+rows[ref].km+'\nព្រះបន្ទូល · សេចក្ដីព្រាងទី៨ · Khmer ULB 12.1 adapted · CC BY-SA 4.0 · '+data.ulb.url
  try{await navigator.clipboard.writeText(str);msg('បានចម្លង')}catch{const p=modal('ចម្លងខនេះ'),a=el('textarea');a.rows=6;a.value=str;p.append(a);a.select()}
 }
 mobile.addEventListener('change',()=>{appearance();show(!mobile.matches);reveal();route()})
@@ -530,12 +531,12 @@ function minePanel(v){
 }
 // Last in the pane, so nothing moves when the account arrives.
 function tail(n,user){
- if(tab==='mine'&&!user)n.append(btn('ចូលប្រើ ដើម្បីមានចំណាំនៅគ្រប់ឧបករណ៍',()=>account.open('ចូលប្រើ ដើម្បីមានខ និងចំណាំរបស់អ្នកនៅគ្រប់ឧបករណ៍។'),'quiet','user'))
+ if(tab==='mine'&&!user)n.append(btn('ចូលប្រើ ដើម្បីមានចំណាំនៅគ្រប់ឧបករណ៍',()=>account.open('ចូលប្រើ ដើម្បីមានខ និងចំណាំរបស់អ្នកនៅគ្រប់ឧបករណ៍។'),'quiet signIn','user'))
  if(tab==='mine'&&undecided())n.append(btn('ចំណាំខ្លះមកពីគណនីមុន · ជ្រើសរើស',askMerge,'quiet','user'))
  if(!account.sites.review)return
  const a=el('a','ពិនិត្យខនេះ','reviewVerse')
- a.href=account.sites.review+'/'+book.book+'#'+current
- a.prepend(icon('check'));n.append(a)
+ a.href=reviewURL(current)
+ a.prepend(icon('check'));n.append(a,btn('ស្នើការកែតម្រូវ',()=>correction(current),'quiet','pencil'))
 }
 function paintMarks(){
  for(const line of $('text').querySelectorAll('.verse'))markNumber(line.firstChild,line.id.slice(1))
@@ -617,9 +618,9 @@ function askMerge(){
 }
 function clearMine(){
  clearTimeout(syncTimer);clearTimeout(draftTimer);draft=undefined;refused.clear()
- forget();refreshMarks();paintAccount()
+ forget();forget('highlights');refreshMarks();paintHighlights();paintAccount()
 }
-const askClear=()=>account.ask('លុបចេញពីឧបករណ៍នេះ','ខ និងចំណាំទាំងអស់លើឧបករណ៍នេះនឹងត្រូវលុប។ អ្វីដែលបានរក្សាទុកក្នុងគណនីនៅដដែល។'+(unsent()?' ខ្លះមិនទាន់មានក្នុងគណនីណាទេ។':''),[
+const askClear=()=>account.ask('លុបចេញពីឧបករណ៍នេះ','ខដែលបានរក្សាទុក ចំណាំ និងពណ៌ដែលបានគូសលើឧបករណ៍នេះនឹងត្រូវលុប។ អ្វីដែលបានរក្សាទុកក្នុងគណនីនៅដដែល។'+(unsent()?' ខ្លះមិនទាន់មានក្នុងគណនីណាទេ។':''),[
  ['លុបចេញ',clearMine,'primary'],['ទុកដដែល',()=>{}],
 ])
 function someRecord(check){
@@ -722,7 +723,7 @@ account.onchange(()=>{accountKnown=true;pull=true;paintAccount();paintNoteState(
 account.ready.then(()=>{accountKnown=true;paintAccount()})
 // Send the last words before signing out, then keep or clear them here.
 account.local({
- holds:holdsAny,behind:unsent,clear:clearMine,
+ holds:holdsLocal,behind:unsent,clear:clearMine,
  async send(){
   settleNote()
   while(syncing)await new Promise(next=>setTimeout(next,50))
@@ -748,6 +749,12 @@ document.addEventListener('visibilitychange',()=>{
 const viewport=window.visualViewport
 function fitKeyboard(){
  const field=document.activeElement,typing=mobile.matches&&field?.matches('#detail textarea')
+ if($('modal').open&&$('panel').querySelector('.correction')){
+  const h=viewport.scale<1.05?viewport.height:innerHeight
+  $('modal').style.setProperty('--available',h+'px')
+  if(field?.matches('.correction textarea'))field.scrollIntoView({block:'nearest'})
+  return
+ }
  const covered=typing&&viewport.scale<1.05?document.documentElement.clientHeight-viewport.height:0
  const open=covered>120,was=document.body.classList.contains('typing')
  document.body.classList.toggle('typing',open)

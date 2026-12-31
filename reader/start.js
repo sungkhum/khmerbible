@@ -142,12 +142,14 @@ function chapterLabel(c){
 }
 function drawChapter(c,verses=rows){
  chapter=c;chapterLabel(c)
+ if(ready)reviewChapter()
  $('prev').disabled=c===1&&!bookIndex;$('next').disabled=c===chapters.length&&bookIndex===codes.length-1
  $('text').replaceChildren();on($('parallel'),parallel)
  for(let r of Object.keys(verses).filter(r=>r.startsWith(c+':'))){
   const n=r.split(':')[1],v=verses[r],heading=book.headings[c]?.[n]
   if(heading)$('text').append(el('h3',heading,'section'))
   let line=el('div',undefined,'verse');line.id='v'+r
+  line.classList.toggle('highlighted',highlights.has(r))
   const number=btn(num(n),()=>go(r,'notes',rows[r].focus,false),'num')
   const p=el('div',undefined,'passage')
   if(v.alternate||v.bracketed){number.classList.add('rp');number.dataset.reading=v.alternate||v.bracketed}
@@ -167,6 +169,11 @@ function drawChapter(c,verses=rows){
 // the larger study records are still in transit, including on deep links.
 let rows,current='1:1',wi,khmerStart,tab='notes',chapter=0,parallel=false,openStudy,ready=false
 const marked=new Set(),noted=new Set()
+function localHighlights(){
+ const list=kept(keyFor('highlights'))
+ return new Set(Array.isArray(list)?list.filter(r=>hasVerse(book.book,r)):[])
+}
+let highlights=localHighlights()
 function hasVerse(code,ref){
  if(!/^[1-9]\d*:[1-9]\d*$/.test(ref))return false
  const [c,v]=ref.split(':').map(Number)
