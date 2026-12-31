@@ -8,7 +8,7 @@ import {server,manifest} from './mcp.js'
 import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
 import {sites,port,bind,origins,secure} from './hosts.js'
-import {pluginPages,reviewerPage,connection,policy,landing,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
+import {pluginPages,reviewerPage,connection,policy,landing,method,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
 
 // Accounts, saved places and review responses need a database. Without one
 // this stays the read-only reader, and nothing about a visitor is stored.
@@ -47,15 +47,16 @@ const robots={
     ...['facebookexternalhit','Twitterbot','WhatsApp','TelegramBot','LinkedInBot','Slackbot-LinkExpanding','Discordbot'].map(bot=>'User-agent: '+bot),
     'Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /','',
   ].join('\n'),
-  // The landing page introduces the project and may be found by search.
-  site:['User-agent: *','Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /$','Allow: /chatgpt$','Allow: /privacy$','Allow: /support$','Allow: /terms$','Disallow: /',''].join('\n'),
+  // The landing page and the account of how the translation is made introduce
+  // the project and may be found by search.
+  site:['User-agent: *','Disallow: /mcp','Disallow: /healthz','Disallow: /api/','Allow: /$','Allow: /how-we-translate$','Allow: /chatgpt$','Allow: /privacy$','Allow: /support$','Allow: /terms$','Disallow: /',''].join('\n'),
   review:['User-agent: *','Disallow: /',''].join('\n'),
 }
 const info=pluginPages()
 const connect=accounts?connection(accounts.reviewerEnabled):null
 const demo=accounts?.reviewerEnabled?reviewerPage():null
-const home=origins.site?landing(!!accounts):null,desk=origins.review?review():null
-// While working on these two pages locally, read their files on every request.
+const home=origins.site?landing(!!accounts):null,made=origins.site?method():null,desk=origins.review?review():null
+// While working on these pages locally, read their files on every request.
 const fresh=process.env.DEV_PAGES==='1'&&!secure
 // Every view of the review site starts from the same page.
 const views=/^\/(?:mine|queue|people|guide)?\/?$/
@@ -233,6 +234,10 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     if(path==='/'||path==='/index.html'){
       res.removeHeader('X-Robots-Tag')
       return sendPage(req,res,fresh?landing(!!accounts):home!,fresh?'no-store':undefined)
+    }
+    if(path==='/how-we-translate'||path==='/how-we-translate/'){
+      res.removeHeader('X-Robots-Tag')
+      return sendPage(req,res,fresh?method():made!,fresh?'no-store':undefined)
     }
     // Shared links to a book or the dictionary predate the move.
     const book=bookPath(path),moved=path==='/dictionary'||path==='/dictionary/'?'/dictionary':book?'/'+book:''

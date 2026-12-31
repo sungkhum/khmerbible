@@ -61,8 +61,10 @@ function finish(html:string,accounts:boolean,frames?:string[]):Page{
 // own publisher's site. COMPARE_VERSIONS lists Bible.com ids and labels, such
 // as "85=គខប,1270=ពគប". Nothing is copied or stored here.
 const compare=(process.env.COMPARE_VERSIONS||'').split(',').map(item=>item.trim().match(/^(\d{1,6})=(.{1,40})$/u)).filter(m=>m!==null).map(m=>({id:m[1],label:m[2]}))
-function build(folder:'landing'|'review',accounts:boolean){
-  let html=asset(folder+'/index.html')
+// A further page beside a site's first one shares that site's styles and adds
+// its own. It has no sign-in, so it leaves those scripts out.
+function build(folder:'landing'|'review',accounts:boolean,extra?:string){
+  let html=asset(folder+'/'+(extra??'index')+'.html')
   const patch=(from:string,to:string)=>{
     assert.equal(html.split(from).length,2,'Check '+folder+' hook '+from)
     html=html.replace(from,()=>to)
@@ -75,10 +77,10 @@ function build(folder:'landing'|'review',accounts:boolean){
   patch('/*FACES*/',faces)
   // The review site keeps the editors' desk in its own pair of files.
   const parts=folder==='review'?['review','desk']:[folder]
-  const own=(type:string)=>parts.filter(name=>existsSync(resolve(project,folder,name+type))).map(name=>asset(folder+'/'+name+type))
-  patch('/*CSS*/',[...own('.css'),asset('ui/account.css')].join('\n'))
+  const own=(type:string,names=parts)=>names.filter(name=>existsSync(resolve(project,folder,name+type))).map(name=>asset(folder+'/'+name+type))
+  patch('/*CSS*/',(extra?own('.css',[...parts,extra]):[...own('.css'),asset('ui/account.css')]).join('\n'))
   patch('/*SITE*/',inline({sites:origins,books:catalog,edition:8,compare:folder==='review'?compare:[]}))
-  patch('/*JS*/',[asset('reader/icons.js'),asset('ui/account.js'),...own('.js')].join('\n'))
+  patch('/*JS*/',(extra?own('.js',[extra]):[asset('reader/icons.js'),asset('ui/account.js'),...own('.js')]).join('\n'))
   return html+'\n<!--'+asset('reader/kantumruy-pro.license')+'-->\n<!--'+asset('reader/noto-serif-khmer.license')+'-->\n<!--'+asset('reader/lucide.license')+'-->'
 }
 
@@ -98,12 +100,16 @@ export function landing(accounts:boolean){
   let html=build('landing',accounts)
   assert.equal(html.split('/*HANDOVER*/').length,2,'Check landing hook /*HANDOVER*/')
   html=html.replace('/*HANDOVER*/',()=>origins.reader?handover:'')
-  // Link previews need whole addresses, and the page is written without one.
-  const image=shareImage('JHN'),address=origins.site+image.path+'?v='+hash(image.bytes).slice(0,12)
-  html=html.replaceAll('content="/share/khmer-bible.jpg"','content="'+address+'"')
-    .replace('<link rel="canonical" href="/">',()=>'<link rel="canonical" href="'+origins.site+'/">\n<meta property="og:url" content="'+origins.site+'/">')
-  return finish(html,accounts)
+  return finish(addressed(html),accounts)
 }
+// Link previews need whole addresses, and the pages are written without one.
+function addressed(html:string){
+  const image=shareImage('JHN'),address=origins.site+image.path+'?v='+hash(image.bytes).slice(0,12)
+  return html.replaceAll('content="/share/khmer-bible.jpg"','content="'+address+'"')
+    .replace(/<link rel="canonical" href="(\/[^"]*)">/,(_,path)=>'<link rel="canonical" href="'+origins.site+path+'">\n<meta property="og:url" content="'+origins.site+path+'">')
+}
+// How the translation is made, on a page of its own beside the landing page.
+export const method=()=>finish(addressed(build('landing',false,'how-we-translate')),false)
 export const review=()=>finish(build('review',true),true,compare.length?['https://www.bible.com']:[])
 
 // Receives what the landing address forwards. It accepts only the reader's

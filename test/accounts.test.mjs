@@ -114,11 +114,35 @@ test('each host serves its own site and refuses the others',async()=>{
   assert.match((await call('app','/import')).text,/jn8\\\.saved/)
 })
 
+test('the account of how the translation is made has its own page',async()=>{
+  const address='/how-we-translate',page=await call('site',address)
+  assert.equal(page.status,200)
+  assert.equal(page.headers['x-robots-tag'],undefined)
+  assert.equal(page.headers['cache-control'],'public, max-age=120, no-transform')
+  assert(page.text.includes('<title lang="en">How we translate the Khmer Bible · '))
+  assert(page.text.includes('<link rel="canonical" href="'+origin('site')+address+'">\n<meta property="og:url" content="'+origin('site')+address+'">'))
+  assert(page.text.includes('<meta property="og:image" content="'+origin('site')+'/share/khmer-bible.jpg?v='))
+  // It has no sign-in, so nothing but its own scripts may run.
+  assert.match(page.headers['content-security-policy'],/script-src( 'sha256-[^ ;]+')+; /)
+  assert.doesNotMatch(page.text,/\/\*[A-Z]+\*\/|<!--[A-Z-]+-->/)
+  // Every place in the contents exists, once.
+  const places=[...page.text.matchAll(/<li><a href="#([a-z-]+)">/g)].map(m=>m[1])
+  assert.equal(places.length,9)
+  for(const id of places)assert.equal(page.text.split(' id="'+id+'"').length,2,id)
+  // Phones restack the tables, so each part names its role.
+  assert.equal(page.text.match(/<table role="table"/g).length,3)
+  assert.doesNotMatch(page.text,/<(?:thead|tbody|tr|td)>/)
+  // The landing page leads here. The other sites do not hold a copy.
+  assert((await call('site','/')).text.includes('<a href="'+address+'">'))
+  assert.match((await call('site','/robots.txt')).text,/Allow: \/how-we-translate\$\n/)
+  for(const other of ['app','review'])assert.equal((await call(other,address)).status,404)
+})
+
 test('pages travel packed and a returning browser downloads nothing',async()=>{
   const {brotliDecompressSync,gunzipSync}=await import('node:zlib')
   const raw=(site,path,headers)=>new Promise((resolve,reject)=>request({host:'127.0.0.1',port,path,headers:{Host:host[site],...headers}},res=>{
     const parts=[];res.on('data',part=>parts.push(part));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(parts)}))}).on('error',reject).end())
-  for(const [site,path] of [['app','/RUT'],['site','/'],['review','/'],['app','/verses.json']]){
+  for(const [site,path] of [['app','/RUT'],['site','/'],['site','/how-we-translate'],['review','/'],['app','/verses.json']]){
     const plain=await raw(site,path,{})
     assert.equal(plain.headers['content-encoding'],undefined)
     const br=await raw(site,path,{'Accept-Encoding':'gzip, deflate, br, zstd'})
