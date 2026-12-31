@@ -171,10 +171,19 @@ async function oauth(req:IncomingMessage,res:ServerResponse,path:string){
   const route=path.slice('/api/auth/oauth2/'.length)
   const machine=['register','token','revoke'].includes(route)
   const headers=fromNodeHeaders(req.headers)
+  let target=loginOrigin+req.url
   let body:string|undefined
   if(route==='authorize'&&req.method==='GET'){
-    const query=new URL(req.url!,loginOrigin).searchParams
-    if(query.getAll('resource').length!==1||query.getAll('redirect_uri').length!==1||query.get('code_challenge_method')!=='S256'||!query.get('code_challenge'))fail(400,'invalid_request')
+    const url=new URL(target),query=url.searchParams
+    const invalid=(error_description:string)=>send(res,400,{error:'invalid_request',error_description})
+    if(query.getAll('redirect_uri').length!==1||!query.get('redirect_uri'))return invalid('A single redirect_uri is required.')
+    if(query.getAll('code_challenge_method').length!==1||query.get('code_challenge_method')!=='S256'||
+       query.getAll('code_challenge').length!==1||!query.get('code_challenge'))return invalid('PKCE requires a code_challenge and code_challenge_method=S256.')
+    // RFC 8707 §2 permits a predefined default. Bind it before signing the
+    // login/consent request, so even clients omitting resource get one audience.
+    if(!query.has('resource'))query.set('resource',loginOrigin+'/mcp')
+    if(query.getAll('resource').length!==1||!query.get('resource'))return invalid('Provide a single nonempty resource.')
+    target=url.href
   }else if(req.method==='POST'&&machine){
     headers.delete('cookie')
     if(route==='register'){
@@ -204,7 +213,7 @@ async function oauth(req:IncomingMessage,res:ServerResponse,path:string){
     body=JSON.stringify({accept,oauth_query})
   }else return fail(404,'route')
   headers.delete('content-length');headers.delete('transfer-encoding')
-  return relay(res,await auth.handler(new Request(loginOrigin+req.url,{method:req.method,headers,body})))
+  return relay(res,await auth.handler(new Request(target,{method:req.method,headers,body})))
 }
 
 // The sign-in library mounts many routes. Only the ones these sites call are

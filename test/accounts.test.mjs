@@ -465,6 +465,12 @@ test('remote MCP requires scoped OAuth for every account role',async()=>{
   const login=await start()
   assert.match(login.headers.location||login.text,/\/connect\/login\?/)
   assert.equal((await start(null,{code_challenge_method:'plain'})).status,400)
+  assert.match((await start(null,{code_challenge:''})).json.error_description,/PKCE/)
+  assert.equal((await start(null,{resource:''})).status,400)
+  const authorize=base+'authorize?'+new URLSearchParams(args)
+  for(const key of ['resource','redirect_uri','code_challenge','code_challenge_method']){
+    assert.equal((await call('site',authorize+'&'+new URLSearchParams({[key]:args[key]}))).status,400)
+  }
   const owner=await signIn('owner@example.test')
   const editor=await signIn('study-editor@example.test')
   const id=(await call('site','/api/me',{jar:editor.jar})).json.user.id
@@ -493,6 +499,30 @@ test('remote MCP requires scoped OAuth for every account role',async()=>{
     assert.equal((await call(site,path,{method:'POST',jar:demoJar,body:{}})).status,403,path)
   }
   assert.equal((await call('app','/api/notes',{jar:demoJar})).status,403)
+  // A directory scan can omit resource throughout the flow. It must still
+  // be limited to the primary endpoint, including after token refresh.
+  const scan=new URLSearchParams(args)
+  scan.delete('resource')
+  const scanStart=()=>call('site',base+'authorize?'+scan,{jar:demoJar,headers:{Accept:'text/html'}})
+  const scanCode=async()=>{
+    const begin=await scanStart()
+    const consentURL=new URL(begin.headers.location,origin('site'))
+    assert.equal(consentURL.pathname,'/connect/consent')
+    assert.deepEqual(consentURL.searchParams.getAll('resource'),[resource])
+    const consent=await post('consent',{accept:true,oauth_query:consentURL.search.slice(1),accountId:profile.user.id},demoJar)
+    return new URL(consent.json.url).searchParams.get('code')
+  }
+  const scanGrant={grant_type:'authorization_code',client_id,redirect_uri,code_verifier}
+  const switched=await form('token',{...scanGrant,code:await scanCode(),resource:origin('app')+'/mcp'})
+  assert.equal(switched.json.error,'invalid_target')
+  const scanToken=await form('token',{...scanGrant,code:await scanCode()})
+  assert.equal(scanToken.status,200)
+  const renewed=await form('token',{grant_type:'refresh_token',client_id,refresh_token:scanToken.json.refresh_token})
+  assert.equal(renewed.status,200)
+  for(const token of [scanToken,renewed]){
+    assert.equal((await rpc(token.json.access_token)).status,200)
+    assert.equal((await rpc(token.json.access_token,'app')).status,401)
+  }
   for(const [role,{jar}] of [['user',{jar:demoJar}],['user',await signIn('study-reader@example.test')],['editor',editor],['superadmin',owner]]){
     const user=(await call('site','/api/me',{jar})).json.user
     assert.equal(user.role,role)

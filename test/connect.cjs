@@ -48,6 +48,7 @@ async function run(){
   const params=new URLSearchParams({client_id,redirect_uri,response_type:'code',resource,scope:'study:read offline_access',
    state:'check',code_challenge,code_challenge_method:'S256',prompt:'consent'})
   const press=async s=>phone?page.locator(s).tap():page.locator(s).press('Enter')
+  if(demo)params.delete('resource')
   const authorize=base+'authorize?'+params
   await page.goto(authorize)
   await page.waitForSelector('#allow:enabled')
@@ -95,7 +96,7 @@ async function run(){
   const result=new URL(page.url()).searchParams
   assert.equal(result.get('state'),'check')
   const response=await fetch(base+'token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id,
-   redirect_uri,resource,code_verifier,code:result.get('code')})})
+   redirect_uri,...(demo?{}:{resource}),code_verifier,code:result.get('code')})})
   assert.equal(response.status,200)
   if(width===360&&colorScheme==='light')await (await import('./client.mjs')).exercise(resource,(await response.json()).access_token)
   if(demo&&colorScheme==='dark'){
