@@ -1,3 +1,4 @@
+import type {EmailMessage} from './email.js'
 import {createTransport} from 'nodemailer'
 import {z} from 'zod'
 
@@ -15,9 +16,13 @@ export function purelymail(env:NodeJS.ProcessEnv,connect=createTransport){
   })
   return {
     verify:()=>smtp.verify(),
-    async send(email:string,subject:string,text:string){
+    async send(email:string,{subject,text,html,attachments}:EmailMessage){
       if(!mailbox.safeParse(email).success)throw Error('Expected one recipient')
-      await smtp.sendMail({from:{name:'Khmer Bible',address},to:{name:'',address:email},subject,text})
+      await smtp.sendMail({from:{name:'Khmer Bible',address},to:{name:'',address:email},subject,text,html,
+        attachments:attachments.map(({filename,content_id,content})=>({
+          filename,cid:content_id,content,encoding:'base64',contentType:'image/png',contentDisposition:'inline',
+        })),
+      })
     },
   }
 }

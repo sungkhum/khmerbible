@@ -1,3 +1,4 @@
+import {signInEmail} from './email.js'
 import {purelymail} from './purelymail.js'
 import {randomBytes} from 'node:crypto'
 import {activeIdentity,isReviewer,reviewerEmail,reviewerLogin} from './reviewer.js'
@@ -97,20 +98,19 @@ async function sendCode(email:string,otp:string){
     console.error('Sign-in code for',email,otp)
     return
   }
-  const text='លេខកូដចូលប្រើព្រះគម្ពីរខ្មែររបស់អ្នកគឺ '+otp+'\nលេខកូដនេះប្រើបានក្នុងរយៈពេល ១០ នាទី។ បើអ្នកមិនបានស្នើសុំទេ សូមកុំអើពើនឹងសារនេះ។\n\n'
-    +'Your Khmer Bible sign-in code is '+otp+'\nIt works for 10 minutes. If you did not ask for it, ignore this message.'
-  const subject=otp+' · លេខកូដចូលប្រើ ព្រះគម្ពីរខ្មែរ'
-  if(smtp)return smtp.send(email,subject,text)
+  const message=signInEmail(otp)
+  if(smtp)return smtp.send(email,message)
   const post=(url:string,key:string,body:object)=>fetch(url,{
     method:'POST',signal:AbortSignal.timeout(10000),
     headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),
   })
   if(!cloud){
-    const response=await post('https://api.resend.com/emails',mailKey!,{from:mailFrom,to:[email],subject,text})
+    const response=await post('https://api.resend.com/emails',mailKey!,{from:mailFrom,to:[email],...message})
     if(!response.ok)console.error('Sign-in mail was not accepted',response.status)
     return
   }
-  const response=await post(cloud.api+'/accounts/'+cloud.account+'/email/sending/send',cloud.token,{from:mailFrom,to:email,subject,text})
+  const attachments=message.attachments.map(image=>({...image,type:'image/png',disposition:'inline'}))
+  const response=await post(cloud.api+'/accounts/'+cloud.account+'/email/sending/send',cloud.token,{from:mailFrom,to:email,...message,attachments})
   const answer=await response.json().catch(()=>null) as {success?:boolean,errors?:{code?:number}[],result?:{permanent_bounces?:unknown[],suppressed_recipients?:unknown[]}}|null
   if(response.ok&&answer?.success){
     // Accepted is not delivered. Say so when Cloudflare already knows.

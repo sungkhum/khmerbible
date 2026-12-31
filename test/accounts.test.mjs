@@ -410,7 +410,14 @@ test('sign-in codes go through Cloudflare when its account is set',async()=>{
     assert.equal(sent.body.to,'reader@example.test')
     assert.match(sent.body.subject,/^\d{6} · /)
     assert.match(sent.body.text,/sign-in code is \d{6}/)
-    assert.deepEqual(Object.keys(sent.body).sort(),['from','subject','text','to'])
+    const code=sent.body.subject.slice(0,6)
+    assert.ok(sent.body.html.includes('>'+code+'<'))
+    assert.ok(sent.body.text.includes(code))
+    assert.deepEqual(Object.keys(sent.body).sort(),['attachments','from','html','subject','text','to'])
+    const [logo]=sent.body.attachments
+    assert.equal(logo.disposition,'inline')
+    assert.equal(logo.type,'image/png')
+    assert.ok(sent.body.html.includes('cid:'+logo.content_id))
   }finally{
     other.kill()
     cloud.close()

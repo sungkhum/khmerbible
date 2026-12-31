@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {signInEmail} from '../dist/email.js'
 import {purelymail} from '../dist/purelymail.js'
 
 const env={PURELYMAIL_USER:'login@example.test',PURELYMAIL_PASSWORD:'test-only'}
@@ -28,12 +29,14 @@ test('SMTP verifies without sending and uses a single recipient and an authorize
   await smtp.verify()
   assert.equal(verified,true)
   assert.equal(sent.length,0)
-  const subject='123456 · លេខកូដចូលប្រើ ព្រះគម្ពីរខ្មែរ',text='លេខកូដ 123456\nSign-in code 123456'
+  const message=signInEmail('012345')
   for(const invalid of ['a@example.test,b@example.test','a@example.test\r\nBcc: b@example.test'])
-    await assert.rejects(smtp.send(invalid,subject,text),/one recipient/)
-  await smtp.send('reader@example.test',subject,text)
+    await assert.rejects(smtp.send(invalid,message),/one recipient/)
+  await smtp.send('reader@example.test',message)
   assert.deepEqual(sent,[{from:{name:'Khmer Bible',address:'contact@khmerbible.com'},
-    to:{name:'',address:'reader@example.test'},subject,text}])
+    to:{name:'',address:'reader@example.test'},...message,
+    attachments:[{filename:'khmer-bible.png',cid:message.attachments[0].content_id,content:message.attachments[0].content,
+      encoding:'base64',contentType:'image/png',contentDisposition:'inline'}]}])
 })
 
 test('a rejected SMTP send fails once without retrying',async()=>{
@@ -41,6 +44,6 @@ test('a rejected SMTP send fails once without retrying',async()=>{
   const smtp=purelymail({...env,PURELYMAIL_FROM:'custom@example.test'},()=>({
     async sendMail({from}){attempts++;assert.equal(from.address,'custom@example.test');throw Error('rejected')}
   }))
-  await assert.rejects(smtp.send('reader@example.test','test','test'),/rejected/)
+  await assert.rejects(smtp.send('reader@example.test',signInEmail('123456')),/rejected/)
   assert.equal(attempts,1)
 })
