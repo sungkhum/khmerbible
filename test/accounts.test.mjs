@@ -81,6 +81,9 @@ test('each host serves its own site and refuses the others',async()=>{
   assert.equal(landing.headers['x-robots-tag'],undefined)
   assert.match(landing.headers['content-security-policy'],/script-src 'sha256-[^;]+ https:\/\/challenges\.cloudflare\.com; .*font-src 'self'.*frame-src https:\/\/challenges\.cloudflare\.com/)
   assert.match(landing.text,/jn8\.moved/)
+  const verse=landing.text.match(/data-scene="verse"[\s\S]*?<blockquote>([\s\S]*?)<\/blockquote>/)
+  assert.equal(verse?.[1].replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(),
+    'កាលដើមដំបូងឡើយ មានព្រះបន្ទូល ហើយព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់ ហើយព្រះបន្ទូលគឺជាព្រះជាម្ចាស់។')
   // Links shared before the move still find their book.
   // A forwarding page keeps the link preview and carries saved verses along.
   const moved=await call('site','/rom')
