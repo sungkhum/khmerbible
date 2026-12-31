@@ -67,6 +67,8 @@ header nav,.brand{display:none}
 header button{width:48px;height:48px;padding:0;color:#ffffffd9}
 header button svg{width:22px;height:22px}
 #account{margin-right:-12px}
+header .source{display:inline-flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;color:#ffffffd9;-webkit-tap-highlight-color:transparent}
+header .source svg{width:22px;height:22px}
 /* The way into the reader stays in reach. Once the page has moved, the bar
    takes the cover's color so it reads over every zone. */
 .edge{position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none}
@@ -357,6 +359,8 @@ footer>.wrap{display:grid;gap:30px}
 footer a{color:#fff;text-decoration-color:#ffffff8c}
 footer nav{display:flex;flex-wrap:wrap;gap:0 28px}
 footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+footer nav .source{gap:7px}
+footer .source svg{width:18px;height:18px}
 .close{display:grid;justify-items:center;gap:30px}
 .looks{position:relative;display:grid;justify-items:center;gap:16px}
 .themes{display:flex;gap:4px}
@@ -407,7 +411,7 @@ code{font:13px/1.7 ui-monospace,monospace}
  .open{position:relative;min-height:40px;margin-right:8px;border-radius:20px}
  .open::after{content:"";position:absolute;inset:-2px 0}
  .moved .open{box-shadow:none}
- header button{width:44px;height:44px}
+ header button,header .source{width:44px;height:44px}
  #account{margin-right:-15px}
  .hero{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:1fr auto minmax(var(--notice),auto) 1fr;--notice:121px;column-gap:clamp(36px,5vw,84px);--book:244px;min-height:max(min(calc(100svh - 64px - var(--fold)),760px),650px);align-content:center;padding-block:16px 20px}
  .intro{grid-area:2/1}
@@ -485,10 +489,10 @@ code{font:13px/1.7 ui-monospace,monospace}
 .button,button{-webkit-touch-callout:none}
 .button,button svg,.segments button{transition:transform 160ms var(--ease-out)}
 .button:active,button:active svg,.segments button:active{transform:scale(.97)}
-button:active,header nav a:active,.brand:active{opacity:.72}
+button:active,header nav a:active,header .source:active,.brand:active{opacity:.72}
 @media(hover:hover) and (pointer:fine){
  .join button:hover{background-color:var(--wash)}
- header button:hover,.segments button:not([aria-pressed=true]):hover,.themes button:hover{background:#ffffff24}
+ header button:hover,header .source:hover,.segments button:not([aria-pressed=true]):hover,.themes button:hover{background:#ffffff24}
  .ways .button:not(.primary):hover{background:#ffffff2e}
  .button.primary:hover{filter:brightness(1.07)}
  .account button.primary:hover{color:#fff}
