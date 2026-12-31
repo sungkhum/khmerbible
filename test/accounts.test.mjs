@@ -81,9 +81,24 @@ test('each host serves its own site and refuses the others',async()=>{
   assert.equal(landing.headers['x-robots-tag'],undefined)
   assert.match(landing.headers['content-security-policy'],/script-src 'sha256-[^;]+ https:\/\/challenges\.cloudflare\.com; .*font-src 'self'.*frame-src https:\/\/challenges\.cloudflare\.com/)
   assert.match(landing.text,/jn8\.moved/)
+  // Keep the landing examples in step with the published wording of John 1.
+  const plain=html=>html.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()
   const verse=landing.text.match(/data-scene="verse"[\s\S]*?<blockquote>([\s\S]*?)<\/blockquote>/)
-  assert.equal(verse?.[1].replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(),
+  assert.equal(plain(verse[1]),
     'កាលដើមដំបូងឡើយ មានព្រះបន្ទូល ហើយព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់ ហើយព្រះបន្ទូលគឺជាព្រះជាម្ចាស់។')
+  const examples=list=>Array.from(list.matchAll(/<\/b>([\s\S]*?)<\/li>/g),m=>plain(m[1]))
+  const life='នៅក្នុងព្រះអង្គមានជីវិត ហើយជីវិតនោះគឺជាពន្លឺនៃមនុស្សលោក។'
+  assert.deepEqual(examples(landing.text.match(/<ol class="passage">([\s\S]*?)<\/ol>/)[1]),[
+    life,
+    'ពន្លឺចែងចាំងក្នុងសេចក្ដីងងឹត ហើយសេចក្ដីងងឹតមិនបានយកឈ្នះពន្លឺឡើយ។',
+    'មានបុរសម្នាក់ដែលព្រះជាម្ចាស់បានចាត់ឲ្យមក។ លោកឈ្មោះយ៉ូហាន។',
+    'លោកបានមកជាសាក្សី ដើម្បីធ្វើបន្ទាល់អំពីពន្លឺ ឲ្យមនុស្សគ្រប់គ្នាជឿតាមរយៈលោក។',
+  ])
+  assert.deepEqual(examples(landing.text.match(/<ul class="hits">([\s\S]*?)<\/ul>/)[1]),[
+    'ព្រះអង្គពេញដោយព្រះគុណ និងសេចក្ដីពិត។',
+    'រីឯព្រះគុណ និងសេចក្ដីពិតបានមកតាមរយៈព្រះយេស៊ូវគ្រីស្ទ។',
+  ])
+  assert.equal(plain(landing.text.match(/data-scene="keep"[\s\S]*?<p class="big">([\s\S]*?)<\/p>/)[1]),life)
   // Links shared before the move still find their book.
   // A forwarding page keeps the link preview and carries saved verses along.
   const moved=await call('site','/rom')
