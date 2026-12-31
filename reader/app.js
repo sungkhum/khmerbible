@@ -19,7 +19,8 @@ function linkPassage(p,v,r){
     const part=el('span',text,'piece'+(cls?' '+cls:''))
     if(i)part.dataset.start=a
     part.tabIndex=0;part.setAttribute('role','button')
-    part.onclick=()=>{
+    part.onclick=e=>{
+     if(e.detail&&getSelection()?.type==='Range')return
      if(i){go(r,'word',i,false,{start:a});return}
      go(r,'notes',v.focus,false)
      const note=detail.querySelector('[data-supplied="'+a+'"]')
@@ -475,11 +476,6 @@ $('star').onclick=()=>{
  const ok=writeSaved(log)
  paintMarks();syncSoon()
  msg(!ok?'រក្សាទុកក្នុងទំព័រនេះប៉ុណ្ណោះ':marked.has(current)?'បានរក្សាទុក':'បានដកចេញ')
-}
-$('copy').onclick=()=>copyVerse(current)
-async function copyVerse(ref){
- const str=addr(ref)+' · '+rows[ref].km+'\nព្រះបន្ទូល · សេចក្ដីព្រាងទី៨ · Khmer ULB 12.1 adapted · CC BY-SA 4.0 · '+data.ulb.url
- try{await navigator.clipboard.writeText(str);msg('បានចម្លង')}catch{const p=modal('ចម្លងខនេះ'),a=el('textarea');a.rows=6;a.value=str;p.append(a);a.select()}
 }
 mobile.addEventListener('change',()=>{appearance();show(!mobile.matches);reveal();route()})
 addEventListener('hashchange',initial)

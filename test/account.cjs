@@ -112,6 +112,59 @@ async function homepage(browser,width,scheme){
  console.log('Homepage sign-in passed',width,scheme)
 }
 
+// Dragging and choosing an endpoint should produce the same passage.
+async function copyPassage(browser,width,scheme){
+ const {page,phone,go,press,errors,context}=await open(browser,{width,scheme,motion:'reduce'})
+ await go('/#3:16/notes')
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}}))
+ const expected=await page.evaluate(()=>addr('3:16')+'–១៨'+[16,17,18].map(i=>'\n'+num(i)+' '+rows['3:'+i].km).join('')+'\n')
+ const check=async()=>{
+  const result=await page.evaluate(()=>copied)
+  assert(result.startsWith(expected))
+  assert.equal(result.match(/CC BY-SA 4.0/g)?.length,1)
+  await page.evaluate(()=>window.copied='')
+ }
+ const top=()=>page.locator('.verse.current').evaluate(n=>n.getBoundingClientRect().top)
+ const y=await top(),url=page.url()
+ if(!phone){
+  const [a,m,z]=await page.locator('.verse .passage').evaluateAll(ps=>ps.slice(15,18).map(p=>p.getBoundingClientRect().toJSON()))
+  await page.mouse.move(z.x+80,z.y+22);await page.mouse.down()
+  await page.mouse.move(a.x+25,a.y+22,{steps:12});await page.mouse.up()
+  await page.mouse.click(m.x+20,m.y+20,{button:'right'})
+  assert((await page.locator('#menuRef').innerText()).endsWith('៣:១៦–១៨'))
+  await page.getByText('ចម្លង ៣ ខ',{exact:true}).click()
+  await check()
+  await page.evaluate(()=>getSelection().removeAllRanges())
+ }
+ const start=async()=>{
+  await press('#verseMore')
+  await press('#verseMenu button:text-is("ចម្លងច្រើនខ…")')
+  await page.locator('#copyBar').waitFor()
+ }
+ await start()
+ if(phone)await press('[id="v3:18"] .num')
+ else{
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+ }
+ assert.equal(await page.locator('.verse.picked').count(),3)
+ assert.equal(await page.locator('#copyRef').innerText(),'៣:១៦–១៨')
+ await press('#copyRange')
+ await check()
+ await start()
+ await page.keyboard.press('ArrowUp')
+ assert.equal(await page.locator('#copyRef').innerText(),'៣:១៥–១៦')
+ if(phone)await press('#cancelCopy')
+ else await page.keyboard.press('Escape')
+ assert.equal(await page.locator('.verse.picked').count(),0)
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'verseMore')
+ assert.equal(page.url(),url)
+ assert(Math.abs(await top()-y)<2)
+ assert.deepEqual(errors,[])
+ await context.close()
+ console.log('Passage copy passed',width,scheme)
+}
+
 // Menus act on the requested verse without changing the reader selection.
 // Exercise the actual review queue on the throwaway server.
 async function verseActions(browser,width,scheme){
@@ -136,12 +189,13 @@ async function verseActions(browser,width,scheme){
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}}))
   await page.keyboard.press('Enter')
   assert(await page.evaluate(()=>copied.includes(rows['3:17'].km)&&copied.includes('CC BY-SA 4.0')))
-  assert.equal(await page.evaluate(()=>{
-   const s=getSelection(),p=document.querySelector('.verse.current .piece')
-   s.selectAllChildren(p)
-   const native=p.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
-   s.removeAllRanges();return native
-  }),true,'selected text keeps the browser menu')
+  const piece=page.locator('.verse.current .piece').first()
+  const exact=await piece.evaluate(p=>{getSelection().selectAllChildren(p);return getSelection().toString()})
+  await piece.click({button:'right'})
+  await menu.locator('.correctionItem').waitFor()
+  await menu.getByText('ចម្លងអត្ថបទដែលបានជ្រើស').click()
+  assert.equal(await page.evaluate(()=>copied),exact)
+  await page.evaluate(()=>getSelection().removeAllRanges())
   await page.evaluate(()=>{
    const piece=document.querySelector('.verse.current .piece')
    piece.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:2,pointerType:'mouse'}))
@@ -501,7 +555,7 @@ async function offline(browser){
  await page.waitForTimeout(400)
  assert.equal(await page.locator('#mine:visible,.reviewVerse,#reviewChapter:visible').count(),0)
  await page.click('#verseMore')
- assert.equal(await page.locator('#verseMenu [role=menuitem]').count(),2)
+ assert.equal(await page.locator('#verseMenu [role=menuitem]').count(),3)
  await page.keyboard.press('Escape')
  await page.click('#star');assert.deepEqual(await page.evaluate(()=>prefs('saved')),['3:16'])
  await page.click('#settings');assert.equal(await page.locator('.accountSlot:visible').count(),0);await page.click('#dismiss')
@@ -515,6 +569,7 @@ async function offline(browser){
  await start()
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
  try{
+  await copyPassage(browser,1280,'dark');await copyPassage(browser,320,'light')
   await verseActions(browser,1280,'light');await verseActions(browser,320,'dark')
   for(const scheme of ['light','dark'])for(const width of [390,1280])await homepage(browser,width,scheme)
   await offline(browser);await keyboard(browser);await trouble(browser)
