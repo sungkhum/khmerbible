@@ -141,6 +141,11 @@ header.moved::before{opacity:1}
 .ways .button small{color:#ffffffe0}
 .ways .button.primary{background:#fff;box-shadow:0 10px 30px #0a142833;color:var(--deep)}
 .ways .button.primary small{color:#1b2540c9}
+.support{display:grid;justify-items:center;gap:16px;text-align:center}
+.support .pair{max-width:34em}
+.support p[lang=en]{color:#ffffffd9}
+footer .support .button{background:#fff;box-shadow:0 10px 30px #0a142833;color:var(--deep)}
+.support .button small{color:#1b2540c9}
 .draft{margin-top:16px;color:#ffffffd9;font-size:15px;line-height:1.75}
 .draft p[lang=en]{font-size:13px}
 

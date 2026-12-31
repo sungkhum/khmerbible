@@ -2,9 +2,13 @@
 
 # Khmer Bible · ព្រះគម្ពីរខ្មែរ
 
-[Read Genesis](https://khmerbible.com/GEN) · [Read Exodus](https://khmerbible.com/EXO) · [Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp)
+[Read Genesis](https://khmerbible.com/GEN) · [Read Exodus](https://khmerbible.com/EXO) · [Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp) · [Donate](https://www.actioninternational.org/fw/Nathan-and-Christiana-Wells)
 
 A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Genesis, Exodus, Ruth, Joel, Obadiah, Jonah, Nahum, Habakkuk, Zephaniah, Haggai, Malachi and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
+
+## Support the work
+
+[Donate](https://www.actioninternational.org/fw/Nathan-and-Christiana-Wells) to support the work of Nathan and Christiana Wells in Cambodia through Action International.
 
 ## Finding a passage
 
