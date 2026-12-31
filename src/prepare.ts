@@ -4,6 +4,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
+import {flagsOf} from './flags.js'
 import {createSearch} from './search.js'
 import {shareHead} from './share.js'
 import {icons,marks} from './shell.js'
@@ -160,4 +161,6 @@ writeFileSync(resolve(dir,'dictionary.json'),raw)
 const dictionary={data:hash(raw),html:hash(page)}
 const manifest={dictionary,search,edition:8,status:'draft',data:hash(JSON.stringify(books)),books}
 writeFileSync(resolve(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
+// The review site would otherwise read every book at each start to find these.
+writeFileSync(resolve(dir,'flags.json'),JSON.stringify({data:manifest.data,flags:flagsOf(code=>all[code])})+'\n')
 console.log('Built',codes.length,'books',chapters,verses,manifest.data)

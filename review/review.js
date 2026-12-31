@@ -29,6 +29,9 @@
 //  responseCard(item,{place,actions}) one response with its diff and outcome
 //  sheet(title,build,{onclose}) → <dialog>; a bottom sheet on phones
 //  toast(text,{label,action})  explain(error) → a Khmer sentence
+//  isFirst(code,ref,kind)  whether a verse is flagged for review first
+//  needs('JHN 1:14')  whether a verse still waits for someone like this person
+//  versesIn / leftIn(kind,code?,chapter?)  a list of verses, and what is left
 //  loadChapter(code,chapter,fresh)  forget(code?) drop cached chapters and
 //                     progress after a change made elsewhere.
 
@@ -61,6 +64,11 @@ const books=[...SITE.books].sort((a,b)=>b.old-a.old||(a.old?oldOrder.indexOf(a.c
 const bookOf=code=>books.find(b=>b.code===code)
 const addr=(code,ref)=>bookOf(code).title+' '+num(ref)
 const placeURL=(code,ref)=>'/'+code+'#'+ref
+// Verses with a record of alternatives, by book, each with a letter for every
+// kind of question. The rule is in src/flags.ts. They come with the page, so a
+// mark never arrives late.
+const flags=SITE.flags||{},firstLabel='គួរពិនិត្យមុន'
+const firstURL=(code,ref,kind)=>'/'+code+'?first='+kind+'#'+ref
 const readerURL=(code,ref,rest='')=>SITE.sites.reader+'/'+(code==='JHN'?'':code)+'#'+ref+rest
 
 const categories={
@@ -72,6 +80,20 @@ const categories={
  spelling:{label:'អក្ខរាវិរុទ្ធ',en:'Spelling',hint:'អក្សរ ដកឃ្លា ឬវណ្ណយុត្តិខុស។',ask:'អក្សរ ឬសញ្ញាណាខុស?'},
  other:{label:'ផ្សេងទៀត',en:'Other',hint:'អ្វីផ្សេងទៀតដែលអ្នកកត់សម្គាល់ឃើញ។',ask:'សូមប្រាប់យើងថាអ្នកឃើញអ្វី។',needs:true},
 }
+// What a recorded alternative is about, with its letter in the flags.
+const flagKinds={
+ meaning:['m',categories.meaning.label],
+ boundary:['b','ការបែងចែកប្រយោគ'],
+ reading:['r','សំណៅដើម'],
+ numbering:['n','លេខខ'],
+ punctuation:['p','វណ្ណយុត្តិ'],
+ register:['g',categories.register.label],
+}
+const isFirst=(code,ref,kind)=>{const mark=flags[code]?.[ref];return !!mark&&(!kind||mark.includes(flagKinds[kind][0]))}
+// The lists a person can be led along: one kind of question, every flagged
+// verse, the whole text, and for editors what waits for a decision.
+const runNames={...Object.fromEntries(Object.entries(flagKinds).map(([key,[,label]])=>[key,label])),all:firstLabel,every:'ព្រះគម្ពីរទាំងមូល',open:'កំពុងរង់ចាំ'}
+const inRun=(kind,code,ref)=>kind==='every'||kind==='open'||isFirst(code,ref,kind==='all'?'':kind)
 const kinds={ok:['អានទៅល្អ','check'],issue:['មានបញ្ហា','flag'],suggestion:['ស្នើពាក្យ','pencil']}
 const statuses={
  open:{label:'កំពុងរង់ចាំ',tone:''},
@@ -260,6 +282,11 @@ const changeView=(before,after)=>{
 const chapters=new Map()   // 'JHN 3' → {passage,mine,all,signoffs}
 const loading=new Map()
 let progressData,progressAt=0
+// How far the review of each verse has come, as 'JHN 1:14' → 1 reviewed by a
+// reader, 2 by an editor, 3 waiting for a decision, plus 4 when this person has
+// responded. Verses nobody has reviewed are left out. See src/coverage.ts.
+const levels=new Map(),busy=new Set()
+let desk=false,levelsKnown=false,progressAsked=false,progressWork,touched=0
 function forget(code){
  for(const key of chapters.keys())if(!code||key.startsWith(code+' '))chapters.delete(key)
  progressAt=0
@@ -276,11 +303,79 @@ function loadChapter(code,chapter,fresh){
  loading.set(key,work)
  return work
 }
-async function loadProgress(){
- if(progressData&&Date.now()-progressAt<30000)return progressData
- progressData=(await account.call('/api/review/progress')).books;progressAt=Date.now()
- return progressData
+async function loadProgress(fresh){
+ if(!fresh&&progressData&&Date.now()-progressAt<30000)return progressData
+ if(!fresh&&progressWork)return progressWork
+ const work=progressWork=(async()=>{
+  let data,at
+  // Something answered while this was on its way is not in it. Ask again.
+  try{do{at=touched;data=await account.call('/api/review/progress')}while(at!==touched)}finally{progressAsked=true}
+  if(progressWork!==work)return progressWork||progressData
+  progressData=data.books;progressAt=Date.now()
+  desk=data.level==='editor';levels.clear();busy.clear()
+  for(const key of data.busy||[])busy.add(key)
+  for(const code in data.reviewed){
+   let i=0
+   for(const {key} of runOf('every').books.get(code)){
+    const letter='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(data.reviewed[code][i>>1]),level=i++%2?letter>>3:letter&7
+    if(level)levels.set(key,level)
+   }
+  }
+  levelsKnown=true;paintLevels()
+  return progressData
+ })().finally(()=>{if(progressWork===work)progressWork=null})
+ return work
 }
+const stateOfVerse=key=>(levels.get(key)||0)&3
+const didVerse=key=>(levels.get(key)||0)>3
+// Whether a verse still needs someone like this person: any reader's review
+// for a reader. For an editor, an editor's review or a decision.
+const needs=key=>desk?stateOfVerse(key)===3||(stateOfVerse(key)<2&&!didVerse(key)):!levels.has(key)
+const covered=key=>desk?stateOfVerse(key)===2:stateOfVerse(key)>0
+// Show what an answer did at once. The next count from the server settles it.
+function setLevel(book,ref,level){touched++;const key=book+' '+ref;level?levels.set(key,level):levels.delete(key);paintLevels()}
+// The verses of a list in reading order, with the same verses by book and by
+// chapter. Each list is sorted out once.
+const runs=new Map()
+function runOf(kind){
+ let run=runs.get(kind)
+ if(!run){
+  const list=[],parts=new Map(),whole=new Map()
+  books.forEach((b,at)=>{
+   const own=[];whole.set(b.code,own)
+   SITE.sizes[b.code].forEach((size,i)=>{for(let v=1,c=i+1;v<=size;v++){
+    const ref=c+':'+v;if(!inRun(kind,b.code,ref))continue
+    const item={code:b.code,ref,chapter:c,key:b.code+' '+ref,order:(at*1000+c)*1000+v}
+    list.push(item);own.push(item)
+    for(const part of [b.code,b.code+' '+c])parts.has(part)?parts.get(part).push(item):parts.set(part,[item])
+   }})
+  })
+  runs.set(kind,run={list,parts,books:whole})
+ }
+ return run
+}
+const versesIn=(kind,code,chapter)=>code?runOf(kind).parts.get(chapter?code+' '+chapter:code)||[]:runOf(kind).list
+const leftIn=(kind,code,chapter)=>versesIn(kind,code,chapter).filter(f=>needs(f.key)&&(kind!=='open'||stateOfVerse(f.key)===3))
+const orderOf=({code,ref})=>{const [c,v]=ref.split(':').map(Number);return (books.findIndex(b=>b.code===code)*1000+c)*1000+v}
+// The next verse to lead someone to: on from where they are and round to the
+// start, then the lists after this one. What waits for a decision goes first.
+// Chapters another person is working through are left to them while there is
+// anything else to do. A decision is safe to offer to two editors: the server
+// takes the first.
+function upNext(kind,from){
+ let spare
+ for(const run of new Set([kind,...(desk?['open']:[]),'meaning','all','every'])){
+  const at=from?orderOf(from):0,list=leftIn(run).filter(f=>f.order!==at),after=run===kind?at:0
+  const line=[...list.filter(f=>f.order>after),...list.filter(f=>f.order<after)]
+  const ready=desk?[...line.filter(f=>stateOfVerse(f.key)===3),...line.filter(f=>stateOfVerse(f.key)!==3)]:line
+  const free=ready.find(f=>(desk&&stateOfVerse(f.key)===3)||!busy.has(f.code+' '+f.chapter))
+  if(free)return {...free,kind:run}
+  if(ready.length)spare??={...ready[0],kind:run}
+ }
+ return spare
+}
+// Back to what was passed or answered on the way here.
+const previousIn=(kind,from)=>{const at=orderOf(from);return versesIn(kind).findLast(f=>f.order<at&&(needs(f.key)||didVerse(f.key)))}
 
 // Chapters read to the end, kept on this device.
 const readChapters=code=>{const list=prefs('review.read.'+code);return new Set(Array.isArray(list)?list:[])}
@@ -354,8 +449,8 @@ function parse(){
   const chapter=Number(c),verse=Number(v||1)
   if(!(chapter<=bookOf(code).chapters))return {name:'missing',book:code,asked}
   // Chapter links also use verse one. Open it for an explicit verse review.
-  const review=new URLSearchParams(location.search).get('action')==='review'
-  return {name:'book',book:code,chapter,ref:chapter+':'+verse,open:history.state?.open??(verse>1||review)}
+  const query=new URLSearchParams(location.search),review=query.get('action')==='review',first=query.has('first'),kind=runNames[query.get('first')]?query.get('first'):'meaning'
+  return {name:'book',book:code,chapter,ref:chapter+':'+verse,first,kind,open:history.state?.open??(verse>1||review||first)}
  }
  return {name:path==='/'?'home':path.slice(1).toLowerCase(),query:new URLSearchParams(location.search)}
 }
@@ -415,36 +510,65 @@ function drawWho(user){
 }
 
 // ---- Book list and chapter map -------------------------------------------
-function chapterCell(book,c,read,counts){
- const a=el('a',num(c),'cell');a.href=placeURL(book.code,c+':1')
- const paint=counts=>{
-  const [verses,seen,mine,approved]=counts||[1,0,0,0]
-  const said=[book.title+' ជំពូក '+num(c)]
-  const done=read.has(c)||mine>0
-  if(done){a.dataset.mine='';said.push(mine?'ខ្ញុំបានផ្ដល់មតិលើ '+num(mine)+' ខ':'ខ្ញុំបានអាន')}
-  if(seen){a.dataset.seen='';said.push('មានអ្នកអានហើយ')}
-  if(approved&&approved===verses){a.dataset.approved='';if(!a.querySelector('svg'))a.append(icon('check'));said.push('បានអនុម័ត')}
+// How many flagged verses still wait for someone like this person. The number
+// appears once the answers are known, in room kept for it.
+function firstCount(kind,code,chapter){
+ const {length}=versesIn(kind,code,chapter);if(!length)return null
+ const box=el('span',undefined,'firstCount'),count=el('span',num(length))
+ box.append(count,hidden(' ខ'+firstLabel))
+ const paint=()=>{
+  const left=leftIn(kind,code,chapter).length
+  box.classList.add('known');box.classList.toggle('done',!left)
+  count.replaceChildren(left?num(left):icon('check'))
+ }
+ if(progressAsked)paint()
+ return [box,paint]
+}
+// A count that changes in place, with room for its longest form. Khmer digits
+// differ in width and three is the widest.
+const roomFor=text=>text.replace(/[០-៩]/g,'៣')
+function counter(total){
+ const small=el('small',leftText(total,total),'counter');small.dataset.room=roomFor(leftText(total+1,total))
+ return [small,left=>{small.textContent=leftText(total,left)}]
+}
+const levelText={1:'អ្នកអានបានពិនិត្យ',2:'អ្នកកែសម្រួលបានពិនិត្យ',3:'កំពុងរង់ចាំ'}
+const coverText=(done,total)=>(desk?levelText[2]:'បានពិនិត្យ')+' '+num(done)+' ក្នុង '+num(total)+' ខ'
+function chapterCell(book,c,read){
+ const a=el('a',num(c),'cell'),first=firstCount('all',book.code,c),all=versesIn('every',book.code,c);a.href=placeURL(book.code,c+':1')
+ if(first)a.append(first[0])
+ const paint=()=>{
+  const said=[book.title+' ជំពូក '+num(c)],mine=Math.max(progressData?.[book.code]?.chapters[c-1][2]||0,all.filter(f=>didVerse(f.key)).length)
+  if(read.has(c)||mine){a.dataset.mine='';said.push(mine?'ខ្ញុំបានផ្ដល់មតិលើ '+num(mine)+' ខ':'ខ្ញុំបានអាន')}
+  if(levelsKnown){
+   const done=all.filter(f=>covered(f.key)).length
+   a.style.setProperty('--share',done/all.length*100+'%');said.push(coverText(done,all.length))
+   const whole=done===all.length,mark=a.querySelector(':scope>svg')
+   if(whole&&!mark)a.append(icon('check'));if(!whole)mark?.remove()
+  }
+  if(first){if(progressAsked)first[1]();const left=leftIn('all',book.code,c).length;if(left)said.push(num(left)+' ខ'+firstLabel)}
   a.ariaLabel=said.join(' · ')
  }
- paint(counts)
+ paint()
  return [a,paint]
 }
 function bookList(root,{current,chapter}={}){
  const box=el('div',undefined,'library'),painters=[]
  for(const old of [true,false]){
   const part=el('section');part.append(el('h2',old?'សញ្ញាចាស់':'សញ្ញាថ្មី','testament'))
+  if(!old&&versesIn('all').length)part.append(unrecorded())
   for(const book of books.filter(b=>b.old===old)){
    const d=el('details',undefined,'book'),s=el('summary'),bar=el('i',undefined,'bar')
+   const first=firstCount('all',book.code),total=versesIn('every',book.code).length,[small,count]=counter(total)
    d.name=current?'pick':'books'
    bar.append(el('b'))
-   s.append(el('span',book.title,'bookName'),el('small',num(book.chapters)+' ជំពូក'),icon('down'),bar)
+   s.append(el('span',book.title,'bookName'),...(first?[first[0]]:[]),small,icon('down'),bar)
    d.append(s)
    let paintCells=[]
    const fill=()=>{
     if(d.childElementCount>1)return
-    const grid=el('div',undefined,'cells'),read=readChapters(book.code),counts=progressData?.[book.code]?.chapters
+    const grid=el('div',undefined,'cells'),read=readChapters(book.code)
     for(let c=1;c<=book.chapters;c++){
-     const [cell,paint]=chapterCell(book,c,read,counts?.[c-1])
+     const [cell,paint]=chapterCell(book,c,read)
      if(book.code===current&&c===chapter)cell.setAttribute('aria-current','true')
      grid.append(cell);paintCells.push(paint)
     }
@@ -452,23 +576,27 @@ function bookList(root,{current,chapter}={}){
    }
    d.addEventListener('toggle',()=>{if(d.open)fill()})
    if(book.code===current){fill();d.open=true}
-   painters.push(all=>{
-    const total=all[book.code];if(!total)return
-    bar.firstChild.style.transform='scaleX('+(total.mine/total.verses)+')'
-    if(total.mine)s.title='ខ្ញុំបានផ្ដល់មតិលើ '+num(total.mine)+' ក្នុង '+num(total.verses)+' ខ'
-    paintCells.forEach((paint,i)=>paint(total.chapters[i]))
+   painters.push(()=>{
+    first?.[1]();for(const paint of paintCells)paint()
+    if(!levelsKnown)return
+    count(leftIn('every',book.code).length)
+    bar.firstChild.style.transform='scaleX('+versesIn('every',book.code).filter(f=>covered(f.key)).length/total+')'
+    const mine=progressData[book.code].mine
+    if(mine)s.title='ខ្ញុំបានផ្ដល់មតិលើ '+num(mine)+' ក្នុង '+num(total)+' ខ'
    })
    part.append(d)
   }
   box.append(part)
  }
  const key=el('p',undefined,'key')
- for(const [cls,text] of [['mine','ខ្ញុំបានអាន'],['seen','មានអ្នកអាន'],['approved','បានអនុម័ត']]){
+ for(const [cls,text] of [['mine','ខ្ញុំបានអាន'],['share','បានពិនិត្យ'],['complete','បានពិនិត្យគ្រប់ខ'],...(versesIn('all').length?[['first',firstLabel]]:[])]){
   const item=el('span');item.append(el('i',undefined,cls),text);key.append(item)
  }
- key.querySelector('.approved').append(icon('check'))
+ key.querySelector('.complete').append(icon('check'))
  root.append(key,box)
- loadProgress().then(all=>painters.forEach(paint=>paint(all)),()=>{})
+ const paint=()=>{for(const one of painters)one()}
+ if(levelsKnown)paint()
+ loadProgress().then(paint,paint)
 }
 
 function intro(){
@@ -506,11 +634,112 @@ views.home=root=>{
  box.classList.add('homePage')
  box.append(el('p','សេចក្ដីព្រាងទី'+num(SITE.edition)+' · រង់ចាំការពិនិត្យ','draft'))
  const hello=intro();if(hello)box.append(hello)
- const place=lastPlace(),[code,ref]=place||['JHN','1:1']
- const go=el('a',undefined,'resume');go.href=placeURL(code,ref);go.dataset.closed=''
- const words=el('span');words.append(el('small',place?'បន្តពីកន្លែងដែលឈប់':'ចាប់ផ្ដើមអាន'),el('b',addr(code,place?ref:'1')))
+ const place=lastPlace(),go=el('a',undefined,'resume'),words=el('span'),where=el('b');go.dataset.closed=''
+ // Someone new starts with a chapter that still needs a reader.
+ const aim=()=>{const [code,ref]=place||newPlace();go.href=placeURL(code,ref);where.textContent=addr(code,place?ref:ref.split(':')[0])}
+ aim();words.append(el('small',place?'បន្តពីកន្លែងដែលឈប់':'ចាប់ផ្ដើមអាន'),where)
  go.append(words,icon('arrow'))
- box.append(go);bookList(box)
+ const cards=el('div',undefined,'starts');cards.append(go)
+ if(versesIn('all').length){
+  const first=el('a',undefined,'resume firstCard'),text=el('span'),count=el('small');first.href='/first'
+  text.append(count,el('b',firstsTitle));first.append(text,icon('arrow'));cards.append(first)
+  const paint=()=>{count.textContent=leftText(versesIn('all').length,leftIn('all').length)}
+  if(levelsKnown)paint()
+  loadProgress().then(paint,paint)
+ }
+ // The whole Bible at both levels.
+ const all=versesIn('every'),reach=el('div',undefined,'reach'),rows=[['បានពិនិត្យ',s=>s>0],[levelText[2],s=>s===2]].map(([label,test])=>{
+  const row=el('p'),value=el('span',undefined,'value'),bar=el('i',undefined,'bar');bar.append(el('b'));row.append(el('span',label),value,bar);reach.append(row)
+  return ()=>{const done=all.filter(f=>test(stateOfVerse(f.key))).length;value.textContent=num(done)+' ក្នុង '+num(all.length)+' ខ';bar.firstChild.style.transform='scaleX('+done/all.length+')'}
+ })
+ const paint=()=>{if(levelsKnown){aim();for(const row of rows)row()}}
+ paint();loadProgress().then(paint,()=>{})
+ box.append(cards,reach);bookList(box)
+}
+
+// John is the usual place to begin. Later on, the first chapter that is not yet
+// reviewed and that nobody else is in.
+function newPlace(){
+ const all=[...versesIn('every','JHN'),...versesIn('every')],to=levelsKnown&&(all.find(f=>needs(f.key)&&!busy.has(f.code+' '+f.chapter))||all.find(f=>needs(f.key)))
+ return to?[to.code,to.chapter+':1']:['JHN','1:1']
+}
+// In the New Testament drafting kept these records for two passages only.
+const unrecorded=()=>el('p','ក្នុងសញ្ញាថ្មី មានកំណត់ត្រាតែលើ '+addr('JHN','1')+' និង '+addr('LUK','22:24–34')+' ដូច្នេះខដែលគ្មានសញ្ញា មិនមែនមានន័យថាគ្មានអ្វីពិបាកទេ។','unrecorded')
+
+// ---- Verses to review first ----------------------------------------------
+const firstsTitle='ខដែលគួរពិនិត្យមុន'
+const leftText=(total,left)=>left===total?num(total)+' ខ':left?'នៅសល់ '+num(left)+' ខ':'អស់ហើយ'
+const firstsLead='ខទាំងនេះមានកំណត់ត្រាអំពី «ជម្រើសដែលបានពិចារណា»។ សូមអានជម្រើស និងហេតុផល រួចប្រាប់យើងថាខនោះអានទៅយ៉ាងណា។'
+const wholeLead='អានព្រះគម្ពីរតាមលំដាប់ ដោយរំលងខដែលបានពិនិត្យហើយ។'
+views.first=(root,{query})=>{
+ let kind=runNames[query.get('kind')]?query.get('kind'):'',paints=[]
+ // Nobody has asked for a list yet. Open on meaning, the kind a reader can
+ // judge best. An editor's start button leads to waiting decisions before it.
+ const chosen=()=>kind||(versesIn('meaning').length?'meaning':'all')
+ const box=page(root,firstsTitle,chosen()==='every'?wholeLead:firstsLead),lead=box.lastChild
+ const start=el('div',undefined,'starts'),go=el('a',undefined,'resume'),words=el('span'),label=el('small'),where=el('b')
+ words.append(label,where);go.append(words,icon('arrow'));start.append(go)
+ const chips=el('div',undefined,'chips kindChips');chips.setAttribute('role','group');chips.ariaLabel='ប្រភេទ'
+ for(const key of ['meaning','all',...Object.keys(flagKinds).slice(1),'every']){
+  const {length}=versesIn(key);if(!length)continue
+  const b=btn(key==='all'?'ទាំងអស់':runNames[key],()=>{kind=key;history.replaceState(history.state,'','/first?kind='+key);draw();paint()},'chip'),count=el('small',num(length),'counter')
+  count.dataset.room=roomFor(num(length));b.append(count);b.dataset.kind=key;chips.append(b)
+ }
+ const library=el('div',undefined,'library firstBooks'),note=unrecorded()
+ box.append(start,chips,library,note)
+ // Quiet rows. A book's chapters are made when it is opened, and the book they
+ // were last in is open from the start.
+ const place=()=>{const last=prefs('review.first');return Array.isArray(last)&&bookOf(last[0])&&/^\d+:\d+$/.test(last[1])?{code:last[0],ref:last[1]}:null}
+ function draw(){
+  const last=place(),run=chosen()
+  paints=[];library.replaceChildren();lead.textContent=run==='every'?wholeLead:firstsLead;note.hidden=run==='every'
+  for(const b of chips.children){on(b,b.dataset.kind===run);paints.push(()=>{if(levelsKnown)b.lastChild.textContent=num(leftIn(b.dataset.kind).length)})}
+  for(const book of books){
+   const all=versesIn(run,book.code);if(!all.length)continue
+   const d=el('details',undefined,'book'),s=el('summary'),bar=el('i',undefined,'bar'),[small,count]=counter(all.length);let cells=[]
+   d.name='firsts';bar.append(el('b'));s.append(el('span',book.title,'bookName'),small,icon('down'),bar);d.append(s)
+   const fill=()=>{
+    if(d.childElementCount>1)return
+    const grid=el('div',undefined,'cells')
+    for(let c=1;c<=book.chapters;c++){
+     const pill=firstCount(run,book.code,c);if(!pill)continue
+     const a=el('a',num(c),'cell');a.append(pill[0]);grid.append(a)
+     if(last?.code===book.code&&Number(last.ref.split(':')[0])===c)a.setAttribute('aria-current','true')
+     const paint=()=>{
+      const own=versesIn(run,book.code,c),left=leftIn(run,book.code,c);if(progressAsked)pill[1]()
+      a.href=firstURL(book.code,(left[0]||own[0]).ref,run)
+      a.ariaLabel=book.title+' ជំពូក '+num(c)+' · '+leftText(own.length,left.length)
+     }
+     paint();cells.push(paint)
+    }
+    d.append(grid)
+   }
+   d.addEventListener('toggle',()=>{if(d.open)fill()})
+   if(last?.code===book.code){fill();d.open=true}
+   paints.push(()=>{
+    const left=leftIn(run,book.code).length
+    count(left);bar.firstChild.style.transform='scaleX('+(1-left/all.length)+')'
+    for(const paint of cells)paint()
+   })
+   library.append(d)
+  }
+ }
+ function paint(){
+  if(!box.isConnected)return
+  for(const p of paints)p()
+  // Go on from the last verse opened here if it still waits, or to the next.
+  const last=place(),run=!kind&&desk&&leftIn('open').length?'open':chosen(),same=last&&inRun(run,last.code,last.ref)&&leftIn(run,last.code).some(f=>f.ref===last.ref)
+  const next=same?{...last,kind:run}:upNext(run,last)
+  start.classList.add('known')
+  if(!next){start.replaceChildren(el('p','ខទាំងនេះបានពិនិត្យអស់ហើយ។ អរគុណ!','notice'));return}
+  go.href=firstURL(next.code,next.ref,next.kind);where.textContent=addr(next.code,next.ref)
+  label.textContent=next.kind!==chosen()?runNames[next.kind]:last?'បន្តពីកន្លែងដែលឈប់':'ចាប់ផ្ដើមអាន'
+  if(!go.isConnected)start.replaceChildren(go)
+ }
+ draw()
+ if(levelsKnown)paint()
+ box.redraw=()=>loadProgress().then(paint,paint)
+ box.redraw()
 }
 
 // ---- Reading a chapter ---------------------------------------------------
@@ -525,8 +754,10 @@ function leaveBook(){
 }
 function original(){return !!prefs('review.original')}
 
-views.book=(root,{book,chapter,ref,open})=>{
+views.book=(root,{book,chapter,ref,open,first=false,kind='meaning'})=>{
  if(!here)mountBook(root)
+ here.first=first;here.kind=kind
+ const at=first?'near':undefined
  const moved=here.book!==book||here.chapter!==chapter
  if(moved){
   Object.assign(here,{book,chapter,ref:null,data:null,pick:null,form:null})
@@ -538,14 +769,14 @@ views.book=(root,{book,chapter,ref,open})=>{
    // They may have closed the sheet while the chapter was on its way.
    open&&=document.body.classList.contains('open')
    if(!verseOf(ref)){showMissing({book,chapter,asked:ref});return}
-   if(open)choose(ref,{at:'top'})
+   if(open){choose(ref,{at:at||'top'});land(book,ref)}
    else{
     choose(null)
     const y=history.state?.scroll
     if(y!==undefined)here.reading.scrollTop=y
     else if(!ref.endsWith(':1'))showVerse(ref,'top')
    }
-   rememberPlace();resumePending();prefetch()
+   rememberPlace();resumePending();prefetch();loadProgress().catch(()=>paintLevels())
   }
   if(open)waitPanel(ref);else{choose(null);clearFoot()}
   if(ready)settle(ready)
@@ -555,7 +786,7 @@ views.book=(root,{book,chapter,ref,open})=>{
   }
  }else if(here.data){
   if(!verseOf(ref))showMissing({book,chapter,asked:ref})
-  else if(open)choose(ref)
+  else if(open){choose(ref,{at});land(book,ref)}
   else choose(null)
  }
 }
@@ -578,14 +809,15 @@ function mountBook(root){
  box.append(head,text,end);reading.append(bar,box)
 
  const panel=el('aside',undefined,'panel');panel.ariaLabel='មតិលើខនេះ'
- const top=el('div',undefined,'panelHead'),title=el('h2');title.tabIndex=-1
+ const top=el('div',undefined,'panelHead'),title=el('h2'),names=el('div',undefined,'panelName'),along=el('small');title.tabIndex=-1
+ names.append(title,along)
  const up=btn('',()=>stepVerse(-1),'square','left'),down=btn('',()=>stepVerse(1),'square','right'),close=btn('',closeVerse,'square','x')
  up.ariaLabel='ខមុន';down.ariaLabel='ខបន្ទាប់';close.ariaLabel='បិទ'
- top.append(title,up,down,close)
+ top.append(names,up,down,close)
  const body=el('div',undefined,'panelBody')
  panel.append(top,body);dragToClose(panel,top,closeVerse)
  root.append(reading,panel)
- here={reading,bar,prev,next,pickBook:pick,source,head,text,end,panel,panelTop:top,title,up,down,body}
+ here={reading,bar,prev,next,pickBook:pick,source,head,text,end,panel,panelTop:top,title,along,up,down,body}
  // The keyboard or a hint can take room from the line being written.
  new ResizeObserver(()=>{if(document.body.classList.contains('typing'))showCaret()}).observe(body)
  let timer
@@ -608,11 +840,39 @@ function drawHeading(){
  const {title,chapters:count}=bookOf(here.book),{chapter}=here
  const line=el('p','សេចក្ដីព្រាង · រង់ចាំការពិនិត្យ','draft')
  here.head.replaceChildren(el('span','ជំពូកទី'+num(chapter),'chapterNo'),el('h1',title),line)
+ // What is left here for this person, and a way into it that passes over the
+ // verses already reviewed.
+ const few=firstCount('all',here.book,chapter),all=el('a',undefined,'firstNote coverNote');here.notes=[]
+ if(few){
+  const a=el('a',undefined,'firstNote');few[0].lastChild.remove()
+  a.append(few[0],' ខ'+firstLabel);here.head.append(a);here.notes.push(['all',a,few[1]])
+ }
+ here.head.append(all);here.notes.push(['every',all,()=>{
+  const verses=versesIn('every',here.book,here.chapter)
+  all.textContent=levelsKnown?coverText(verses.filter(f=>covered(f.key)).length,verses.length):''
+ }])
+ paintNotes()
  here.pickBook.firstChild.replaceChildren(el('span',title),el('em',num(chapter)))
  here.pickBook.ariaLabel=title+' '+num(chapter)+' · ជ្រើសជំពូកផ្សេង'
  const at=books.findIndex(b=>b.code===here.book)
  here.prev.disabled=chapter===1&&!at;here.next.disabled=chapter===count&&at===books.length-1
  setTitle(title+' '+num(chapter))
+}
+function paintNotes(){
+ for(const [kind,a,paint] of here.notes){
+  const verses=versesIn(kind,here.book,here.chapter),to=leftIn(kind,here.book,here.chapter)[0]||verses[0]
+  if(progressAsked)paint()
+  if(to)a.href=firstURL(to.code,to.ref,kind)
+ }
+}
+// Everything in the open chapter that shows how far the review has come.
+function paintLevels(){
+ if(!here?.notes)return
+ paintNotes()
+ if(!here.data)return
+ for(const v of here.data.passage.verses)paintMark(v.ref)
+ if(here.ref){nameVerse(here.ref);paintResponses()}
+ here.onward?.()
 }
 function drawWaiting(){
  here.watch?.disconnect()
@@ -655,7 +915,9 @@ function paintMark(ref){
  n.querySelector('svg')?.remove()
  const mine=mineOf(ref),kind=['suggestion','issue','ok'].find(k=>mine.some(f=>f.kind===k))
  if(kind)n.append(icon(kinds[kind][1]))
- n.ariaLabel=addr(here.book,ref)+(kind?' · មតិរបស់ខ្ញុំ៖ '+kinds[kind][0]:'')
+ const box=n.parentNode,key=here.book+' '+ref,state=stateOfVerse(key)
+ box.classList.toggle('covered',covered(key));box.classList.toggle('waits',state===3)
+ n.ariaLabel=addr(here.book,ref)+(isFirst(here.book,ref)?' · '+firstLabel:'')+(state?' · '+levelText[state]:'')+(kind?' · មតិរបស់ខ្ញុំ៖ '+kinds[kind][0]:'')
 }
 function drawChapter(){
  const {passage}=here.data,list=[]
@@ -664,6 +926,7 @@ function drawChapter(){
   if(heading)list.push(el('h2',heading,'section'))
   const box=el('div',undefined,'verse'),number=el('button',undefined,'num'),p=el('p',undefined,'khmer')
   number.type='button';box.dataset.ref=v.ref
+  if(isFirst(here.book,v.ref))box.classList.add('first')
   number.append(el('span',num(n)))
   if(v.alternate||v.bracketed)p.append(el('small',v.alternate?'ខនេះមានក្នុងសំណៅក្រិកខ្លះប៉ុណ្ណោះ':'ផ្នែកនេះគ្មានក្នុងសំណៅចាស់ៗខ្លះ','variantLabel'))
   p.append(phraseText(v));box.append(number,p);list.push(box)
@@ -688,8 +951,12 @@ function drawEnd(){
  }
  const whole=el('section',undefined,'whole')
  whole.append(el('h2','តើអត្ថបទទាំងមូលអានទៅរលូនទេ?'),el('p','បើមានកន្លែងណាដែលធ្វើឲ្យអ្នកស្ទាក់ សូមចុចលើខនោះ ហើយប្រាប់យើង។ បើអានទៅរលូន សូមបន្តទៅមុខទៀត។'))
- const to=neighbor(1)
- if(to)whole.append(btn(addr(...to),()=>turn(1),'primary wide','arrow'))
+ // On to the next chapter that still has something to review.
+ const to=onward()
+ if(to){
+  const b=btn(addr(...to),()=>{const [code,c]=onward();navigate(placeURL(code,c+':1'))},'primary wide','arrow')
+  here.onward=()=>{b.lastChild.textContent=addr(...onward())};whole.append(b)
+ }else here.onward=null
  list.push(whole);here.end.replaceChildren(...list)
  here.watch?.disconnect()
  const {book,chapter}=here
@@ -702,9 +969,15 @@ function neighbor(step){
  const book=books[at+step]
  return book?[book.code,step>0?1:book.chapters]:null
 }
+function onward(){
+ const near=neighbor(1);if(!near||!levelsKnown)return near
+ const at=orderOf({code:near[0],ref:near[1]+':1'}),to=versesIn('every').find(f=>f.order>=at&&needs(f.key))
+ return to?[to.code,to.chapter]:near
+}
 function turn(step){const to=neighbor(step);if(to)navigate(placeURL(to[0],to[1]+':1'))}
 function prefetch(){
- const to=neighbor(1);if(!to||navigator.connection?.saveData)return
+ const next=here.first&&here.ref&&upNext(here.kind,{code:here.book,ref:here.ref}),to=next?[next.code,next.chapter]:neighbor(1)
+ if(!to||navigator.connection?.saveData)return
  ;(globalThis.requestIdleCallback||(fn=>setTimeout(fn,1200)))(()=>loadChapter(...to).catch(()=>{}))
 }
 function chooseChapter(){
@@ -717,6 +990,8 @@ function chooseChapter(){
 function rememberPlace(){
  if(!here?.data)return
  keepScroll()
+ // Going from one flagged verse to the next is not reading on.
+ if(here.first)return
  const line=here.reading.getBoundingClientRect().top+(phone.matches?8:74)
  const box=Array.from(here.text.querySelectorAll('.verse')).find(n=>n.getBoundingClientRect().bottom>line+20)
  prefs('review.place',[here.book,box?.dataset.ref||here.chapter+':1'])
@@ -729,10 +1004,12 @@ function showVerse(ref,at){
  const upper=area.top+(phone.matches?8:here.bar.offsetHeight+10)
  const lower=open?innerHeight-here.panel.offsetHeight-keyboard-8:area.bottom-(phone.matches?here.bar.offsetHeight:0)-8
  let by=0
- if(at==='top'||rect.top<upper||rect.height>lower-upper)by=rect.top-upper
+ // Leave some of the passage in view above the verse.
+ if(at==='near')by=rect.top-upper-Math.max(0,lower-upper-rect.height)*.4
+ else if(at==='top'||rect.top<upper||rect.height>lower-upper)by=rect.top-upper
  else if(rect.bottom>lower)by=rect.bottom-lower
  if(Math.abs(by)<2)return
- const smooth=at!=='top'&&document.body.classList.contains('pointer')&&!calm.matches
+ const smooth=!at&&document.body.classList.contains('pointer')&&!calm.matches
  pane.scrollBy({top:by,behavior:smooth?'smooth':'instant'})
 }
 // Draw the chapter again without moving the verse being read.
@@ -746,13 +1023,14 @@ async function reloadChapter(){
  const {book,chapter}=here
  const data=await loadChapter(book,chapter,true)
  if(here?.book!==book||here.chapter!==chapter)return
- here.data=data;progressAt=0;redrawInPlace()
+ here.data=data;progressAt=0;redrawInPlace();loadProgress().catch(()=>{})
  if(here.ref)choose(here.ref,{still:true})
 }
 
 // ---- Choosing a verse ----------------------------------------------------
+const hereURL=ref=>here.first?firstURL(here.book,ref,here.kind):placeURL(here.book,ref)
 function openVerse(ref){
- const url=placeURL(here.book,ref)
+ const url=hereURL(ref)
  if(document.body.classList.contains('open'))history.replaceState({...history.state,open:true},'',url)
  else{keepScroll();history.pushState({open:true,pushed:true},'',url)}
  choose(ref);here.title.focus({preventScroll:true})
@@ -763,10 +1041,33 @@ function closeVerse(){
  choose(null)
  // The back button closes the sheet too, so leave one entry per chapter.
  if(history.state?.pushed)history.back()
- else history.replaceState({open:false,scroll:here.reading.scrollTop},'',placeURL(here.book,here.chapter+':1'))
+ else history.replaceState({open:false,scroll:here.reading.scrollTop},'',hereURL(here.chapter+':1'))
  if(ref)verseBox(ref)?.querySelector('.num').focus({preventScroll:true})
 }
+// Move along the list in place, so going back returns to it.
+function goFirst(code,ref,kind=here.kind){
+ history.replaceState({open:true},'',firstURL(code,ref,kind));route()
+ here?.title.focus({preventScroll:true})
+}
+// After an answer along a list, bring up the next verse still waiting.
+async function carryOn(book,ref,text,back){
+ if(!levelsKnown)await loadProgress().catch(()=>{})
+ if(!here?.first||!stillHere(book,ref))return
+ const to=upNext(here.kind,{code:book,ref})
+ if(!to){navigate('/first');toast(text);return}
+ here.arriving={text:addr(book,ref)+' · '+text,back};goFirst(to.code,to.ref,to.kind)
+}
+// Say what became of the last answer beside the choices for this verse, and
+// let a quick second tap pass without answering it.
+function land(book,ref){
+ const {arriving}=here;here.arriving=null
+ if(here.first&&inRun(here.kind,book,ref))prefs('review.first',[book,ref])
+ if(!arriving)return
+ settled(book,ref);say(arriving.text,arriving.back?{label:'ដកវិញ',action:arriving.back}:{})
+}
+const onFirst=(book,ref)=>!!here?.first&&stillHere(book,ref)&&inRun(here.kind,book,ref)
 function stepVerse(step){
+ if(here.first&&here.ref){const from={code:here.book,ref:here.ref},to=step>0?upNext(here.kind,from):previousIn(here.kind,from);if(to)goFirst(to.code,to.ref,to.kind);return}
  const list=here.data?.passage.verses;if(!list)return
  const at=list.findIndex(v=>v.ref===here.ref),to=list[at+step]
  if(to)openVerse(to.ref)
@@ -779,14 +1080,25 @@ function choose(ref,{at,still}={}){
  document.body.classList.toggle('open',!!ref)
  here.panel.inert=!ref&&phone.matches
  if(!ref){paintPick();emptyPanel();return}
- verseBox(ref).classList.add('current')
+ verseBox(ref).classList.add('current');nameVerse(ref)
  if(!same||still||!here.body.querySelector('.choices')){drawPanel();if(!still)here.body.scrollTop=0}
  paintPick()
  if(!still)showVerse(ref,at)
 }
+// The verse's name and what the arrows beside it reach. Along a list they pass
+// over what is already reviewed.
+function nameVerse(ref){
+ const {book,first,kind}=here,from={code:book,ref},state=stateOfVerse(book+' '+ref),list=here.data?.passage.verses,at=list?.findIndex(v=>v.ref===ref)
+ here.title.textContent=addr(book,ref)
+ const along=first&&inRun(kind,book,ref),name=along?runNames[kind]:isFirst(book,ref)?firstLabel:'',more=state?levelText[state]:along&&levelsKnown?leftText(versesIn(kind).length,leftIn(kind).length):name?'':levelsKnown?'មិនទាន់មានអ្នកពិនិត្យ':'\u00a0'
+ // Never empty, so a count that arrives late moves nothing.
+ here.along.textContent=[...new Set([name,more])].filter(Boolean).join(' · ')
+ here.up.disabled=first?!previousIn(kind,from):!list||!at
+ here.down.disabled=first?!upNext(kind,from):!list||at===list.length-1
+}
 function emptyPanel(){
  for(const b of [here.up,here.down,here.panelTop.lastChild])b.hidden=true
- here.title.textContent='មតិរបស់អ្នក'
+ here.title.textContent='មតិរបស់អ្នក';here.along.textContent=''
  // On a phone the sheet is on its way out. Leave its content alone.
  if(phone.matches)return
  clearFoot()
@@ -798,7 +1110,7 @@ function emptyPanel(){
 }
 function waitPanel(ref){
  document.body.classList.add('open');here.panel.inert=false
- here.title.textContent=addr(here.book,ref)
+ nameVerse(ref)
  const box=el('div',undefined,'waitPanel');box.append(el('i'),el('i'),el('i'));here.body.replaceChildren(box)
 }
 function choosePhrase(span){
@@ -816,10 +1128,8 @@ function paintPick(){
 
 // ---- The response panel --------------------------------------------------
 function drawPanel(){
- const v=verseOf(here.ref),list=here.data.passage.verses,at=list.indexOf(v),{body}=here
+ const v=verseOf(here.ref),{body}=here
  for(const b of [here.up,here.down,here.panelTop.lastChild])b.hidden=false
- here.up.disabled=!at;here.down.disabled=at===list.length-1
- here.title.textContent=addr(here.book,v.ref)
  here.formPick=here.sourcePick=null
  const choices=el('div',undefined,'choices'),say=el('div',undefined,'say'),form=el('div',undefined,'respond'),mine=el('div',undefined,'mineHere'),extras=el('div',undefined,'extras'),evidence=el('div',undefined,'evidence')
  choices.setAttribute('role','group');choices.ariaLabel='តើខនេះអានទៅយ៉ាងណា?'
@@ -829,7 +1139,7 @@ function drawPanel(){
   b.dataset.kind=kind;choices.append(b)
  }
  Object.assign(here,{choices,say,formBox:form,mineBox:mine,extras})
- body.replaceChildren(choices,say,form,mine,extras,evidence)
+ body.replaceChildren(choices,say,form,mine,...considered(v),extras,evidence)
  const draft=prefs(draftKey(here.book,v.ref))
  if(draft?.kind){here.form=draft.kind;if(draft.end)here.pick={start:draft.start,end:draft.end}}
  paintResponses();drawForm();drawExtras();drawEvidence(evidence,v)
@@ -843,6 +1153,9 @@ function drawExtras(){
  here.extras.replaceChildren()
  for(const add of verseExtras)add(here.extras,verseOf(here.ref),context())
 }
+// They said "reads well" as a reader and are an editor now. The verse waits for
+// them to say it again.
+const stillToConfirm=()=>desk&&levelsKnown&&stateOfVerse(here.book+' '+here.ref)<2&&!didVerse(here.book+' '+here.ref)
 function paintResponses(){
  if(!here?.ref||!here.choices)return
  const mine=mineOf(here.ref)
@@ -850,7 +1163,7 @@ function paintResponses(){
   const {kind}=b.dataset
   if(kind==='ok'){
    const busy=sending.has(here.book+' '+here.ref)||mine.some(f=>f.kind==='ok'&&leaving.has(f.id))
-   on(b,mine.some(f=>f.kind==='ok'))
+   on(b,mine.some(f=>f.kind==='ok')&&!stillToConfirm())
    for(const name of ['aria-busy','aria-disabled'])busy?b.setAttribute(name,'true'):b.removeAttribute(name)
   }
   else b.setAttribute('aria-expanded',String(here.form===kind))
@@ -886,7 +1199,7 @@ const listFor=(book,ref)=>{
  const data=here?.data&&here.book===book&&here.chapter===Number(ref.split(':')[0])?here.data:chapters.get(book+' '+ref.split(':')[0])
  return data?data.mine??=[]:[]
 }
-function mineChanged(ref){progressAt=0;if(here?.data)if(stillHere(here.book,ref)){paintResponses();drawExtras()}else paintMark(ref)}
+function mineChanged(ref){if(here?.data)if(stillHere(here.book,ref)){paintResponses();drawExtras()}else paintMark(ref)}
 const drop=(list,item)=>{const i=list.indexOf(item);if(i>=0)list.splice(i,1)}
 
 // Put what the server saved into the list. Finding a problem replaces an
@@ -895,6 +1208,14 @@ function arrived(book,ref,saved){
  const list=listFor(book,ref),at=list.findIndex(f=>f.id===saved.id)
  if(at<0)list.push(saved);else list[at]=saved
  if(saved.kind!=='ok')for(const f of list.filter(f=>f.kind==='ok'&&f.ref===ref&&f.hash===saved.hash&&f.status==='open'))drop(list,f)
+ // An editor's own suggestion waits for a colleague, so it does not finish the verse.
+ const state=stateOfVerse(book+' '+ref),own=list.some(f=>f.ref===ref&&f.kind!=='ok'&&f.status==='open')
+ setLevel(book,ref,4+(desk?state===3?3:own?1:2:Math.max(state,1)))
+}
+// Taken back. Only the server knows whether others have reviewed it too.
+function gone(book,ref){
+ const state=stateOfVerse(book+' '+ref)
+ setLevel(book,ref,state===3?3:0);loadProgress(true).catch(()=>{})
 }
 const sending=new Set(),leaving=new Set()   // verses and response ids on their way
 const settled=(book,ref,kind)=>{if(stillHere(book,ref))here.settled={ref,kind,at:performance.now()}}
@@ -905,11 +1226,11 @@ function answer(kind,v){
  if(last?.ref===v.ref&&(!last.kind||last.kind===kind)&&now-last.at<pause){last.at=now;return}
  if(kind!=='ok'){toggleForm(kind);if(here.form)settled(here.book,v.ref,kind);return}
  const found=mineOf(v.ref).find(f=>f.kind==='ok')
- if(found)withdraw(found);else sayOk(v)
+ if(found&&!stillToConfirm())withdraw(found);else sayOk(v)
 }
 // Say "recorded" only once the server has it.
 async function sayOk(v){
- const {book}=here,{ref}=v,key=book+' '+ref,payload={book,ref,hash:v.hash,kind:'ok'}
+ const {book,kind}=here,{ref}=v,key=book+' '+ref,payload={book,ref,hash:v.hash,kind:'ok'}
  if(sending.has(key))return
  sending.add(key);paintResponses();say('កំពុងផ្ញើ…')
  let saved,problem
@@ -918,6 +1239,7 @@ async function sayOk(v){
  if(saved)arrived(book,ref,saved)
  settled(book,ref,'ok');mineChanged(ref)
  if(problem)trouble(problem,book,ref,()=>{const now=verseOf(ref);if(now)sayOk(now)})
+ else if(saved&&onFirst(book,ref))carryOn(book,ref,'បានកត់ត្រា។',()=>{here?.first?goFirst(book,ref,kind):navigate(firstURL(book,ref,kind));withdraw(saved)})
  else if(stillHere(book,ref))saved?say('បានកត់ត្រា។ អរគុណ!',{label:'ដកវិញ',action:()=>withdraw(saved)}):say('')
 }
 function takeBack(f){
@@ -936,7 +1258,7 @@ async function withdraw(item){
  leaving.delete(id)
  // Gone already, perhaps from another tab.
  if(problem?.status===404)problem=null
- if(!problem){const list=listFor(book,ref);drop(list,list.find(f=>f.id===id))}
+ if(!problem){const list=listFor(book,ref);drop(list,list.find(f=>f.id===id));gone(book,ref)}
  settled(book,ref,item.kind==='ok'?'ok':undefined);mineChanged(ref)
  if(problem)trouble(problem,book,ref,()=>withdraw(item))
  else if(stillHere(book,ref))say('បានដកវិញ។',item.kind==='ok'?{}:{label:'ដាក់វិញ',action:()=>giveBack(item)})
@@ -1105,7 +1427,8 @@ async function submit(payload){
   forgetPref(draftKey(book,ref))
   if(stillHere(book,ref)){here.form=null;here.pick=null;drawForm();paintPick();here.body.scrollTop=0;settled(book,ref)}
   mineChanged(ref)
-  if(stillHere(book,ref)){say('បានផ្ញើហើយ។ អរគុណ!');here.title.focus({preventScroll:true})}
+  if(onFirst(book,ref))carryOn(book,ref,'បានផ្ញើហើយ។')
+  else if(stillHere(book,ref)){say('បានផ្ញើហើយ។ អរគុណ!');here.title.focus({preventScroll:true})}
   else toast('បានផ្ញើហើយ។ អរគុណ!')
   return true
  }catch(e){trouble(e,book,ref,()=>$('response')?.requestSubmit());return false}
@@ -1121,6 +1444,20 @@ async function resumePending(){
  const {at,...payload}=now
  if(payload.kind==='ok'){const v=verseOf(payload.ref);if(v&&v.hash===payload.hash){sayOk(v)}}
  else submit(payload)
+}
+
+// ---- The alternatives recorded for a flagged verse -------------------------
+function considered(v){
+ if(!v.issues?.length)return []
+ const box=el('section',undefined,'considered'),head=el('div',undefined,'consideredHead'),{kind}=here
+ head.append(el('h3','ជម្រើសដែលបានពិចារណា'),langPills())
+ // Going through one kind of question, that kind comes first here too.
+ const list=[...v.issues].sort((a,b)=>(b.kind===kind)-(a.kind===kind))
+ box.append(head,...list.map(i=>{
+  const d=el('div',undefined,'item')
+  d.append(el('small',flagKinds[i.kind]?.[1]||categories.other.label),pair(i.alternative,'strong'),pair(i.reason));return d
+ }))
+ return [box]
 }
 
 // ---- Evidence, on request ------------------------------------------------
@@ -1151,15 +1488,15 @@ function drawEvidence(box,v){
  here.sourceOpen=source.open
  source.addEventListener('toggle',()=>{if(source.isConnected)here.sourceOpen=source.open})
  list.push(source)
- const count=(v.issues?.length||0)+(v.senses?.length||0)+(v.supplied?.length||0)+(v.variants?.length||0)+(v.history?1:0)+(v.alternate||v.bracketed?1:0)
+ const count=(v.senses?.length||0)+(v.supplied?.length||0)+(v.variants?.length||0)+(v.history?1:0)+(v.alternate||v.bracketed?1:0)
  if(count)list.push(fold('កំណត់សម្គាល់',b=>drawNotes(b,v)))
  if(SITE.compare.length)list.push(fold('កំណែខ្មែរផ្សេងទៀត',drawCompare))
  box.append(el('p','ចង់ដឹងបន្ថែម?','evidenceTitle'),...list)
 }
+// The recorded alternatives already stand above. These are the other records.
 function drawNotes(b,v){
  const group=(title,...items)=>{const s=el('section');s.append(el('h3',title),...items);b.append(s)}
- if(v.issues?.length||v.senses?.length||v.supplied?.length)b.append(langPills())
- if(v.issues?.length)group('ជម្រើសដែលបានពិចារណា',...v.issues.map(i=>{const d=el('div',undefined,'item');d.append(pair(i.alternative,'strong'),pair(i.reason));return d}))
+ if(v.senses?.length||v.supplied?.length)b.append(langPills())
  if(v.senses?.length)group('ន័យពាក្យក្នុងខនេះ',...v.senses.map(s=>{const d=el('div',undefined,'item');d.append(el('b',s.khmer),pair(s.sense));return d}))
  if(v.supplied?.length)group('ពាក្យបន្ថែមក្នុងភាសាខ្មែរ',...v.supplied.map(s=>{const d=el('div',undefined,'item');d.append(el('b','«'+s.marker+'»'),pair(s.reason));return d}))
  const greek=text=>{const p=el('p',text,'gr');p.lang='grc';return p}
@@ -1335,7 +1672,8 @@ views.guide=root=>{
  const p=(text,cls)=>el('p',text,cls)
  const steps=el('ol')
  for(const text of ['អានមួយជំពូកពីដើមដល់ចប់។ បើអាច សូមអានឮៗ។','ពេលស្ទាក់ត្រង់ណា សូមចុចលើខនោះ។','ជ្រើស «អានទៅល្អ» «មានបញ្ហា» ឬ «ស្នើពាក្យ»។'])steps.append(el('li',text))
- part('បីជំហាន',steps,p('«អានទៅល្អ» មានន័យថា «ខ្ញុំបានអាន ហើយមិនឃើញបញ្ហាទេ»។ វាមិនមែនជាការបញ្ជាក់ថាបកប្រែត្រឹមត្រូវទេ ដូច្នេះអ្នកអាចចុចដោយមិនបារម្ភ។'))
+ part('បីជំហាន',steps,p('«អានទៅល្អ» មានន័យថា «ខ្ញុំបានអាន ហើយមិនឃើញបញ្ហាទេ»។ វាមិនមែនជាការបញ្ជាក់ថាបកប្រែត្រឹមត្រូវទេ ដូច្នេះអ្នកអាចចុចដោយមិនបារម្ភ។'),
+  p('ពេលអ្នកឆ្លើយលើខមួយ យើងនាំអ្នកអានផ្សេងទៅខដែលមិនទាន់បានពិនិត្យ។ ដូច្នេះ សូមឆ្លើយតែពេលអានខនោះចប់។ អ្នកនៅតែអាចពិនិត្យខណាក៏បាន។'))
  const list=el('div',undefined,'examples')
  for(const [key,c] of Object.entries(categories)){
   const one=el('div',undefined,'example'),good=el('p',undefined,'good'),poor=el('p',undefined,'poor')
@@ -1426,7 +1764,7 @@ document.addEventListener('keydown',e=>{
  const at=open?list.findIndex(n=>n.dataset.ref===here.ref):onVerse?list.indexOf(e.target.closest('.verse')):list.findIndex(n=>n.getBoundingClientRect().bottom>here.reading.getBoundingClientRect().top+90)-(step>0?1:0)
  const to=list[Math.max(0,Math.min(list.length-1,at+step))]
  if(open&&to.dataset.ref!==here.ref){
-  history.replaceState({...history.state,open:true},'',placeURL(here.book,to.dataset.ref));choose(to.dataset.ref)
+  history.replaceState({...history.state,open:true},'',hereURL(to.dataset.ref));choose(to.dataset.ref)
  }else showVerse(to.dataset.ref)
  to.querySelector('.num').focus({preventScroll:true})
 })
@@ -1475,7 +1813,7 @@ account.onchange(user=>{
  person=user?.id||null
  if(!user&&Date.now()-ending<60000)dropDrafts()
  if(user||ending)ending=0
- if(changed)forget()
+ if(changed){forget();levels.clear();busy.clear();desk=levelsKnown=false;progressWork=null;touched++;if(here)loadProgress().catch(()=>{})}
  if(here?.data){
   const known=here.data.mine!==undefined
   if(changed||known!==!!user||(user?.approve&&!here.data.all)){
@@ -1493,6 +1831,7 @@ account.onchange(user=>{
   }else drawExtras()
  }
  if(mounted==='mine'&&changed)$('app').querySelector('.page')?.redraw?.()
+ if(changed&&mounted==='first')$('app').querySelector('.page')?.redraw?.()
  if(changed&&mounted==='home')loadProgress().then(()=>{if(mounted==='home'){$('app').replaceChildren();views.home($('app'),{})}},()=>{})
 })
 // Later files in this script may still add views, so start after them.

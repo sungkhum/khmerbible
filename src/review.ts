@@ -2,6 +2,8 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {dir,hash,codes,otCodes,load} from './artifacts.js'
 import {manifest,books} from './mcp.js'
+import {origins} from './hosts.js'
+import {readFlags,type Flags} from './flags.js'
 
 // The review site reads the same public snapshot as the reader. It never
 // opens the translation workspace, so nothing unpublished can reach a reviewer.
@@ -20,6 +22,9 @@ export const catalog=codes.map(code=>{
   const {title,name,chapters,verses}=books[code]
   return {code,title,name,chapters,verses,old:otCodes.includes(code)}
 })
+// The verses to review first, by book. Only the review site asks for them.
+export const flags:Flags=origins.review?readFlags():{}
+export const isFlagged=(code:string,ref:string)=>!!flags[code]?.[ref]
 export const snapshot=(code:string)=>manifest.books[code].data
 
 const cache=new Map<string,string[]>()

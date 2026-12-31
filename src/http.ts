@@ -59,7 +59,7 @@ const home=origins.site?landing(!!accounts):null,made=origins.site?method():null
 // While working on these pages locally, read their files on every request.
 const fresh=process.env.DEV_PAGES==='1'&&!secure
 // Every view of the review site starts from the same page.
-const views=/^\/(?:mine|queue|people|guide)?\/?$/
+const views=/^\/(?:first|mine|queue|people|guide)?\/?$/
 const bookPath=(path?:string)=>{
   const code=path?.match(/^\/([a-z1-3]{3})\/?$/i)?.[1].toUpperCase()
   return code&&codes.includes(code)?code:undefined

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
+import {sizes} from '../dist/review.js'
 import {hashPassword} from 'better-auth/crypto'
 import {randomBytes} from 'node:crypto'
 const demo={username:'reviewer',password:randomBytes(24).toString('base64url')}
@@ -391,17 +393,177 @@ test('anyone signed in can respond, and only an editor decides',async()=>{
   assert.deepEqual(exported[0].events.map(e=>e.action),['submit','decide'])
   assert.equal(JSON.stringify(exported).includes('@'),false)
 
-  // A check lasts only while its signer is an editor.
+  // A check and a decision stand after the editor steps down.
   assert.equal((await call('review','/api/auth/admin/set-role',{method:'POST',jar:owner.jar,body:{userId:editorId,role:'user'}})).status,200)
-  assert.equal((await count(owner.jar)).approved,0)
+  assert.equal((await count(owner.jar)).approved,1)
   const seen=(await call('review','/api/review/passage?book=JHN&chapter=3',{jar:owner.jar})).json
-  assert.deepEqual(seen.signoffs.map(s=>[s.role,s.mine]),[['source',true]])
+  assert.deepEqual(seen.signoffs.map(s=>[s.role,s.mine]).sort(),[['khmer',false],['source',false],['source',true]])
   assert.equal(seen.all.find(f=>f.id===id).decidedBy,editorId.slice(0,8))
 
   // A banned account loses access at once.
   const readerId=people.find(p=>p.email==='reader@example.test').id
   assert.equal((await call('review','/api/auth/admin/ban-user',{method:'POST',jar:owner.jar,body:{userId:readerId}})).status,200)
   assert.equal((await send(reader.jar,{kind:'ok'})).status,401)
+})
+
+// The level of each verse as the page reads it: 1 reviewed by a reader, 2 by an
+// editor, 3 waiting for a decision, plus 4 for this person's own answer.
+function levels({reviewed}){
+  const found=new Map()
+  for(const [code,text] of Object.entries(reviewed)){
+    let i=0
+    sizes.get(code).forEach((size,c)=>{for(let v=1;v<=size;v++,i++){
+      const letter='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(text[i>>1]),level=i%2?letter>>3:letter&7
+      if(level)found.set(code+' '+(c+1)+':'+v,level)
+    }})
+  }
+  return found
+}
+test('flagged verses come first, and each reviewer keeps their own place',async()=>{
+  const {flags,flagKinds}=(await call('review','/api/review/catalog')).json
+  const page=await call('review','/first')
+  assert.equal(page.status,200)
+  assert(page.text.includes('"flags":'+JSON.stringify(flags)))
+  assert(!(await call('site','/')).text.includes('"flags":'))
+  assert.equal((await call('app','/first')).status,404)
+
+  const answered=async jar=>[...levels((await call('review','/api/review/progress',{jar})).json)].filter(([,level])=>level>3).map(([key])=>key)
+  const verses=(await call('review','/api/review/passage?book=JHN&chapter=1')).json.passage.verses
+  const send=(jar,ref,body)=>call('review','/api/review/feedback',{method:'POST',jar,body:{book:'JHN',ref,hash:verses.find(v=>v.ref===ref).hash,...body}})
+  // Visitors have no answers of their own. Someone new has none yet.
+  assert.deepEqual(await answered(),[])
+  const one=await signIn('first@example.test','review'),two=await signIn('second@example.test','review')
+  assert.deepEqual(await answered(one.jar),[])
+  assert(flags.JHN['1:14'].includes(flagKinds.meaning)&&!flags.JHN['1:2'])
+  const ok=await send(one.jar,'1:14',{kind:'ok'})
+  assert.equal((await send(one.jar,'1:2',{kind:'issue',category:'unclear'})).status,201)
+  assert.deepEqual(await answered(one.jar),['JHN 1:2','JHN 1:14'])
+  assert.deepEqual(await answered(two.jar),[])
+  assert.equal((await call('review','/api/review/withdraw',{method:'POST',jar:one.jar,body:{id:ok.json.feedback.id}})).status,200)
+  assert.deepEqual(await answered(one.jar),['JHN 1:2'])
+  assert.equal((await send(one.jar,'1:14',{kind:'issue',category:'unclear'})).status,201)
+
+  // Editors can narrow the queue to them. Counts follow the same filter.
+  const owner=await signIn('owner@example.test','review')
+  const queue=async query=>(await call('review','/api/review/queue?book=JHN&category=unclear'+query,{jar:owner.jar})).json
+  const all=await queue(''),first=await queue('&flagged=1')
+  assert.deepEqual(all.items.map(f=>[f.ref,f.flagged]).sort(),[['1:14',true],['1:2',false]])
+  assert.deepEqual(first.items.map(f=>f.ref),['1:14'])
+  assert.deepEqual([all.counts,first.counts],[{open:2},{open:1}])
+  assert.equal((await call('review','/api/review/queue?flagged=1',{jar:one.jar})).status,403)
+  assert.deepEqual(await answered(owner.jar),[])
+})
+
+test('coverage leads each person past what others at their level have reviewed',async()=>{
+  const post=(jar,path,body)=>call('review','/api/review/'+path,{method:'POST',jar,body})
+  const passage=(await call('review','/api/review/passage?book=RUT&chapter=1')).json.passage.verses
+  const send=async(jar,v,body)=>{const r=await post(jar,'feedback',{book:'RUT',ref:'1:'+v,hash:passage[v-1].hash,...body});assert(r.status<202,r.text);return r.json.feedback}
+  const progress=async jar=>(await call('review','/api/review/progress',{jar})).json
+  const level=async(jar,v)=>levels(await progress(jar)).get('RUT 1:'+v)??0
+  // An empty decision by the owner has the shared count made again at once.
+  const owner=await signIn('owner@example.test','review'),fresh=()=>post(owner.jar,'signoff',{book:'REV',ref:'22:21',hash:end.hash,role:'khmer',on:false})
+  const end=(await call('review','/api/review/passage?book=REV&chapter=22')).json.passage.verses.at(-1)
+  const seen=async v=>{await fresh();return Promise.all([undefined,two.jar,owner.jar].map(jar=>level(jar,v)))}
+  const one=await signIn('cover1@example.test','review'),two=await signIn('cover2@example.test','review'),three=await signIn('cover3@example.test','review')
+
+  // One reader's answer covers the verse for readers, not for editors.
+  await send(one.jar,1,{kind:'ok'})
+  assert.deepEqual(await seen(1),[1,1,1])
+  assert.equal(await level(one.jar,1),5)
+  // Everyone else is told the chapter is taken, and never by whom.
+  assert((await progress(two.jar)).busy.includes('RUT 1'))
+  assert(!(await progress(one.jar)).busy.includes('RUT 1'))
+  assert(!(await progress(owner.jar)).busy.includes('RUT 1'))
+  assert.equal((await progress()).busy,undefined)
+  const shared=JSON.stringify([await progress(two.jar),await progress()])
+  const oneId=(await call('review','/api/me',{jar:one.jar})).json.user.id
+  assert(!shared.includes(oneId.slice(0,8))&&!shared.includes('cover1'))
+  // Any verse stays open to anyone.
+  await send(two.jar,1,{kind:'ok'})
+
+  // A problem covers the verse for readers and waits for editors.
+  const problem=await send(one.jar,2,{kind:'issue',category:'unclear'})
+  assert.deepEqual(await seen(2),[1,1,3])
+  // Reading well does not finish it while the problem is undecided.
+  await send(owner.jar,2,{kind:'ok'})
+  assert.deepEqual(await seen(2),[1,1,7])
+  assert.equal((await post(owner.jar,'decide',{id:problem.id,status:'declined',reason:'ទេ'})).status,200)
+  assert.deepEqual(await seen(2),[2,2,6])
+  // A later problem opens it again.
+  await send(two.jar,2,{kind:'issue',category:'unclear'})
+  assert.deepEqual(await seen(2),[1,5,7])
+
+  // Deciding every response is an editor's review by itself.
+  const other=await send(one.jar,3,{kind:'suggestion',proposal:'សាកល្បង'})
+  await post(owner.jar,'decide',{id:other.id,status:'accepted'})
+  assert.deepEqual(await seen(3),[2,2,2])
+  // So is an editor's own answer or signature with nobody before them.
+  await send(owner.jar,4,{kind:'ok'})
+  assert.deepEqual(await seen(4),[2,2,6])
+  await post(owner.jar,'signoff',{book:'RUT',ref:'1:5',hash:passage[4].hash,role:'khmer',on:true})
+  assert.deepEqual(await seen(5),[2,2,2])
+  // An editor's own suggestion waits for a colleague, not for them.
+  await send(owner.jar,6,{kind:'suggestion',proposal:'សាកល្បង'})
+  assert.deepEqual(await seen(6),[1,1,5])
+
+  // Taking an answer back uncovers the verse for everyone at once.
+  const back=await send(one.jar,7,{kind:'ok'})
+  assert.equal((await seen(7))[0],1)
+  await post(one.jar,'withdraw',{id:back.id})
+  assert.equal(await level(undefined,7),0)
+
+  // What someone answered as a reader does not become an editor's review.
+  await send(three.jar,8,{kind:'ok'})
+  const id=(await call('review','/api/me',{jar:three.jar})).json.user.id,admin=(route,body)=>call('review','/api/auth/admin/'+route,{method:'POST',jar:owner.jar,body:{userId:id,...body}})
+  assert.equal((await admin('set-role',{role:'editor'})).status,200)
+  assert.deepEqual(await seen(8),[1,1,1])
+  assert.equal(await level(three.jar,8),1)
+  await send(three.jar,8,{kind:'ok'})
+  assert.equal(await level(three.jar,8),6)
+  assert.deepEqual(await seen(8),[2,2,2])
+  assert.equal((await call('review','/api/review/passage?book=RUT&chapter=1',{jar:three.jar})).json.mine.length,1)
+  // Stepping down leaves an editor's answers, signatures and decisions as
+  // editor's reviews. What they answer afterwards is a reader's.
+  await send(three.jar,9,{kind:'ok'})
+  await post(three.jar,'signoff',{book:'RUT',ref:'1:10',hash:passage[9].hash,role:'khmer',on:true})
+  const last=await send(two.jar,11,{kind:'issue',category:'unclear'})
+  assert.equal((await post(three.jar,'decide',{id:last.id,status:'declined',reason:'ទេ'})).status,200)
+  const kept=async()=>{assert.equal((await fresh()).status,200);const now=levels(await progress());return [8,9,10,11,12].map(v=>now.get('RUT 1:'+v)??0)}
+  assert.deepEqual(await kept(),[2,2,2,2,0])
+  assert.equal((await admin('set-role',{role:'user'})).status,200)
+  await send(three.jar,12,{kind:'ok'})
+  assert.deepEqual(await kept(),[2,2,2,2,1])
+  assert.equal((await post(three.jar,'signoff',{book:'RUT',ref:'1:12',hash:passage[11].hash,role:'khmer',on:true})).status,403)
+  // A second term adds to the first, and the answer between stays a reader's.
+  assert.equal((await admin('set-role',{role:'editor'})).status,200)
+  assert.deepEqual(await kept(),[2,2,2,2,1])
+  assert.equal(await level(three.jar,12),1)
+  await send(three.jar,12,{kind:'ok'})
+  assert.deepEqual(await kept(),[2,2,2,2,2])
+  // Pausing an account takes its reviews out of the count, whatever its role.
+  assert.equal((await admin('set-role',{role:'user'})).status,200)
+  assert.equal((await admin('ban-user',{})).status,200)
+  assert.deepEqual(await kept(),[0,0,0,1,0])
+  assert.equal((await admin('unban-user',{})).status,200)
+  assert.deepEqual(await kept(),[2,2,2,2,2])
+
+  // An editor from before role changes were recorded keeps their work too.
+  const early=new DatabaseSync(join(folder,'accounts.db'),{timeout:5000})
+  early.prepare("DELETE FROM review_event WHERE action='role'").run()
+  early.prepare("UPDATE user SET role='editor' WHERE id=?").run(id)
+  early.close()
+  assert.equal((await admin('set-role',{role:'user'})).status,200)
+  assert.deepEqual(await kept(),[2,2,2,2,2])
+
+  // An answer to other wording does not count for the wording of today.
+  const base=new DatabaseSync(join(folder,'accounts.db'),{timeout:5000})
+  assert.equal(base.prepare("UPDATE feedback SET hash=? WHERE book='RUT' AND ref IN ('1:1','1:4')").run('0'.repeat(64)).changes,3)
+  base.close()
+  assert.deepEqual([await seen(1),await seen(4)],[[0,0,0],[0,0,0]])
+
+  // The whole Bible reviewed is still a small answer.
+  const full=JSON.stringify(Object.fromEntries([...sizes].map(([code,list])=>[code,'A'.repeat(Math.ceil(list.reduce((a,b)=>a+b)/2))])))
+  assert(full.length<6200,full.length)
 })
 
 test('sign-in codes go through Cloudflare when its account is set',async()=>{

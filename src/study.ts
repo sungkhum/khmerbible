@@ -12,7 +12,7 @@ type Verse = {
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
   ulb:string, ulbRef?:string, line:number, history?:Record<string,string>, links:[string,string,number][],
   readings?:{written:string,read:string}[], supplied?:{start:number,marker:string,reason:Pair}[],
-  issues?:{alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
+  issues?:{kind:string,alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
 type Source={source:string,id:string,title:string,version:string,url:string}

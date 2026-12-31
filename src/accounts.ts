@@ -177,6 +177,7 @@ async function forget(id:string){
     await trx.updateTable('feedback').set({user_id:''}).where('user_id','=',id).execute()
     await trx.updateTable('feedback').set({decided_by:''}).where('decided_by','=',id).execute()
     await trx.updateTable('review_event').set({actor:''}).where('actor','=',id).execute()
+    await trx.deleteFrom('review_event').where('feedback_id','is',null).where('action','=','role').where('detail','in',[JSON.stringify({editor:id}),JSON.stringify({reader:id})]).execute()
   })
 }
 

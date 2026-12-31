@@ -7,7 +7,7 @@ import {project,hash} from './artifacts.js'
 import {icons,marks} from './shell.js'
 import {shareImage} from './share.js'
 import {origins} from './hosts.js'
-import {catalog} from './review.js'
+import {catalog,flags,sizes} from './review.js'
 
 // The landing and review pages are small and change with the code, so they
 // are assembled at startup instead of joining the checked study bundle.
@@ -79,7 +79,7 @@ function build(folder:'landing'|'review',accounts:boolean,extra?:string){
   const parts=folder==='review'?['review','desk']:[folder]
   const own=(type:string,names=parts)=>names.filter(name=>existsSync(resolve(project,folder,name+type))).map(name=>asset(folder+'/'+name+type))
   patch('/*CSS*/',(extra?own('.css',[...parts,extra]):[...own('.css'),asset('ui/account.css')]).join('\n'))
-  patch('/*SITE*/',inline({sites:origins,books:catalog,edition:8,compare:folder==='review'?compare:[]}))
+  patch('/*SITE*/',inline({sites:origins,books:catalog,edition:8,compare:folder==='review'?compare:[],...(folder==='review'?{flags,sizes:Object.fromEntries(sizes)}:{})}))
   patch('/*JS*/',(extra?own('.js',[extra]):[asset('reader/icons.js'),asset('ui/account.js'),...own('.js')]).join('\n'))
   return html+'\n<!--'+asset('reader/kantumruy-pro.license')+'-->\n<!--'+asset('reader/noto-serif-khmer.license')+'-->\n<!--'+asset('reader/lucide.license')+'-->'
 }

@@ -74,7 +74,7 @@ function put(id,state){
  const found=copies(id)
  const f=found[0]
  if(f&&f.status!==state.status)for(const {filter,counts} of lists.values()){
-  if((filter.book&&filter.book!==f.book)||(filter.category&&filter.category!==f.category))continue
+  if((filter.book&&filter.book!==f.book)||(filter.category&&filter.category!==f.category)||(filter.flagged&&!isFirst(f.book,f.ref)))continue
   counts[f.status]=Math.max(0,(counts[f.status]||0)-1);counts[state.status]=(counts[state.status]||0)+1
  }
  for(const f of found)Object.assign(f,state)
@@ -131,7 +131,7 @@ function decide(items,next){
  progressAt=0
  // Chapters opened before this decision would still show the old state.
  for(const {book,ref} of items)if(!here)chapters.delete(book+' '+ref.split(':')[0])
- return Promise.all(work).then(results=>results.filter(Boolean))
+ return Promise.all(work).then(results=>{if(here)loadProgress(true).catch(()=>{});return results.filter(Boolean)})
 }
 addEventListener('beforeunload',e=>{if(jobs.size)e.preventDefault()})
 
@@ -467,13 +467,13 @@ function sameForm(n){
 // ---- The queue -----------------------------------------------------------
 const filterOf=query=>{
  const status=query.get('status'),book=query.get('book'),category=query.get('category')
- return {status:tabs[status]?status:'open',book:bookOf(book)?book:'',category:categories[category]?category:''}
+ return {status:tabs[status]?status:'open',book:bookOf(book)?book:'',category:categories[category]?category:'',flagged:query.get('flagged')==='1'?'1':''}
 }
-const queueURL=({status,book,category})=>{
- const q=new URLSearchParams({...(status!=='open'?{status}:{}),...(book?{book}:{}),...(category?{category}:{})}).toString()
+const queueURL=({status,book,category,flagged})=>{
+ const q=new URLSearchParams({...(status!=='open'?{status}:{}),...(book?{book}:{}),...(category?{category}:{}),...(flagged?{flagged}:{})}).toString()
  return '/queue'+(q?'?'+q:'')
 }
-const askQueue=({status,book,category},offset=0)=>account.call('/api/review/queue?'+new URLSearchParams({status,book,category,offset}))
+const askQueue=({status,book,category,flagged},offset=0)=>account.call('/api/review/queue?'+new URLSearchParams({status,book,category,...(flagged?{flagged}:{}),offset}))
 function byVerse(items,status){
  const verses=new Map()
  for(const f of items){const key=f.book+' '+f.ref;verses.has(key)?verses.get(key).push(f):verses.set(key,[f])}
@@ -485,7 +485,7 @@ function byVerse(items,status){
 function verseCard(items,filter){
  const [f]=items,card=el('section',undefined,'verseCard'),side=el('div',undefined,'verseSide'),stay=el('div'),lines=el('div',undefined,'lines')
  const fresh=items.filter(x=>!x.stale),reads=fresh[0]?.readsWell||0,current=f.current??f.km
- const h=el('h2');h.append(link(addr(f.book,f.ref),placeURL(f.book,f.ref),'cardPlace'));card.setAttribute('aria-label',addr(f.book,f.ref));card.dataset.verse=f.book+' '+f.ref
+ const h=el('h2');h.append(link(addr(f.book,f.ref),placeURL(f.book,f.ref),'cardPlace'));if(isFirst(f.book,f.ref))h.append(tag(firstLabel,'first'));card.setAttribute('aria-label',addr(f.book,f.ref));card.dataset.verse=f.book+' '+f.ref
  stay.append(h,marked(current,fresh.filter(ranged).map(x=>[x.start,x.end])))
  if(reads)stay.append(el('small',num(reads)+' នាក់អានទៅល្អ'))
  side.append(stay)
@@ -508,6 +508,7 @@ views.queue=(root,{query})=>gate(root,'បញ្ជីរង់ចាំ','អ�
  }
  const book=choose('កណ្ឌ',[['','គ្រប់កណ្ឌ'],...books.map(b=>[b.code,b.title])],'book')
  const category=choose('ប្រភេទ',[['','គ្រប់ប្រភេទ'],...Object.entries(categories).map(([k,c])=>[k,c.label])],'category')
+ const firstOnly=btn(firstLabel,()=>go({...filter,flagged:filter.flagged?'':'1'}),'chip')
  const again=btn('ផ្ទុកឡើងវិញ',()=>load(),'quiet small','reload')
  const save=btn('ទាញយកការកែដែលបានទទួលយក',async()=>{
   save.disabled=true
@@ -521,14 +522,18 @@ views.queue=(root,{query})=>gate(root,'បញ្ជីរង់ចាំ','អ�
   }catch(e){toast(tell(e))}finally{save.disabled=false}
  },'quiet small','download')
  const tools=el('div',undefined,'queueTools')
- picks.append(book,category);tools.append(picks,again,save)
+ picks.append(book,category);tools.append(picks,...(versesIn('all').length?[firstOnly]:[]),again,save)
  const keys=el('p',undefined,'keys')
  for(const [key,text] of [['J','បន្ទាប់'],['K','មុន'],['A','ទទួលយក'],['E','កែ'],['D','មិនប្រើ'],['U','មិនធ្វើវិញ']]){const item=el('span');item.append(el('kbd',key),text);keys.append(item)}
  const over=el('div',undefined,'overList');over.append(summary,keys)
- box.append(bar,tools,over,list,end)
+ // Beside the responses, the verses no editor has reviewed yet.
+ const onward=el('a',undefined,'resume firstCard'),words=el('span'),[left,count2]=counter(versesIn('all').length);onward.href='/first'
+ words.append(left,el('b',firstsTitle));onward.append(words,icon('arrow'))
+ const paintLeft=()=>{if(levelsKnown)count2(leftIn('all').length)};paintLeft();loadProgress().then(paintLeft,()=>{})
+ box.append(bar,tools,over,list,end,onward)
 
  // Tabs share their counts, so they are known before a tab's list arrives.
- const countsNow=()=>(lists.get(queueURL(filter))||[...lists.values()].findLast(l=>l.filter.book===filter.book&&l.filter.category===filter.category))?.counts
+ const countsNow=()=>(lists.get(queueURL(filter))||[...lists.values()].findLast(l=>l.filter.book===filter.book&&l.filter.category===filter.category&&l.filter.flagged===filter.flagged))?.counts
  function drawFilter(){
   const tally=countsNow()
   const focus=bar.contains(document.activeElement)
@@ -540,7 +545,7 @@ views.queue=(root,{query})=>gate(root,'បញ្ជីរង់ចាំ','អ�
    return a
   }))
   if(focus)bar.querySelector('[aria-current]').focus({preventScroll:true})
-  book.value=filter.book;category.value=filter.category
+  book.value=filter.book;category.value=filter.category;on(firstOnly,filter.flagged)
  }
  function go(next){
   if(queueURL(next)===queueURL(filter))return
@@ -553,7 +558,7 @@ views.queue=(root,{query})=>gate(root,'បញ្ជីរង់ចាំ','អ�
   const lines=[...list.querySelectorAll('.line')],left=lines.filter(n=>!n.classList.contains('done')),shown=lists.get(queueURL(filter))
   if(!shown||list.hasAttribute('aria-busy'))return
   const items=left.flatMap(n=>n.items)
-  summary.textContent=items.length?num(items.length)+' មតិ លើ '+num(new Set(items.map(f=>f.book+f.ref)).size)+' ខ'+(shown.more?' · សរុប '+num(shown.counts[filter.status]||0)+' មតិ':filter.book||filter.category?' ក្នុងការត្រងនេះ':''):''
+  summary.textContent=items.length?num(items.length)+' មតិ លើ '+num(new Set(items.map(f=>f.book+f.ref)).size)+' ខ'+(shown.more?' · សរុប '+num(shown.counts[filter.status]||0)+' មតិ':filter.book||filter.category||filter.flagged?' ក្នុងការត្រងនេះ':''):''
   end.replaceChildren()
   if(!shown.items.length)return
   if(!left.length)end.append(notice(filter.status==='open'&&!shown.more?'អ្នកបានសម្រេចលើមតិទាំងអស់ក្នុងបញ្ជីនេះហើយ។ អរគុណ!':'អស់មតិក្នុងបញ្ជីនេះហើយ។',btn(shown.more?'មើលមតិបន្ទាប់':'មើលបញ្ជីម្ដងទៀត',()=>load(),'primary')))
@@ -598,8 +603,8 @@ views.queue=(root,{query})=>gate(root,'បញ្ជីរង់ចាំ','អ�
   list.removeAttribute('aria-busy')
   if(items.length)list.replaceChildren(...byVerse(items,filter.status).map(v=>verseCard(v,filter.status)))
   else{
-   const narrowed=filter.book||filter.category
-   list.replaceChildren(narrowed?notice('គ្មានមតិណាត្រូវនឹងការត្រងនេះទេ។',btn('បង្ហាញទាំងអស់',()=>go({status:filter.status,book:'',category:''}),'primary'))
+   const narrowed=filter.book||filter.category||filter.flagged
+   list.replaceChildren(narrowed?notice('គ្មានមតិណាត្រូវនឹងការត្រងនេះទេ។',btn('បង្ហាញទាំងអស់',()=>go({status:filter.status,book:'',category:'',flagged:''}),'primary'))
     :filter.status==='open'?notice(['គ្មានមតិរង់ចាំទេ។','ពេលអ្នកអានផ្ញើមតិថ្មី វានឹងបង្ហាញនៅទីនេះ។ រវាងនោះ អ្នកអាចអានមួយជំពូក ហើយចុះឈ្មោះថាបានពិនិត្យ។'],link('បន្តអាន',placeURL(...(lastPlace()||['JHN','1:1'])),'primary'))
     :notice('មិនទាន់មានមតិក្នុងផ្នែកនេះទេ។',btn('មើលមតិដែលកំពុងរង់ចាំ',()=>go({...filter,status:'open'}),'primary')))
   }
@@ -688,7 +693,7 @@ function signoffs(box,v,context){
  const names=new Map((context.all||[]).map(f=>[f.author.id,f.author.name]))
  const draw=focus=>{
   const signed=context.signoffs.filter(s=>s.ref===v.ref),who=new Set(signed.map(s=>s.by)),both=Object.keys(checks).every(role=>signed.some(s=>s.role===role))
-  const approved=both&&who.size>1
+  const whole=both&&who.size>1
   box.replaceChildren(el('h3','ការពិនិត្យរបស់អ្នកកែសម្រួល'))
   for(const [role,[title,text]] of Object.entries(checks)){
    const row=el('div',undefined,'check'),words=el('div'),list=signed.filter(s=>s.role===role),mine=list.some(s=>s.mine)
@@ -700,9 +705,9 @@ function signoffs(box,v,context){
    row.append(words,b);box.append(row)
   }
   const missing=Object.entries(checks).filter(([role])=>!signed.some(s=>s.role===role)).map(([,c])=>'«'+c[0]+'»')
-  const state=el('p',approved?'ខនេះបានអនុម័តហើយ។':both?'ម្នាក់បានពិនិត្យទាំងពីរ ដូច្នេះមិនទាន់អនុម័តទេ។ ត្រូវការអ្នកកែសម្រួលម្នាក់ទៀត។':'មិនទាន់អនុម័តទេ។ នៅខ្វះ '+missing.join(' និង ')+'។','checkState'+(approved?' good':''))
-  state.setAttribute('role','status');if(approved)state.prepend(icon('check'))
-  box.append(state,el('p','ខមួយរាប់ថាបានអនុម័ត ពេលមនុស្សពីរនាក់ផ្សេងគ្នាចុះឈ្មោះលើការពិនិត្យទាំងពីរ។ ឈ្មោះរាប់តែពេលម្ចាស់ឈ្មោះនៅជាអ្នកកែសម្រួល។ បើពាក្យក្នុងខប្ដូរ ត្រូវពិនិត្យឡើងវិញ។','mini'))
+  const state=el('p',whole?'ខនេះបានពិនិត្យទាំងពីរផ្នែកហើយ។':both?'មនុស្សម្នាក់បានពិនិត្យទាំងពីរផ្នែក។ ត្រូវការអ្នកកែសម្រួលម្នាក់ទៀត។':'នៅខ្វះ '+missing.join(' និង ')+'។','checkState'+(whole?' good':''))
+  state.setAttribute('role','status');if(whole)state.prepend(icon('check'))
+  box.append(state,el('p','ការពិនិត្យទាំងពីរផ្នែក ត្រូវមានមនុស្សពីរនាក់ផ្សេងគ្នាចុះឈ្មោះ។ បើពាក្យក្នុងខប្ដូរ ត្រូវពិនិត្យឡើងវិញ។','mini'))
   if(focus)box.querySelector('[data-role='+focus+']').focus({preventScroll:true})
  }
  const {book}=context
@@ -714,7 +719,7 @@ function signoffs(box,v,context){
  function sign(role,value){
   const key=book+v.ref+role,turn=(signing.get(key)?.turn||0)+1
   set(role,value);draw(role)
-  const job=(signing.get(key)?.job||Promise.resolve()).then(()=>account.call('/api/review/signoff',{book,ref:v.ref,hash:v.hash,role,on:value})).then(()=>{progressAt=0},e=>{
+  const job=(signing.get(key)?.job||Promise.resolve()).then(()=>account.call('/api/review/signoff',{book,ref:v.ref,hash:v.hash,role,on:value})).then(()=>loadProgress(true).then(()=>{},()=>{}),e=>{
    if(signing.get(key).turn!==turn)return
    set(role,!value);if(box.isConnected)draw()
    if(e.status===409)context.reload().catch(()=>{})

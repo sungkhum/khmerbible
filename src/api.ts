@@ -7,7 +7,9 @@ import {issuer,loginOrigin,scopes} from './oauth.js'
 import {auth,person,db,canApprove,canAdmin,turnstileSite,providers,mail,type Person} from './accounts.js'
 import type {Feedback,Tables} from './db.js'
 import {origins} from './hosts.js'
-import {wording,sizes,catalog,chapter,snapshot} from './review.js'
+import {wording,sizes,catalog,chapter,snapshot,flags,isFlagged} from './review.js'
+import {kinds} from './flags.js'
+import {blank,busyFor,hold,levelOf,mine as answered,pack,place,type Verse} from './coverage.js'
 
 export {issuer,loginOrigin,scopes}
 export const reviewerEnabled=!!reviewerEmail
@@ -69,6 +71,8 @@ async function event(on:Pick<typeof db,'insertInto'>,feedback:string|null,book:s
 }
 // Written out so the database can match it to the editors' indexes.
 const issue=sql<boolean>`kind!='ok'`
+// One value for the database to unpack, however many verses are flagged.
+const flagged=JSON.stringify(Object.entries(flags).flatMap(([code,refs])=>Object.keys(refs).map(ref=>code+' '+ref)))
 const stale=(f:Pick<Feedback,'book'|'ref'|'hash'>)=>wording.get(f.book)?.get(f.ref)?.hash!==f.hash
 // What only editors see about a decision.
 const desk=(f:Feedback)=>({duplicateOf:f.duplicate_of,decidedBy:f.decided_by?.slice(0,8)??null,decidedAt:f.decided_at})
@@ -84,24 +88,82 @@ async function savedList(id:string){
 // The chapter map counts every response. The database adds the rows up, one
 // line per wording of a verse, and the finished map is shared for a few
 // seconds, so a visitor costs almost nothing however many responses exist.
-type Tally={book:string,ref:string,hash:string,readers:number,open:number}
+type Place={book:string,ref:string,hash:string}
+type Tally=Place&{readers:number,people:number,open:number}
 type Count={verses:number,read:number,mine:number,approved:number,open:number,chapters:number[][]}
-type Scan={books:Map<string,Count>,read:Set<string>,plain:string}
+type Scan={at:number,books:Map<string,Count>,read:Set<string>,verses:Map<string,Verse>,levels:Uint8Array,desk:Uint8Array,people:Map<string,Term[]>,plain:string}
 let scan:{at:number,result:Promise<Scan>}|undefined
 const changed=()=>{scan=undefined}
 const shape=(books:Map<string,Count>,editor:boolean)=>({books:Object.fromEntries([...books].map(([code,b])=>[code,
   {verses:b.verses,read:b.read,mine:b.mine,approved:b.approved,...(editor?{open:b.open}:{}),chapters:editor?b.chapters:b.chapters.map(c=>c.slice(0,4))}]))})
+// What editors have reviewed: every verse they responded to while they were
+// editors, and every one where they decided a response. Stepping down leaves
+// that work standing. What someone answered as a reader, before or after,
+// stays a reader's answer. Pausing an account takes all of it out.
+type Term={id:string,from:number,to:number}
+async function terms(){
+  const lines=await db.selectFrom('review_event').select(['detail','at']).where('feedback_id','is',null).where('action','=','role').orderBy('id').execute()
+  const moves=new Map<string,{editor:boolean,at:number}[]>()
+  for(const {detail,at} of lines){
+    const {editor,reader}=JSON.parse(detail!) as {editor?:string,reader?:string},id=(editor??reader)!
+    ;(moves.get(id)??moves.set(id,[]).get(id)!).push({editor:!!editor,at})
+  }
+  const {rows}=await sql<{id:string,role:string|null}>`SELECT id,role FROM user WHERE NOT coalesce(banned,0)
+    AND (role IN ('editor','superadmin') OR id IN (SELECT value FROM json_each(${JSON.stringify([...moves.keys()])})))`.execute(db)
+  const people=new Map<string,Term[]>()
+  for(const {id,role} of rows){
+    const list:Term[]=[],past=moves.get(id)??[]
+    // An editor from before these lines were kept has been one from the start.
+    let from:number|undefined=past[0]?.editor?undefined:0
+    for(const {editor,at} of past){
+      if(editor)from??=at
+      else if(from!==undefined){list.push({id,from,to:at});from=undefined}
+    }
+    // The owner's role comes from the settings and leaves no line.
+    if(canApprove(role))list.push({id,from:from??past.at(-1)!.at,to:Infinity})
+    people.set(id,list)
+  }
+  return people
+}
+const asEditor=(list:Term[]|undefined,at:number)=>!!list?.some(t=>at>=t.from&&at<t.to)
+async function editorsWork(){
+  const people=await terms()
+  const lists=await Promise.all([...people.values()].flat().map(({id,from,to})=>{
+    const find=db.selectFrom('feedback').select(['book','ref','hash']).where('user_id','=',id).where('created','>=',from).where('status','!=','withdrawn')
+    return (to<Infinity?find.where('created','<',to):find).execute()
+  }))
+  const decided=await db.selectFrom('feedback').select(['book','ref','hash']).distinct().where(issue).where('status','in',['accepted','changed','declined','duplicate'])
+    .where(sql<boolean>`decided_by IN (SELECT id FROM user WHERE NOT coalesce(banned,0))`).execute()
+  return {people,work:[...lists.flat(),...decided]}
+}
 async function tally():Promise<Scan>{
-  const {rows}=await sql<Tally>`SELECT book,ref,hash,sum(user_id!='') AS readers,sum(kind!='ok' AND status='open') AS open FROM feedback WHERE status!='withdrawn' GROUP BY book,ref,hash`.execute(db)
-  // A check counts while its signer is still an editor in good standing.
+  const at=Date.now()
+  // Pausing an account also takes its reviews out of the count.
+  const {rows}=await sql<Tally>`SELECT book,ref,hash,sum(user_id!='') AS readers,sum(kind!='ok' AND status='open') AS open,
+    count(DISTINCT CASE WHEN user_id!='' AND user_id NOT IN (SELECT id FROM user WHERE banned) THEN user_id END) AS people
+    FROM feedback WHERE status!='withdrawn' GROUP BY book,ref,hash`.execute(db)
+  // Only editors can sign. A check stands after its signer steps down, and
+  // not while the account is paused.
   const signs=await db.selectFrom('signoff').innerJoin('user','user.id','signoff.user_id').select(['book','ref','hash','signoff.role as role','user_id'])
-    .where('user.role','in',['editor','superadmin']).where(eb=>eb.or([eb('user.banned','is',null),eb('user.banned','=',0)])).execute()
-  const read=new Set<string>(),waiting=new Map<string,number>()
+    .where(eb=>eb.or([eb('user.banned','is',null),eb('user.banned','=',0)])).execute()
+  const read=new Set<string>(),waiting=new Map<string,number>(),verses=new Map<string,Verse>()
   for(const r of rows){
     if(stale(r))continue
     const key=r.book+' '+r.ref
     if(r.readers>0)read.add(key)
     if(r.open)waiting.set(key,r.open)
+    verses.set(key,{readers:r.people,editor:false,open:r.open})
+  }
+  const {people,work}=await editorsWork()
+  for(const w of [...work,...signs]){
+    if(stale(w))continue
+    const key=w.book+' '+w.ref,verse=verses.get(key)
+    if(verse)verse.editor=true;else verses.set(key,{readers:0,editor:true,open:0})
+  }
+  const levels=blank(),desk=blank()
+  for(const [key,verse] of verses){
+    const [code,ref]=key.split(' '),i=place(code,ref)
+    levels[i]=levelOf(verse);desk[i]=levelOf(verse,true)
   }
   // Approval needs both checks, by two different people, on the current wording.
   const approved=new Set<string>(),checks=new Map<string,Map<string,Set<string>>>()
@@ -132,17 +194,33 @@ async function tally():Promise<Scan>{
     })
     books.set(code,total)
   }
-  return {books,read,plain:JSON.stringify(shape(books,false))}
+  return {at,books,read,verses,levels,desk,people,plain:JSON.stringify({...shape(books,false),level:'reader',reviewed:pack(levels)})}
 }
 async function progress(user:Person|null){
   if(!scan||Date.now()-scan.at>15000)scan={at:Date.now(),result:tally()}
   const base=await scan.result
   if(!user)return base.plain
   // A person's own marks are few and are read fresh, so they show at once.
-  const mine=new Set((await db.selectFrom('feedback').select(['book','ref','hash']).where('user_id','=',user.id).where('status','!=','withdrawn').execute())
-    .filter(r=>!stale(r)).map(r=>r.book+' '+r.ref))
+  const rows=(await db.selectFrom('feedback').select(['book','ref','hash','kind','status','created']).where('user_id','=',user.id).where('status','!=','withdrawn').execute()).filter(r=>!stale(r))
+  const mine=new Set(rows.map(r=>r.book+' '+r.ref))
   const editor=canApprove(user.role)
-  if(!mine.size&&!editor)return base.plain
+  const levels=(editor?base.desk:base.levels).slice(),opened=new Map<string,number>(),late=new Map<string,number>(),told=new Set<string>()
+  for(const r of rows){
+    const key=r.book+' '+r.ref,open=r.kind!=='ok'&&r.status==='open'?1:0
+    if(open)opened.set(key,(opened.get(key)??0)+1)
+    // An answer from when they were not an editor leaves the verse to do.
+    if(open||!editor||asEditor(base.people.get(user.id),r.created))told.add(key)
+    // Sent since the shared count was made.
+    if(r.created>=base.at)late.set(key,(late.get(key)??0)+open)
+  }
+  for(const key of mine){
+    const [code,ref]=key.split(' '),verse=base.verses.get(key)??{readers:0,editor:false,open:0},own=opened.get(key)??0
+    // Someone else has to decide an editor's own suggestion, so it does not
+    // wait for them.
+    const now={readers:verse.readers+(late.has(key)?1:0),editor:verse.editor||(editor&&late.has(key)),open:verse.open+(late.get(key)??0)}
+    levels[place(code,ref)]=levelOf(now,editor&&now.open>own)|(told.has(key)?answered:0)
+  }
+  const guide={level:editor?'editor':'reader',reviewed:pack(levels),busy:busyFor(user.id,editor)}
   const books=new Map(base.books)
   for(const key of mine){
     const [code,ref]=key.split(' '),chapter=Number(ref.split(':')[0])-1
@@ -152,7 +230,7 @@ async function progress(user:Person|null){
     // The shared count may be a few seconds behind this person's newest mark.
     if(!base.read.has(key)){book.chapters[chapter][1]++;book.read++}
   }
-  return shape(books,editor)
+  return {...shape(books,editor),...guide}
 }
 
 export async function discovery(res:ServerResponse){
@@ -221,7 +299,7 @@ async function oauth(req:IncomingMessage,res:ServerResponse,path:string){
 const authGets=new Set(['/error','/admin/list-users'])
 const sends=new Map<string,[number,number]>()
 async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{origin:string}){
-  let body:string|undefined
+  let body:string|undefined,moved:Record<string,string>|undefined
   if(route==='/sign-in/reviewer'){
     if(!reviewerEnabled||here.origin!==loginOrigin)return fail(404,'route')
     if(await person(req.headers))return fail(409,'signed_in')
@@ -266,7 +344,10 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
       // The owner's role comes from the server's settings alone.
       const target=await db.selectFrom('user').select(['role','email']).where('id','=',userId).executeTakeFirst()
       if(!target||target.role==='superadmin'||(route==='/admin/set-role'&&isReviewer(target.email)))fail(403,'owner')
-      if(route==='/admin/set-role')shaped={userId,role:input.role==='editor'?'editor':input.role==='user'?'user':fail(400,'role')}
+      if(route==='/admin/set-role'){
+        shaped={userId,role:input.role==='editor'?'editor':input.role==='user'?'user':fail(400,'role')}
+        if((shaped.role==='editor')!==(target!.role==='editor'))moved={[shaped.role==='editor'?'editor':'reader']:userId}
+      }
       else shaped=route==='/admin/ban-user'&&input.banReason?{userId,banReason:string(input.banReason,200)}:{userId}
     }else return fail(404,'route')
     body=JSON.stringify(shaped)
@@ -274,7 +355,9 @@ async function signIn(req:IncomingMessage,res:ServerResponse,route:string,here:{
   const headers=fromNodeHeaders(req.headers)
   headers.delete('content-length');headers.delete('transfer-encoding')
   const response=await auth.handler(new Request(here.origin+req.url,{method:req.method,headers,body}))
-  // A change of role or standing changes whose checks count.
+  // Only what someone answers while they are an editor is an editor's review.
+  if(moved&&response.ok)await event(db,null,'','',(await person(req.headers))?.id??'','role',moved)
+  // A pause, or its end, changes whose reviews count.
   if(route.startsWith('/admin/')&&req.method==='POST'&&response.ok)changed()
   return relay(res,response)
 }
@@ -352,7 +435,7 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
       return send(res,200,{note:[row.book,row.ref,row.body,row.hash,row.at]})
     }
 
-    if(route==='GET /api/review/catalog')return send(res,200,{books:catalog,categories})
+    if(route==='GET /api/review/catalog')return send(res,200,{books:catalog,categories,flags,flagKinds:kinds})
     if(route==='GET /api/review/progress')return send(res,200,await progress(user))
     if(route==='GET /api/review/passage'){
       const book=query.get('book')||'',number=Number(query.get('chapter'))
@@ -367,9 +450,9 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
         rest+=',"mine":'+JSON.stringify(current.filter(r=>r.user_id===user.id).map(own))
         if(canApprove(user.role)){
           const names=new Map((await db.selectFrom('user').select(['id','name']).where('id','in',[...new Set(current.map(r=>r.user_id).filter(Boolean)),'']).execute()).map(u=>[u.id,u.name]))
-          // The same rule as the chapter map: a check counts while its signer is an editor.
+          // The same rule as the chapter map: a paused account's checks do not count.
           const signs=await db.selectFrom('signoff').innerJoin('user','user.id','signoff.user_id').select(['ref','hash','signoff.role as role','user_id'])
-            .where('book','=',book).where('ref','>=',number+':').where('ref','<',number+';').where('user.role','in',['editor','superadmin'])
+            .where('book','=',book).where('ref','>=',number+':').where('ref','<',number+';')
             .where(eb=>eb.or([eb('user.banned','is',null),eb('user.banned','=',0)])).execute()
           rest+=',"all":'+JSON.stringify(current.map(r=>({...own(r),...desk(r),author:author(r.user_id,names.get(r.user_id)??null),mine:r.user_id===user.id})))
             +',"signoffs":'+JSON.stringify(signs.filter(s=>!stale({book,...s})).map(s=>({ref:s.ref,role:s.role,by:s.user_id.slice(0,8),mine:s.user_id===user.id})))
@@ -388,11 +471,14 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
       if(!['ok','issue','suggestion'].includes(kind))fail(400,'kind')
       const day=await db.selectFrom('feedback').select(sql<number>`count(*)`.as('n')).where('user_id','=',me.id).where('created','>',Date.now()-86400000).executeTakeFirstOrThrow()
       if(day.n>=400)fail(429,'daily')
-      let category:string|null=null,comment:string|null=null,proposal:string|null=null,start:number|null=null,end:number|null=null
+      let category:string|null=null,comment:string|null=null,proposal:string|null=null,start:number|null=null,end:number|null=null,renewed:string|undefined
       if(kind==='ok'){
         const existing=await db.selectFrom('feedback').selectAll().where('user_id','=',me.id).where('book','=',book).where('ref','=',ref)
           .where('hash','=',current.hash).where('kind','=','ok').where('status','!=','withdrawn').executeTakeFirst()
-        if(existing)return send(res,200,{feedback:own(existing)})
+        // Someone who answered as a reader and is now an editor may say it again.
+        const again=existing&&canApprove(me.role)&&!asEditor((await terms()).get(me.id),existing.created)
+        if(existing&&!again)return send(res,200,{feedback:own(existing)})
+        renewed=existing?.id
       }else{
         if(input.category!==undefined&&input.category!==null)category=categories.includes(input.category as string)?input.category as string:fail(400,'category')
         if(input.comment)comment=text(input.comment,2000)||null
@@ -413,12 +499,14 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
       const now=Date.now(),row:Feedback={id:randomUUID(),user_id:me.id,book,ref,hash:current.hash,km:current.km,snapshot:snapshot(book),
         kind:kind as Feedback['kind'],category,comment,proposal,start,end,status:'open',decided_by:null,decided_at:null,reason:null,final:null,duplicate_of:null,created:now,updated:now}
       await db.transaction().execute(async trx=>{
+        if(renewed)await trx.updateTable('feedback').set({status:'withdrawn',updated:now}).where('id','=',renewed).execute()
         await trx.insertInto('feedback').values(row).execute()
         // Reporting a problem replaces an earlier "reads well" on the same wording.
         if(kind!=='ok')await trx.updateTable('feedback').set({status:'withdrawn',updated:now}).where('user_id','=',me.id).where('book','=',book).where('ref','=',ref)
           .where('hash','=',current.hash).where('kind','=','ok').where('status','=','open').execute()
         await event(trx,row.id,book,ref,me.id,'submit',{kind,category})
       })
+      hold(me.id,canApprove(me.role),book,ref)
       return send(res,201,{feedback:own(row)})
     }
     if(route==='POST /api/review/withdraw'){
@@ -433,6 +521,7 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
         if(!done.numUpdatedRows)fail(409,'decided')
         await event(trx,row.id,row.book,row.ref,me.id,'withdraw')
       })
+      changed()
       return send(res,200,{feedback:own({...row,status:'withdrawn'})})
     }
     if(route==='GET /api/review/mine'){
@@ -445,9 +534,12 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
       const status=query.get('status')||'open',book=query.get('book'),category=query.get('category')
       if(!statuses.includes(status))fail(400,'status')
       const offset=Math.max(0,Number(query.get('offset'))||0)
+      // Only responses to the verses flagged for review first.
+      const first=query.get('flagged')==='1'?sql<boolean>`(book||' '||ref) IN (SELECT value FROM json_each(${flagged}))`:null
       let find=db.selectFrom('feedback').selectAll().where(issue).where('status','=',status as Feedback['status'])
       if(book)find=find.where('book','=',book)
       if(category)find=find.where('category','=',category)
+      if(first)find=find.where(first)
       // Waiting items oldest first. Decided ones by the latest decision.
       const page=await (status==='open'?find.orderBy('created'):find.orderBy('decided_at','desc')).limit(301).offset(offset).execute()
       const rows=page.slice(0,300)
@@ -464,9 +556,10 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
       let tally=db.selectFrom('feedback').select(['status',sql<number>`count(*)`.as('n')]).where(issue)
       if(book)tally=tally.where('book','=',book)
       if(category)tally=tally.where('category','=',category)
+      if(first)tally=tally.where(first)
       const counts=await tally.groupBy('status').execute()
       return send(res,200,{
-        items:rows.map(r=>({...own(r),author:author(r.user_id,names.get(r.user_id)??null),mine:r.user_id===user!.id,readsWell:reads.get(r.book+' '+r.ref+' '+r.hash)??0,
+        items:rows.map(r=>({...own(r),author:author(r.user_id,names.get(r.user_id)??null),mine:r.user_id===user!.id,readsWell:reads.get(r.book+' '+r.ref+' '+r.hash)??0,flagged:isFlagged(r.book,r.ref),
           current:wording.get(r.book)?.get(r.ref)?.km,...desk(r)})),
         counts:Object.fromEntries(counts.map(c=>[c.status,c.n])),more:page.length>300,
       })
@@ -504,6 +597,7 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
         if(!done.numUpdatedRows)fail(409,'decided')
         await event(trx,row.id,row.book,row.ref,me.id,'decide',{from:row.status,to:status,reason,final,duplicate})
       })
+      hold(me.id,true,row.book,row.ref)
       changed()
       return send(res,200,{feedback:own({...row,status:status as Feedback['status'],reason,final})})
     }
@@ -519,6 +613,7 @@ export async function api(req:IncomingMessage,res:ServerResponse,path:string,her
         else await trx.deleteFrom('signoff').where('user_id','=',me.id).where('book','=',book).where('ref','=',ref).where('hash','=',hash).where('role','=',role).execute()
         await event(trx,null,book,ref,me.id,on?'signoff':'unsign',{role,hash})
       })
+      if(on)hold(me.id,true,book,ref)
       changed()
       return send(res,200,{ok:true})
     }
