@@ -8,7 +8,7 @@ A Khmer-first reader and read-only Model Context Protocol server. The current pu
 
 ## Support the work
 
-[Donate](https://www.actioninternational.org/fw/Nathan-and-Christiana-Wells) to support the work of Nathan and Christiana Wells in Cambodia through Action International.
+[Donate](https://www.actioninternational.org/fw/Nathan-and-Christiana-Wells) to support the work of Nathan Wells in Cambodia through Action International.
 
 ## Finding a passage
 
