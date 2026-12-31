@@ -45,7 +45,18 @@ Check all four public pages signed out. Verify the live OAuth issuer at https://
 
 ## 3. Test in ChatGPT and record
 
-Start with the private Khmer Bible plugin in your ChatGPT account. Connect it and sign in on KhmerBible.com. For a direct server test, use [ChatGPT Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server** where workspace policy permits. Choose Khmer Bible, enter https://khmerbible.com/mcp and select OAuth with dynamic client registration. Review the requested permissions. Complete sign-in at KhmerBible.com and confirm the requesting site and read-only scope. Check the [connection instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) and [OAuth guide](https://developers.openai.com/apps-sdk/build/auth) if the connection fails.
+### Start OAuth in ChatGPT
+
+Saving the personal package does not complete OAuth. If ChatGPT shows **Install plugin** and **Connect**, follow those prompts. If the listing has no authorization control, [test the server directly](https://developers.openai.com/plugins/deploy/connect-chatgpt) in a desktop web browser.
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server**. This creates a separate test connection. Use **Khmer Bible Test** to distinguish it from the directory draft.
+2. Under **Connection** enter `https://khmerbible.com/mcp`. Choose **OAuth** with **Dynamic Client Registration** if asked. The server supplies its endpoints and scopes through discovery. Leave manual client credentials empty.
+3. Review the warning and select **Create as a plugin**. When redirected to KhmerBible.com, select **Sign in**, complete the verification challenge, request an email code and enter it there. Confirm that the requesting site is ChatGPT and the access is read-only before selecting **Allow**. A website login by itself does not authorize the connection.
+4. Check that eight tools appear. Install the test plugin if prompted, start a new conversation, select **@Khmer Bible Test** and ask for John 3:16 in Khmer with its surrounding verses. Check that ChatGPT uses `read_context`.
+
+If **Add custom MCP server** is missing on web, check [plan and workspace permissions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt). The relevant permission is **Create plugins with MCPs**. Developer Mode is unnecessary in the current Plugins interface. For a separate OAuth check during directory preparation, use the developer dashboard draft described in section 5. A portal scan does not install a plugin in a ChatGPT conversation.
+
+### Record the walkthrough
 
 Rehearse first, then record the actual ChatGPT session. Hide credentials, codes, callback addresses, unrelated chat history and personal data. Show the consent screen, the connected server and the responses. Keep the draft labels and source citations legible. The manifests contain the exact prompts and pass conditions. Use a new chat for each negative case.
 
@@ -64,7 +75,7 @@ Check the recording for secrets and readable answers, upload it to a reviewer-ac
 
 ## 4. Build and inspect the ZIP
 
-From the repository root, run `python3 chatgpt/package.py` for a draft with the live listing URLs. To build the directory copy, set DEMO_URL to the reviewed HTTPS recording link and run the following.
+From the repository root, run `python3 chatgpt/package.py` for a draft with the live listing URLs. Use `chatgpt/khmerbible-draft.zip` for an initial [developer dashboard draft](https://developers.openai.com/plugins/deploy/submission#connect-and-scan-your-mcp-server). You can connect the server and inspect scan results before the walkthrough is ready. Add the recording in Review details before submission. To include it in the ZIP instead, set DEMO_URL to the reviewed HTTPS recording link and run the following.
 
 ```sh
 python3 chatgpt/package.py --verified-demo "$DEMO_URL"
@@ -77,9 +88,9 @@ The builder checks page markers and the server's discovery and authentication ch
 ## 5. Upload, submit and publish separately
 
 1. In [organization settings](https://platform.openai.com/settings/organization/general), verify the intended Lectio identity. Use the owning organization and project. Submission requires an owner or Apps Management Write.
-2. In [Plugins](https://platform.openai.com/plugins), choose **Upload new or existing plugin**, the verified developer identity and the review ZIP. This creates a draft. Confirm the developer name, branding, eight cases, free access, all countries, recording and four URLs. Resolve findings under **Metadata & Skills**.
+2. In [Plugins](https://platform.openai.com/plugins), choose **Upload new or existing plugin**, the verified developer identity and the draft or review ZIP. Reuse the existing dashboard draft if present. Confirm the developer name, branding, eight cases, free access, all countries and four URLs. Resolve findings under **Metadata & Skills**.
 3. Choose **MCPs → Connect**. Set OPENAI_APPS_CHALLENGE on the service to the exact public challenge supplied for khmerbible.com. Restart the service and confirm that https://khmerbible.com/.well-known/openai-apps-challenge returns just that text. Complete verification, authenticate and inspect the scan. Resolve issues and rescan.
-4. In **Review information → Review details**, supply verified test access and check the imported fields. Run all eight cases against this saved version. Record actual tools, arguments, visible results and failures. Resolve required checks before proceeding.
+4. In **Review information → Review details**, supply verified test access, confirm the walkthrough URL and check the imported fields. Run all eight cases against this saved version. Record actual tools, arguments, visible results and failures. Resolve required checks before proceeding.
 5. Have the authorized publisher review the attestations and choose **Submit for review**. Follow **Review status** and email for feedback. A replacement ZIP may reset attestations. After approval, confirm the exact version and countries and obtain separate authorization before **Publish**.
 
 ## Local evidence
