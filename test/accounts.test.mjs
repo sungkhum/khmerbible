@@ -133,7 +133,9 @@ test('the account of how the translation is made has its own page',async()=>{
   assert.equal(page.text.match(/<table role="table"/g).length,3)
   assert.doesNotMatch(page.text,/<(?:thead|tbody|tr|td)>/)
   // The landing page leads here. The other sites do not hold a copy.
-  assert((await call('site','/')).text.includes('<a href="'+address+'">'))
+  // It is linked where the reason for the revision is given, and in the footer.
+  const front=(await call('site','/')).text,reason=front.slice(front.indexOf(' id="why"'),front.indexOf(' id="read"'))
+  for(const part of [reason,front.slice(front.indexOf('<footer'))])assert.equal(part.split('<a href="'+address+'">').length,2)
   assert.match((await call('site','/robots.txt')).text,/Allow: \/how-we-translate\$\n/)
   for(const other of ['app','review'])assert.equal((await call(other,address)).status,404)
 })

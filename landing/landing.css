@@ -181,10 +181,10 @@ figcaption a{display:inline-flex;align-items:center;width:13.05em;gap:0 12px;whi
 .go a{display:inline-flex;align-items:center;min-height:44px}
 .scene{min-width:0}
 /* The page moves through zones of color, as an open book lies on a desk: a
-   deep hero, tinted paper, a field in a neighboring hue, a darker paper, a
-   deep invitation, a quiet sheet and the deep footer. The steps are taken in
-   OKLCH from each theme's own accent: base hue, its neighbor for the field
-   and its far hue for the invitation. */
+   deep hero, a quiet sheet, tinted paper, a field in a neighboring hue, a
+   darker paper, a deep invitation, the quiet sheet again and the deep footer.
+   The steps are taken in OKLCH from each theme's own accent: base hue, its
+   neighbor for the field and its far hue for the invitation. */
 :root{--read:#f7faff;--field:#8be5f2;--field2:#c2ecff;--fieldink:#01555e;--shelf:#e9f1fe;--review:#4d38a4;--review2:#471c72;--pale:#e2e1fe;--quiet:#f0f2fb}
 :root[data-theme=sunrise]{--read:#fef9f6;--field:#f9cb94;--field2:#ffddc3;--fieldink:#674100;--shelf:#fdede3;--review:#891764;--review2:#5a0f5c;--pale:#fcd9eb;--quiet:#faf0ec}
 :root[data-theme=berry]{--read:#fdf9fd;--field:#ffbfdc;--field2:#fed7f1;--fieldink:#6e3451;--shelf:#f8ebf8;--review:#403da7;--review2:#3d2178;--pale:#dee3fe;--quiet:#f5f0f9}
@@ -220,6 +220,11 @@ figcaption a{display:inline-flex;align-items:center;width:13.05em;gap:0 12px;whi
 .band :is(a,button):focus-visible{outline-color:#fff}
 .band .button.primary{background:#fff;color:var(--review2);box-shadow:0 14px 34px -12px #0007}
 .band .button.primary small{color:var(--review2)}
+/* Why the translation exists comes first, as plain text to read. */
+.reason{--ground:var(--quiet);padding-bottom:calc(var(--fold) + 12px)}
+.reason .opening{gap:18px 64px;padding-block:32px 0}
+.reason .go{align-items:center;margin-top:0}
+.go small{color:var(--muted);font-size:14px}
 .made{--ground:radial-gradient(60% 420px at 50% 0,var(--b1),var(--b2) 42%,var(--b3) 74%,#0000),var(--quiet);--paper:var(--quiet)}
 
 /* Study: a passage and the pane that explains it. */
@@ -407,6 +412,8 @@ code{font:13px/1.7 ui-monospace,monospace}
  .rise{grid-area:1/2/5/3;align-self:end;margin-bottom:6px}
  .rise .light{width:660px;aspect-ratio:1.25}
  .opening{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;padding-block:88px 20px}
+ .reason .opening{align-items:start;padding-top:64px}
+ .reason .opening>:first-child{grid-column:1/-1}
  .row{padding-block:68px;gap:clamp(48px,6vw,96px);align-items:center}
  .study{grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr)}
  .pane{height:500px}
