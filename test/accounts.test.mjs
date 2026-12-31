@@ -81,8 +81,12 @@ test('each host serves its own site and refuses the others',async()=>{
   assert.equal(landing.headers['x-robots-tag'],undefined)
   assert.match(landing.headers['content-security-policy'],/script-src 'sha256-[^;]+ https:\/\/challenges\.cloudflare\.com; .*font-src 'self'.*frame-src https:\/\/challenges\.cloudflare\.com/)
   assert.match(landing.text,/jn8\.moved/)
-  // Keep the landing examples in step with the published wording of John 1.
   const plain=html=>html.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()
+  const lead=landing.text.match(/<div class="lead">([\s\S]*?)<\/div>/)[1]
+  assert.equal(plain(lead.match(/<p>([\s\S]*?)<\/p>/)[1]),'ការកែសម្រួលថ្មី ជាភាសាខ្មែរងាយយល់ បានផ្ទៀងផ្ទាត់ជាមួយអត្ថបទហេព្រើរ និងក្រិក ហើយប្រើបានដោយសេរី។')
+  assert.equal(plain(lead.match(/<a href="#why">([\s\S]*?)<\/a>/)[1]),'ប្រើបានដោយសេរី')
+  assert.equal(plain(lead.match(/<p lang="en">([\s\S]*?)<\/p>/)[1]),'A new revision in clear Khmer, checked against the Hebrew and Greek, and free to use.')
+  // Keep the landing examples in step with the published wording of John 1.
   const verse=landing.text.match(/data-scene="verse"[\s\S]*?<blockquote>([\s\S]*?)<\/blockquote>/)
   assert.equal(plain(verse[1]),
     'កាលដើមដំបូងឡើយ មានព្រះបន្ទូល ហើយព្រះបន្ទូលគង់នៅជាមួយព្រះជាម្ចាស់ ហើយព្រះបន្ទូលគឺជាព្រះជាម្ចាស់។')
