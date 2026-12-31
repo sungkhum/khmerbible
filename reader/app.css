@@ -371,7 +371,7 @@ body[aria-busy] [inert]{cursor:progress}
  #home svg{height:32px;width:32px}
  #home strong{width:4.15em;text-align:left}
  #library{display:none}
- #dictionary{margin-left:auto}
+ #search{margin-left:auto}
  .actions{gap:0}
  .actions button,#search,#dictionary{color:var(--muted);padding:0;min-width:40px}
  header>:is(#search,#dictionary){margin-right:-5px}

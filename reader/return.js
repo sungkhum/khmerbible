@@ -22,6 +22,11 @@ function goBack(e){
  navigation.traverseTo(reader.key)
 }
 for(const a of document.querySelectorAll('.bible'))a.onclick=goBack
+// Search belongs to the reader, so go back there and ask it to open.
+document.getElementById('find').onclick=e=>{
+ if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)try{sessionStorage.setItem('jn8.search','1')}catch{}
+ goBack(e)
+}
 if(local){document.getElementById('home').href='JHN.html';document.getElementById('words').href='dictionary.html'}
 returnPlace()
 addEventListener('pageshow',returnPlace)

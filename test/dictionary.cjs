@@ -99,6 +99,8 @@ async function roundTrip(browser,width){
   assert(r-l>=36&&b-t>=32&&l>=0&&r<=width,JSON.stringify(tools))
   const next=tools[i+1];if(next)assert(mobile?next[0]>=r-.5:next[2]>=b-.5,JSON.stringify(tools))
  }
+ const order=await page.evaluate(()=>[...document.querySelectorAll('header #search,header #dictionary')].map(n=>n.id))
+ assert.deepEqual(order,['search','dictionary'])
  const reader=await box('#dictionary')
  await page.click('#dictionary');await page.locator('#results a').first().waitFor()
  assert.equal(await page.locator('#words').getAttribute('aria-current'),'page')
@@ -119,6 +121,10 @@ async function roundTrip(browser,width){
  // The book drawer leads to the dictionary too, at the last word read.
  await page.click('#choose');await page.click('#navigator [data-action=dictionary]')
  await page.locator('#entry h2').waitFor();assert.equal(new URL(page.url()).hash,word)
+ // Search on the dictionary page opens search in the reader, at the same place.
+ await page.click('#find');await page.waitForURL(/2TH(\.html)?#1:3\/read$/);await ready()
+ await page.locator('#modal[open]').waitFor()
+ await page.keyboard.press('Escape');await page.locator('#modal').waitFor({state:'hidden'});await page.click('#dictionary');await page.locator('#entry h2').waitFor()
  // Bad stored values fall back to the start.
  for(const bad of ['{','["https://x","#1:1","x"]','["JHN","javascript:1","x"]']){
   await page.evaluate(v=>{sessionStorage.setItem('jn8.place',v);returnPlace()},bad)

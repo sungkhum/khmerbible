@@ -518,7 +518,12 @@ function settings(all){
 }
 $('theme').onclick=toggleLighting
 $('settings').onclick=()=>settings(true)
-$('search').onclick=find;$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=()=>settings()
+$('search').onclick=find;
+// The dictionary's search button lands here, on a new load or a return.
+addEventListener('pageshow',()=>{
+ try{if(!sessionStorage.getItem('jn8.search'))return;sessionStorage.removeItem('jn8.search')}catch{return}
+ if(!$('modal').open)find()
+});$('choose').onclick=()=>choose('chapter');$('saved').onclick=saved;$('font').onclick=()=>settings()
 $('dismiss').onclick=dismiss
 $('modal').onclick=e=>{const a=$('modal').getBoundingClientRect();if(e.target===$('modal')&&(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom))dismiss()}
 $('home').onclick=()=>jump(1);$('prev').onclick=()=>jump(chapter-1);$('next').onclick=()=>jump(chapter+1)
