@@ -5,7 +5,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex')
 // The reader's own address. Set PREVIEW_ORIGIN when it differs from the first one.
 const reader=process.env.PREVIEW_ORIGIN||'https://khmerbible.com'
 const codes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV RUT GEN EXO JOL OBA JON NAM HAB ZEP HAG MAL'.split(' ')
-const expected='7136ebb5068baf09250c1dd2005d612dba6bdb620422b94f967a1a20a54d45c4'
+const expected='d42524dbee063bb44fd924b83883872d77213ed48968967c2472a7ed6c28f935'
 const books=new Map()
 for(const code of codes){
   const response=await fetch(reader+'/'+code,{redirect:'error',signal:AbortSignal.timeout(30000)})
@@ -18,7 +18,7 @@ for(const code of codes){
   books.set(code,JSON.stringify(book)+'\n')
 }
 if(hash([...books.values()].map(hash).join(''))!==expected)throw Error('Edition has changed. Confirm the intended snapshot before updating.')
-const expectedDictionary='a0eb0d461eea3b702f082bd62a6fb56481d659b2cf28cd0498fafeb4fce9d24e'
+const expectedDictionary='db1275adcd5561ea36033bb86a8b25aa23c9c45620579451ee38ab45c426028d'
 const response=await fetch(reader+'/dictionary',{redirect:'error',signal:AbortSignal.timeout(30000)})
 if(!response.ok)throw Error('Dictionary unavailable '+response.status)
 const json=(await response.text()).split('const dictionaryData=')[1]?.split(';\n')[0]

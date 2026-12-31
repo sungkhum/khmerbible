@@ -53,8 +53,10 @@ test('context governs pronouns and compounds, including readings without morphol
   assert.deepEqual(luke.studyWord('22:32',5).word.khmer,['អ្នកផ្ទាល់'])
   const john=createStudy(load('JHN').book)
   for(const i of [3,11])assert.deepEqual(john.studyWord('17:2',i).word.khmer,['ព្រះបុត្រា'])
-  assert.deepEqual(john.studyWord('1:3',4).word.khmer,['កើតមានឡើង'])
-  assert.equal(john.studyWord('1:3',9).word.alignment,'phrase')
+  assert.deepEqual(john.studyWord('1:3',4).word.khmer,['កើតមក'])
+  assert.deepEqual(john.studyWord('1:3',9).word.khmer,['គ្មានអ្វីសូម្បីតែ'])
+  assert.equal(john.studyWord('1:41',12).word.alignment,'phrase')
+  assert.deepEqual(john.studyWord('1:41',12).word.grammar.filter(g=>['រក','ឃើញ'].includes(g.marker)).map(g=>g.marker),['រក','ឃើញ'])
   const alt=john.studyWord('8:11',9)
   assert.equal(alt.word.lemma,null)
   assert.equal(alt.word.morph,null)
@@ -81,7 +83,7 @@ test('grammar identifies Khmer markers separately from lexical words and phrase 
   assert.deepEqual(mat.studyWord('1:21',19).word.grammar.map(x=>x.kind),['possessive','plural'])
   const john=createStudy(load('JHN').book)
   assert.deepEqual(john.studyWord('1:14',11).word.grammar.map(x=>x.marker),['យើង','បាន'])
-  assert.deepEqual(john.studyWord('1:39',5).word.grammar.map(x=>x.kind),['person','future'])
+  assert.deepEqual(john.studyWord('1:39',5).word.grammar.map(x=>x.kind),['plural','future'])
   assert.equal(john.studyWord('1:11',3).word.grammar[0].kind,'possessive')
   assert.deepEqual(john.explain('8:11').grammar,[])
   for(const code of ntCodes){
@@ -141,7 +143,7 @@ test('Study ranges, bilingual content, source anchors, Greek positions and paral
    }
   }
  }
- assert.deepEqual([sections,verses,markers],[527,7958,8915])
+ assert.deepEqual([sections,verses,markers],[533,7958,9088])
  assert(parallel>2700)
 })
 

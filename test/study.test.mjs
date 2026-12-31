@@ -21,12 +21,18 @@ test('every Greek position has a Khmer phrase and a source',()=>{
   assert.equal(tokens,15652)
   assert.equal(s.studyWord('8:11').lemmaCountInJohn,null)
   assert.equal(s.compare('3:1').earlier,null)
-  assert.equal(s.compare('1:34').earlier['7B'],book.rows['1:34'].history['7B'])
+  assert.equal(s.compare('1:34').earlier,null)
+  assert.equal(s.explain('1:34').focus.lemma,'ἐκλεκτός')
+  assert.deepEqual(s.explain('1:34').related.map(x=>x.ref),['1:49'])
 })
 test('reference handling, missing evidence, Khmer, Greek and plain-language retrieval',()=>{
   assert.equal(s.ask('តើពាក្យនេះមានន័យអ្វីនៅយ៉ូហាន ៣:៨?').record.citation.ref,'3:8')
+  for(const ref of ['1:1','1:34']){
+    const quote=s.questions[ref].km.match(/«(.+?)»/)[1]
+    assert(book.rows[ref].km.includes(quote))
+  }
   assert.equal(s.ask('Why chosen instead of anointed?').refs[0],'1:34')
-  assert.equal(s.ask('តើអ្នកដែលព្រះជាម្ចាស់បានជ្រើសរើសមានន័យថាព្រះគ្រីស្ទឬ?').refs[0],'1:34')
+  assert.equal(s.ask('តើព្រះជាម្ចាស់បានជ្រើសរើសមានន័យថាព្រះអង្គជាព្រះគ្រីស្ទឬ?').refs[0],'1:34')
   assert.equal(s.ask('What is the difference between agapao and phileo?').refs[0],'21:17')
   assert.equal(s.ask('Why is logos translated that way?').refs[0],'1:1')
   assert.equal(s.ask('Where are unicorns in John 1:18?').matchingRecordFields.length,0)
@@ -188,13 +194,14 @@ test('every color theme retains contrast in light and dark',async()=>{
     assert(Math.max(values.ink/values.highlight,values.highlight/values.ink)>=4.5)
   }
 })
-test('John 1:3–4 closes the creation sentence while preserving the Greek and previous draft',()=>{
+test('John 1:3–4 closes the creation sentence while preserving the Greek and both punctuation analyses',()=>{
  const three=s.explain('1:3'),four=s.explain('1:4')
- assert(three.km.endsWith('ដែរ។'))
+ assert(three.km.endsWith('បង្កើតឡើយ។'))
  assert(three.greek.includes('ὃ γέγονεν'))
- assert(four.km.startsWith('ក្នុងព្រះអង្គមានជីវិត ហើយ'))
+ assert(four.km.startsWith('នៅក្នុងព្រះអង្គមានជីវិត ហើយ'))
  assert(three.related.some(e=>e.ref==='1:4'))
  assert(four.related.some(e=>e.ref==='1:3'))
- assert(s.compare('1:3').previous.endsWith('អ្វីដែលកើតមានឡើង'))
- assert(s.studyWord('1:3',12).word.khmer[0].includes('កើតមានឡើង'))
+ assert.equal(s.compare('1:3').previous,undefined)
+ for(const ref of ['1:3','1:4'])assert(book.rows[ref].issues.some(i=>i.kind==='punctuation'&&i.alternative.km&&i.reason.en))
+ assert(s.studyWord('1:3',12).word.khmer[0].includes('កើតមក'))
 })

@@ -81,7 +81,7 @@ test('each verse has focused study in both languages, independent of its transla
    }
   }
  }
- assert.deepEqual([insights,textual,comparisons,links,questions],[5638,70,4363,11563,3099])
+ assert.deepEqual([insights,textual,comparisons,links,questions],[5698,70,4363,11563,3099])
 })
 
 test('every Hebrew concordance entry points to the indexed OSHB word',()=>{

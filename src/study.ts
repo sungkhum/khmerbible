@@ -83,9 +83,9 @@ export function createStudy(book:Book) {
   }
   const basis=(v:Verse)=>hebrew?'WLC · OSHB':v.alternate?v.alternate+' apparatus':v.bracketed||'SBLGNT'
   const questions:Record<string,Pair>=book.book!=='JHN'?{}:{
-    '1:1':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «គង់នៅស្រាប់ហើយ»?',en:'Why say the Word already existed?'},
+    '1:1':{km:'ហេតុអ្វីបានជាពាក្យ «ព្រះបន្ទូល» លេចឡើងបីដង?',en:'Why does “the Word” appear three times?'},
     '1:18':{km:'ហេតុអ្វីបានជាប្រើទាំង «ព្រះបុត្រា» និង «ព្រះជាម្ចាស់»?',en:'Why do we read both “Son” and “God”?'},
-    '1:34':{km:'តើ «អ្នកដែលព្រះជាម្ចាស់បានជ្រើសរើស» មានន័យថា «ព្រះគ្រីស្ទ» ឬ?',en:'Does “chosen” mean “anointed”?'},
+    '1:34':{km:'តើ «ព្រះជាម្ចាស់បានជ្រើសរើស» មានន័យថាព្រះអង្គជាព្រះគ្រីស្ទឬ?',en:'Does “chosen” mean “anointed”?'},
     '3:3':{km:'តើ «កើតជាថ្មី» ក៏អាចមានន័យថា «កើតពីលើ» ឬ?',en:'Born again or born from above?'},
     '3:8':{km:'ហេតុអ្វីបានជាបកប្រែពាក្យក្រិកតែមួយថា «ខ្យល់» និង «ព្រះវិញ្ញាណ»?',en:'Why translate one word as wind and Spirit?'},
     '3:16':{km:'ហេតុអ្វីបានជាប្រើពាក្យ «យ៉ាងខ្លាំង រហូតដល់»?',en:'Does “so” describe how God loved or how much?'},
@@ -315,11 +315,12 @@ export function createStudy(book:Book) {
   function explain(ref:string) {
     const v=rows[ref]
     const text=v.g.map(w=>w[0]+w[1].replace(/[⸃⸅]/g,'')).join(' ')
-    const original=hebrew?{hebrew:text,readings:v.readings,issues:v.issues,senses:v.senses,supplied:v.supplied,grammarContext:v.grammarContext}:{greek:text}
+    const original=hebrew?{hebrew:text,readings:v.readings}:{greek:text}
     const records=fields.flatMap(f=>v[f]?[{field:f,id:v.id+'.'+f,...v[f]}]:[])
     const related=v.refs.map(([r,why])=>({ref:r,connection:why,
       ...(book.extra[r]?{hebrew:book.extra[r].words.join(' '),source:book.extra[r].url}:{})}))
-    return {citation: cite(ref),km:v.km,...original,records,grammar:grammarLinks(v),supplement:v.supplement,focus:token(ref,v.focus),related,
+    return {citation: cite(ref),km:v.km,...original,issues:v.issues,senses:v.senses,supplied:v.supplied,grammarContext:v.grammarContext,
+      records,grammar:grammarLinks(v),supplement:v.supplement,focus:token(ref,v.focus),related,
       furtherReading:v.links.map(([src,id,line])=>({title:book.resources[src].title,id,url:book.resources[src].base+'eng/json/'+book.number+'.content.json#L'+line})),
       pilotSources:v.evidence?.map(({entry,url,locator,source})=>({entry,url,locator,source}))||[]}
   }
