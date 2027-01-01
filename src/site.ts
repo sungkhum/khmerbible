@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {project,hash} from './artifacts.js'
 import {icons,marks} from './shell.js'
 import {shareImage} from './share.js'
+import {mainSite,hosts,tag,frame,scriptSource,collect} from './analytics.js'
 import {origins} from './hosts.js'
 import {catalog,flags,sizes} from './review.js'
 
@@ -17,12 +18,13 @@ export const challenge='https://challenges.cloudflare.com'
 
 // Scripts run only if their exact text is listed here. The sign-in dialog
 // adds the challenge it loads on demand.
-export function policy(html:Buffer|string,{fonts,accounts,frames=[]}:{fonts:string,accounts:boolean,frames?:string[]}){
+export function policy(html:Buffer|string,{fonts,accounts,frames=[],google=false}:{fonts:string,accounts:boolean,frames?:string[],google?:boolean}){
   const scripts=[...html.toString().matchAll(/<script>([\s\S]+?)<\/script>/g)]
   if(!scripts.length)throw Error('Missing page script')
   const hashes=scripts.map(([,script])=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'")
-  return "default-src 'none'; script-src "+hashes.join(' ')+(accounts?' '+challenge:'')
-    +"; style-src 'unsafe-inline'; font-src "+fonts+"; img-src 'self' data:; connect-src 'self'; manifest-src 'self'"
+  const destinations=google?' '+collect:''
+  return "default-src 'none'; script-src "+hashes.join(' ')+(google?' '+scriptSource:'')+(accounts?' '+challenge:'')
+    +"; style-src 'unsafe-inline'; font-src "+fonts+"; img-src 'self' data:"+destinations+"; connect-src 'self'"+destinations+"; manifest-src 'self'"
     +(accounts||frames.length?'; frame-src '+[...(accounts?[challenge]:[]),...frames].join(' '):'')+"; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 }
 
@@ -53,9 +55,20 @@ export function gzipped(page:Page){
   zipped.set(page,copy)
   return copy
 }
-function finish(html:string,accounts:boolean,frames?:string[]):Page{
+function finish(html:string,accounts:boolean,frames?:string[],google=false):Page{
   const bytes=Buffer.from(html)
-  return {br:pack(bytes,9),csp:policy(bytes,{fonts:"'self'",accounts,frames}),tag:'W/"'+hash(bytes).slice(0,16)+'"'}
+  return {br:pack(bytes,9),csp:policy(bytes,{fonts:"'self'",accounts,frames,google}),tag:'W/"'+hash(bytes).slice(0,16)+'"'}
+}
+// A same-site, cross-origin frame keeps third-party code out of private views.
+export function statsFrame(kind:keyof typeof hosts){
+  if(origins.site!==mainSite||origins[kind]!==hosts[kind])return null
+  const page=finish('<!doctype html><meta charset="utf-8"><title>Khmer Bible '+kind+'</title>'+tag(kind),false,[],true)
+  page.csp=page.csp.replace("frame-ancestors 'none'",'frame-ancestors '+hosts[kind])
+  return page
+}
+function publicPage(html:string,accounts:boolean){
+  if(origins.site!==mainSite)return finish(html,accounts)
+  return finish(html.replace('</head>',()=>tag()+'</head>'),accounts,[],true)
 }
 // Other Khmer versions a reviewer may open beside a verse, shown by their
 // own publisher's site. COMPARE_VERSIONS lists Bible.com ids and labels, such
@@ -100,7 +113,7 @@ export function landing(accounts:boolean){
   let html=build('landing',accounts)
   assert.equal(html.split('/*HANDOVER*/').length,2,'Check landing hook /*HANDOVER*/')
   html=html.replace('/*HANDOVER*/',()=>origins.reader?handover:'')
-  return finish(addressed(html),accounts)
+  return publicPage(addressed(html),accounts)
 }
 // Link previews need whole addresses, and the pages are written without one.
 function addressed(html:string){
@@ -109,8 +122,16 @@ function addressed(html:string){
     .replace(/<link rel="canonical" href="(\/[^"]*)">/,(_,path)=>'<link rel="canonical" href="'+origins.site+path+'">\n<meta property="og:url" content="'+origins.site+path+'">')
 }
 // How the translation is made, on a page of its own beside the landing page.
-export const method=()=>finish(addressed(build('landing',false,'how-we-translate')),false)
-export const review=()=>finish(build('review',true),true,compare.length?['https://www.bible.com']:[])
+export const method=()=>publicPage(addressed(build('landing',false,'how-we-translate')),false)
+export function review(){
+  const frames=compare.length?['https://www.bible.com']:[]
+  let html=build('review',true)
+  if(origins.site===mainSite&&origins.review===hosts.review){
+    frames.push(mainSite)
+    html=html.replace('</body>',()=>frame('review')+'</body>')
+  }
+  return finish(html,true,frames)
+}
 
 // Receives what the landing address forwards. It accepts only the reader's
 // own setting names and shapes, keeps anything already chosen here and adds
@@ -178,6 +199,6 @@ export function pluginPages(){
   return new Map(links.map(([slug,title])=>{
     const nav=links.map(([path,name])=>'<a href="/'+path+'"'+(path===slug?' aria-current="page"':'')+'>'+name+'</a>').join('')
     const html=shell.replace('<!--TITLE-->',title).replace('<!--NAV-->',nav).replace('<!--ARTICLE-->',()=>asset('ui/'+slug+'.html'))
-    return ['/'+slug,finish(html+'\n<!--'+asset('reader/kantumruy-pro.license')+'-->',false)]
+    return ['/'+slug,publicPage(html+'\n<!--'+asset('reader/kantumruy-pro.license')+'-->',false)]
   }))
 }

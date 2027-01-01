@@ -2,6 +2,7 @@ import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {brotliDecompressSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
+import {frame,hosts} from './analytics.js'
 import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
 import {flagsOf,kinds} from './flags.js'
@@ -10,6 +11,8 @@ import {shareHead} from './share.js'
 import {icons,marks} from './shell.js'
 import {baseText,createStudy,type Book} from './study.js'
 
+// Keep precompressed production copies usable without repacking at startup.
+const measured=process.env.PUBLIC_ORIGIN===hosts.reader
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
 const books:Record<string,{html:string,data:string}>={}
@@ -131,6 +134,7 @@ patch('/*THEME*/',asset('theme.js'))
 patch('<!--MARKS-->',marks)
 patch('<!--APP-ICONS-->',icons)
 patch('/*DATA*/',JSON.stringify(book).replaceAll('</','<\\/'))
+if(measured)patch('</body>',frame('reader')+'</body>')
 books[code]={data:hash(raw),html:hash(html)}
 put(code+'.html',html)
 writeFileSync(resolve(dir,code+'.json'),raw)
@@ -164,6 +168,7 @@ inject('/*SEARCH*/',createSearch.toString())
 inject('/*FACTORY*/',createDictionary.toString())
 inject('/*APP*/',asset('dictionary.js'))
 inject('/*DICTIONARY*/',JSON.stringify(d).replaceAll('<','\\u003c'))
+if(measured)inject('</body>',frame('reader')+'</body>')
 put('dictionary.html',page)
 writeFileSync(resolve(dir,'dictionary.json'),raw)
 const dictionary={data:hash(raw),html:hash(page)}

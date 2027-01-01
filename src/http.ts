@@ -8,13 +8,17 @@ import {server,manifest} from './mcp.js'
 import {shareImage} from './share.js'
 import {dir,hash,project,codes} from './artifacts.js'
 import {sites,port,bind,origins,secure} from './hosts.js'
-import {pluginPages,reviewerPage,connection,policy,landing,method,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
+import {frame,mainSite,hosts} from './analytics.js'
+import {statsFrame,pluginPages,reviewerPage,connection,policy,landing,method,review,importer,forward,missing,fonts,pack,unpack,gzipped,type Page} from './site.js'
 
 // Accounts, saved places and review responses need a database. Without one
 // this stays the read-only reader, and nothing about a visitor is stored.
 const accounts=process.env.ACCOUNTS_DB?await import('./api.js'):null
 if(origins.review&&!accounts)throw Error('Set ACCOUNTS_DB before opening the review site')
 
+const stats=new Map([['/_stats/reader',statsFrame('reader')],['/_stats/review',statsFrame('review')]])
+const readerFrame=stats.get('/_stats/reader')?frame('reader'):''
+const verification='google7d0485ebc5f1d368.html'
 const pages=new Map([...codes,"dictionary"].map(code=>{
 const want=(code==='dictionary'?manifest.dictionary:manifest.books[code]).html
 // npm run compress leaves a tightly packed copy beside each page. It is used
@@ -27,7 +31,16 @@ if(existsSync(ready)){
 }
 if(!br)html=readFileSync(resolve(dir,code+'.html'))
 if(hash(html!)!==want)throw Error('Reader checksum mismatch')
-return [code,{br:br??pack(html!,6),csp:policy(html!,{fonts:'data:',accounts:!!accounts}),tag:'W/"'+want.slice(0,16)+'"'}] as const
+let digest=want
+// Already deployed bundles predate the frame. Add it only after verification.
+if(readerFrame&&!html!.includes(readerFrame)){
+  const at=html!.lastIndexOf('</body>')
+  if(at<0)throw Error('Missing reader body')
+  html=Buffer.concat([html!.subarray(0,at),Buffer.from(readerFrame),html!.subarray(at)])
+  digest=hash(html)
+  br=undefined
+}
+return [code,{br:br??pack(html!,6),csp:policy(html!,{fonts:'data:',accounts:!!accounts,frames:readerFrame?[mainSite]:[]}),tag:'W/"'+digest.slice(0,16)+'"'}] as const
 }))
 // The page asks for this file by its hash, so browsers may keep it.
 const verses:Page=(()=>{
@@ -194,6 +207,13 @@ const http=createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTime
     return accounts.api(req,res,path,here)
   }
   if(!read)return reject(405)
+  // Search Console uses the same ownership file for all three production hosts.
+  if(path==='/'+verification&&here.origin===(kind==='site'?mainSite:hosts[kind])){
+    res.setHeader('Content-Type','text/html; charset=utf-8')
+    return res.end('google-site-verification: '+verification)
+  }
+  const metric=kind==='site'&&stats.get(path??'')
+  if(metric)return sendPage(req,res,metric)
   const article=info.get(path??'')
   if(article&&kind!=='review'&&(!origins.site||kind==='site'))return sendPage(req,res,article)
   const image=images.get(path??'')

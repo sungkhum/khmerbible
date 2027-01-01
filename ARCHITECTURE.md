@@ -104,3 +104,9 @@ The 1200 × 630 JPEGs in [brand/share](brand/share/) are ready to use. They plac
 ## Browser and home-screen icons
 
 Run `node scripts/icons.cjs` with the Playwright setup from the README to regenerate [the icon files](brand/icons/) after changing the logo. The tab icon is a copy of it and supplies the ICO fallback. An open page swaps its tab icon to match the chosen theme. The pages and manifest version each icon URL by its content, so a new logo is not held back by caches. Installed icons stay Sky, since the manifest and Apple artwork are fixed when the site is added to the home screen. The maskable version leaves room for launcher cropping. The public [web app manifest](brand/icons/site.webmanifest) opens the reader at the site root. It does not provide offline caching. Keep the study bundle's checksum manifest outside the HTTP routes.
+
+### Analytics and search verification
+
+The three production hosts share one Google Analytics web stream. Enhanced measurement must stay off so searches, forms and history changes stay private. Public pages report the path without a query or fragment. The reader and review desk embed fixed pages from the landing origin with no referrer. Google runs in those frames and sees only the site name and root URL. Authentication, import, redirect and error pages omit the tag. Global Privacy Control and Do Not Track suppress loading. Offline copies and local previews send no events.
+
+The server answers Google's exact Search Console verification file on each production host. Keep it available to retain ownership. Verification does not change crawling or indexing rules.
