@@ -555,7 +555,6 @@ function bookList(root,{current,chapter}={}){
  const box=el('div',undefined,'library'),painters=[]
  for(const old of [true,false]){
   const part=el('section');part.append(el('h2',old?'សញ្ញាចាស់':'សញ្ញាថ្មី','testament'))
-  if(!old&&versesIn('all').length)part.append(unrecorded())
   for(const book of books.filter(b=>b.old===old)){
    const d=el('details',undefined,'book'),s=el('summary'),bar=el('i',undefined,'bar')
    const first=firstCount('all',book.code),total=versesIn('every',book.code).length,[small,count]=counter(total)
@@ -593,7 +592,7 @@ function bookList(root,{current,chapter}={}){
   const item=el('span');item.append(el('i',undefined,cls),text);key.append(item)
  }
  key.querySelector('.complete').append(icon('check'))
- root.append(key,box)
+ root.append(key,...(versesIn('all').length?[unmarked()]:[]),box)
  const paint=()=>{for(const one of painters)one()}
  if(levelsKnown)paint()
  loadProgress().then(paint,paint)
@@ -663,8 +662,8 @@ function newPlace(){
  const all=[...versesIn('every','JHN'),...versesIn('every')],to=levelsKnown&&(all.find(f=>needs(f.key)&&!busy.has(f.code+' '+f.chapter))||all.find(f=>needs(f.key)))
  return to?[to.code,to.chapter+':1']:['JHN','1:1']
 }
-// In the New Testament drafting kept these records for two passages only.
-const unrecorded=()=>el('p','ក្នុងសញ្ញាថ្មី មានកំណត់ត្រាតែលើ '+addr('JHN','1')+' និង '+addr('LUK','22:24–34')+' ដូច្នេះខដែលគ្មានសញ្ញា មិនមែនមានន័យថាគ្មានអ្វីពិបាកទេ។','unrecorded')
+// Nobody should take the lack of a flag for an assurance.
+const unmarked=()=>el('p','ខដែលគ្មានសញ្ញា មិនមែនមានន័យថាគ្មានអ្វីពិបាកទេ។','unmarked')
 
 // ---- Verses to review first ----------------------------------------------
 const firstsTitle='ខដែលគួរពិនិត្យមុន'
@@ -685,7 +684,7 @@ views.first=(root,{query})=>{
   const b=btn(key==='all'?'ទាំងអស់':runNames[key],()=>{kind=key;history.replaceState(history.state,'','/first?kind='+key);draw();paint()},'chip'),count=el('small',num(length),'counter')
   count.dataset.room=roomFor(num(length));b.append(count);b.dataset.kind=key;chips.append(b)
  }
- const library=el('div',undefined,'library firstBooks'),note=unrecorded()
+ const library=el('div',undefined,'library firstBooks'),note=unmarked()
  box.append(start,chips,library,note)
  // Quiet rows. A book's chapters are made when it is opened, and the book they
  // were last in is open from the start.
@@ -1446,18 +1445,24 @@ async function resumePending(){
  else submit(payload)
 }
 
-// ---- The alternatives recorded for a flagged verse -------------------------
+// ---- The alternatives recorded for a verse ---------------------------------
+// The questions that flag it come first. Where manuscripts differ and the draft
+// keeps its base text, the note below them is only there to be known.
 function considered(v){
- if(!v.issues?.length)return []
- const box=el('section',undefined,'considered'),head=el('div',undefined,'consideredHead'),{kind}=here
- head.append(el('h3','ជម្រើសដែលបានពិចារណា'),langPills())
+ const {kind}=here,questions=[],notes=[]
+ for(const i of v.issues||[])(i.follows?notes:questions).push(i)
  // Going through one kind of question, that kind comes first here too.
- const list=[...v.issues].sort((a,b)=>(b.kind===kind)-(a.kind===kind))
- box.append(head,...list.map(i=>{
-  const d=el('div',undefined,'item')
-  d.append(el('small',flagKinds[i.kind]?.[1]||categories.other.label),pair(i.alternative,'strong'),pair(i.reason));return d
- }))
- return [box]
+ questions.sort((a,b)=>(b.kind===kind)-(a.kind===kind))
+ return [['considered','ជម្រើសដែលបានពិចារណា',questions],['considered variants','សំណៅដើមផ្សេងៗ',notes]].filter(([,,list])=>list.length).map(([cls,title,list],at)=>{
+  const box=el('section',undefined,cls),head=el('div',undefined,'consideredHead')
+  head.append(el('h3',title),...(at?[]:[langPills()]))
+  box.append(head,...list.map(i=>{
+   const d=el('div',undefined,'item')
+   if(!i.follows)d.append(el('small',flagKinds[i.kind]?.[1]||categories.other.label))
+   d.append(pair(i.alternative,'strong'),pair(i.reason));return d
+  }))
+  return box
+ })
 }
 
 // ---- Evidence, on request ------------------------------------------------

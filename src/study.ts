@@ -12,7 +12,7 @@ type Verse = {
   revision?:string,previous?:{km:string},rp?:boolean, alt:string[], app:number[], xml:number|null, m:number|null,
   ulb:string, ulbRef?:string, line:number, history?:Record<string,string>, links:[string,string,number][],
   readings?:{written:string,read:string}[], supplied?:{start:number,marker:string,reason:Pair}[],
-  issues?:{kind:string,alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
+  issues?:{kind:string,follows?:string,alternative:Pair,reason:Pair}[], senses?:{positions:number[],khmer:string,sense:Pair}[],
   evidence?:{url:string,entry:string,source:string,locator:string}[]
 }
 type Source={source:string,id:string,title:string,version:string,url:string}
@@ -46,6 +46,10 @@ export type Book = {
   language?:'he'|'grc', hebrew?:string, hebrewGloss?:Record<string,string>,
   greek:string, credits:string, extra:Record<string,{url:string, words:string[],label:string}>
 }
+
+// The base text of each language. A reading record that names it in `follows`
+// reports a variant beside a draft that keeps the base text.
+export const baseText={he:'WLC',grc:'SBLGNT'}
 
 // Keep this factory self-contained. The browser and the MCP tools use the same code.
 export function createStudy(book:Book) {

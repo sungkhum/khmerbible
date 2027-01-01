@@ -9,9 +9,12 @@ import type {Book} from './study.js'
 export type Flags=Record<string,Record<string,string>>
 type Issues=Book['rows'][string]['issues']
 export const kinds:Record<string,string>={meaning:'m',reading:'r',boundary:'b',numbering:'n',punctuation:'p',register:'g',open:'o'}
-// Reviewers are asked to take first every verse where drafting recorded an
-// alternative and why it was not chosen, whatever the question was about.
-export const flagOf=(issues:Issues)=>[...new Set((issues??[]).map(i=>kinds[i.kind]??'x'))].join('')
+// Reviewers are asked to take first every verse with a recorded alternative,
+// whatever the question was about. Where manuscripts differ and the draft keeps
+// the project's base text there is nothing to decide. That record is a note for
+// readers, and it flags nothing.
+export const isNote=(i:{kind:string,follows?:string})=>i.kind==='reading'&&!!i.follows
+export const flagOf=(issues:Issues)=>[...new Set((issues??[]).filter(i=>!isNote(i)).map(i=>kinds[i.kind]??'x'))].join('')
 
 export function flagsOf(book:(code:string)=>Book){
   const flags:Flags={}

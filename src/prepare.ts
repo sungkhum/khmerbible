@@ -4,11 +4,11 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {dir,project,hash,codes,otCodes} from './artifacts.js'
 import {createDictionary,type Dictionary} from './dictionary.js'
-import {flagsOf} from './flags.js'
+import {flagsOf,kinds} from './flags.js'
 import {createSearch} from './search.js'
 import {shareHead} from './share.js'
 import {icons,marks} from './shell.js'
-import {createStudy,type Book} from './study.js'
+import {baseText,createStudy,type Book} from './study.js'
 
 const path=resolve(process.env.STUDY_INPUT||resolve(project,'input/nt'))
 const all:Record<string,Book>=Object.fromEntries(codes.map(c=>[c,JSON.parse(readFileSync(resolve(path,c+'.json'),'utf8'))]))
@@ -71,6 +71,12 @@ for(const [ref,v] of Object.entries(book.rows)){
   assert(v.note.en&&v.note.km&&v.g[v.focus-1]&&v.refs.every(([r])=>book.rows[r]||book.extra[r]||all[r.split(' ')[0]]?.rows[r.split(' ')[1]]),ref)
   assert.deepEqual(new Set(v.p.flatMap(g=>g[2])),new Set(v.g.map((_,i)=>i+1)),ref)
   assert(!v.km.includes('ឱ្យ')&&!v.note.km.includes('ឱ្យ'))
+  // Only the published fields. A record of anything else has come from a draft.
+  for(const {kind,follows,alternative,reason,...rest} of v.issues||[]){
+    assert(kinds[kind]&&!Object.keys(rest).length,ref+' record')
+    assert(follows===undefined||kind==='reading'&&follows===baseText[book.language||'grc'],ref+' base text')
+    for(const text of [alternative.km,alternative.en,reason.km,reason.en])assert(text.trim()&&!/[\p{Cf}\p{Cc}\ufffd]/u.test(text),ref+' record text')
+  }
   let end=0
   const linked=new Set<number>()
   for(const [a,b,i] of v.wordLinks){

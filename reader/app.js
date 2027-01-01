@@ -206,10 +206,11 @@ const issueLabels={
  boundary:['ការបែងចែកឃ្លា','Phrase boundaries'],register:['កម្រិតភាសា','Register']
 }
 function translationChoices(s,v){
- for(const [i,{kind,alternative,reason}] of (v.issues||[]).entries()){
+ const choices=(v.issues||[]).filter(i=>!i.follows)
+ for(const [i,{kind,alternative,reason}] of choices.entries()){
   const [km,en]=issueLabels[kind]||['របៀបប្រែផ្សេងទៀត','Alternative rendering']
   const label=lang==='en'?en:km
-  const d=fold(v.issues.length>1?label+' · '+num(i+1):label)
+  const d=fold(choices.length>1?label+' · '+num(i+1):label)
   pair(d,alternative);pair(d,reason);s.append(d)
  }
  for(const {marker,reason} of v.grammarContext||[]){
@@ -221,6 +222,14 @@ function translationChoices(s,v){
   d.dataset.supplied=start
   pair(d,reason);s.append(d)
  }
+}
+// Manuscripts differ here and the draft keeps its base text. There is nothing
+// to weigh, so the note stands open for anyone who opens the verse.
+function variantNotes(v){
+ const list=(v.issues||[]).filter(i=>i.follows);if(!list.length)return
+ const s=block(issueLabels.reading[lang==='en'?1:0],'split');s.classList.add('variants')
+ for(const {alternative,reason} of list){const d=el('div',undefined,'variantNote'),other=el('div',undefined,'other');pair(other,alternative);d.append(other);pair(d,reason);s.append(d)}
+ if(v.app.length||v.readings?.length)s.append(btn(lang==='en'?'Compare readings':'ប្រៀបធៀបសំណៅ',()=>go(current,'source',wi,false),'quiet','arrow'))
 }
 function notes(v,w){
  const own=notesIn()[current]?.[0]
@@ -244,6 +253,7 @@ function notes(v,w){
  if(v.edit)pair(s,v.edit)
  if(v.decision&&v.why?.km!==v.decision.km){let more=fold('ការជ្រើសរើសពាក្យ · សំណៅទី៨');pair(more,v.decision);s.append(more)}
  translationChoices(s,v)
+ variantNotes(v)
  const b=block('អត្ថបទ'+languageName,'book')
  originalText(b,current)
  b.append(el('div','ចុចលើពាក្យ'+languageName+' ដើម្បីមើលន័យ និងវេយ្យាករណ៍។','mini'))

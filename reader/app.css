@@ -234,6 +234,9 @@ body:not(.open) aside{visibility:hidden;pointer-events:none}
 body:not(.open) main{grid-template-columns:minmax(0,1fr)}
 body:not(.open) #reading{height:100%}
 .gloss{margin:14px 0 6px;color:var(--blue);font-weight:560}
+#detail .variantNote p{margin:4px 0}
+#detail .variantNote .other p{font-weight:600}
+.variantNote+.variantNote{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 #detail section>details:last-child{border-bottom:0;padding-bottom:0}
 .num.rp::after{content:'RP';display:block;font:600 10px/1.4 sans-serif;color:var(--accent)}
 ::selection{background:color-mix(in srgb,var(--active) 32%,transparent);color:var(--ink)}

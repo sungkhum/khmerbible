@@ -117,7 +117,7 @@ button[aria-pressed=true]{background:var(--wash);color:var(--blue)}
 .counter{display:inline-grid;justify-items:end}
 .book summary .counter{min-width:112px}
 .counter:before{content:attr(data-room);height:0;overflow:hidden;visibility:hidden}
-.unrecorded{margin:4px 0 10px;color:var(--muted);font-size:14px}
+.unmarked{margin:4px 0 10px;color:var(--muted);font-size:14px}
 .reach{display:grid;gap:6px;margin:0 0 26px;font-size:14px}
 .reach p{position:relative;display:flex;gap:12px;min-height:36px;margin:0;color:var(--muted)}
 .reach p>span:first-child{flex:1}
@@ -281,6 +281,8 @@ del+ins{margin-inline-start:.12em}
 .considered .item{padding:8px 0;line-height:2}
 .considered .item small{display:block;line-height:1.7}
 .considered .item+.item{border-top:1px solid var(--line)}
+.considered.variants{background:none}
+.considered.variants h3{color:var(--muted)}
 .evidence{margin-top:8px}
 .evidenceTitle{color:var(--muted);font-size:14px}
 .fold{border-top:1px solid var(--line)}

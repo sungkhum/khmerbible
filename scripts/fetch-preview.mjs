@@ -5,7 +5,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex')
 // The reader's own address. Set PREVIEW_ORIGIN when it differs from the first one.
 const reader=process.env.PREVIEW_ORIGIN||'https://khmerbible.com'
 const codes='MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV RUT GEN EXO JOL OBA JON NAM HAB ZEP HAG MAL'.split(' ')
-const expected='d42524dbee063bb44fd924b83883872d77213ed48968967c2472a7ed6c28f935'
+const expected='6f3610a10acac3f4b4e3a60f28e6d3c356ece6f193b780d976a494a0dfc3a561'
 const books=new Map()
 for(const code of codes){
   const response=await fetch(reader+'/'+code,{redirect:'error',signal:AbortSignal.timeout(30000)})

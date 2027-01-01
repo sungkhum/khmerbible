@@ -85,7 +85,7 @@ async function first(browser,width,scheme){
  await known(page);await wait(100)
  assert.equal(await page.locator('.firstCard small').textContent(),km(flagged.length)+' ខ')
  assert.deepEqual(await page.locator('.reach .value').allTextContents(),Array(2).fill('០ ក្នុង ១១១៨១ ខ'))
- assert.equal(await page.locator('.library .unrecorded').count(),1)
+ assert.equal(await page.locator('.view-home .unmarked').count(),1)
  await steady('The home page');await wide('The home page');await shot('home-signed-out')
  // The list opens on meaning, with every flagged verse one tap away.
  await choose('.firstCard');await page.waitForSelector('.view-first .starts.known')
@@ -93,20 +93,20 @@ async function first(browser,width,scheme){
  assert.equal(await pressed(),'meaning');assert.equal(new URL(page.url()).search,'')
  assert.equal(await page.locator('.firstBooks .book').count(),new Set(run.map(f=>f[0])).size)
  assert.equal(await page.locator('.firstBooks .cell').count(),0)
- assert.equal(await page.locator('.view-first .unrecorded').isVisible(),true)
+ assert.equal(await page.locator('.view-first .unmarked').isVisible(),true)
  await steady('The list');await wide('The list');await shot('list-signed-out')
  await choose('.kindChips [data-kind=all]');assert.equal(await pressed(),'all')
  assert.equal(await page.locator('.firstBooks .book').count(),new Set(flagged.map(f=>f[0])).size);await wait(300);await shot('list-all')
  await choose('.kindChips [data-kind=every]')
  assert.equal(await page.locator('.firstBooks .book').count(),38)
- assert.equal(await page.locator('.view-first .unrecorded').isVisible(),false);await wide('The whole text');await wait(300);await shot('list-whole')
+ assert.equal(await page.locator('.view-first .unmarked').isVisible(),false);await wide('The whole text');await wait(300);await shot('list-whole')
  await page.goto(origin+'/first');await page.waitForSelector('.view-first .starts.known');await page.evaluate(()=>shifts.length=0)
  await choose('.firstBooks summary');await page.waitForSelector('.firstBooks .cell .firstCount.known')
  await steady('An open book');await wide('An open book');await shot('list-book-open')
  // Signed out, the verses open and show what was weighed, each by its kind.
  await choose('.view-first .resume');await at(...run[0]);await wait(500)
  assert.equal(await label(),'អត្ថន័យ · '+km(total)+' ខ')
- const items=await page.evaluate(()=>verseOf(here.ref).issues.map(i=>flagKinds[i.kind][1]).sort())
+ const items=await page.evaluate(()=>verseOf(here.ref).issues.filter(i=>!i.follows).map(i=>flagKinds[i.kind][1]).sort())
  assert.deepEqual((await page.locator('.considered .item>small').allTextContents()).sort(),items)
  const sight=()=>page.evaluate(()=>{const v=document.querySelector('.verse.current').getBoundingClientRect(),p=here.panel.getBoundingClientRect(),r=here.reading.getBoundingClientRect();return {top:v.top-r.top,bottom:(phone.matches?p.top:r.bottom)-v.bottom}})
  let seen=await sight();assert(seen.top>=0&&seen.bottom>=0,JSON.stringify(seen))
@@ -166,6 +166,15 @@ async function first(browser,width,scheme){
  await choose('.book:has(.firstCount) summary');await page.waitForSelector('.book[open] .cell .firstCount.known')
  assert.match(await page.locator('.book[open] .cell').first().getAttribute('aria-label'),/បានពិនិត្យ ៤ ក្នុង ៣១ ខ/)
  await steady('The home page, signed in');await shot('home-in-progress')
+ // A variant beside a draft that keeps its base text is there to be known. Alone
+ // it does not flag the verse, and beside a question it comes after it.
+ await page.goto(origin+'/MRK#1:14');await page.waitForFunction(()=>here?.data?.mine&&levelsKnown);await choose('.verse[data-ref="1:14"] .num');await at('MRK','1:14')
+ assert.equal(await page.locator('.verse.current.first').count(),0);assert(!flagged.some(f=>f.join(' ')==='MRK 1:14'))
+ assert.deepEqual(await page.locator('.considered h3').allTextContents(),['សំណៅដើមផ្សេងៗ'])
+ assert.equal(await page.locator('.considered.variants .item').count(),1);await wide('A variant note');await steady('A variant note');await shot('variant-only')
+ await choose('.verse[data-ref="1:1"] .num');await at('MRK','1:1')
+ assert.equal(await page.locator('.verse.current.first').count(),1)
+ assert.deepEqual(await page.locator('.considered h3').allTextContents(),['ជម្រើសដែលបានពិចារណា','សំណៅដើមផ្សេងៗ']);await wide('A question and a note');await shot('variant-beside-question')
  // A chapter where every verse has a record is still a page to read.
  await page.goto(origin+'/GEN#32:1');await page.waitForSelector('.verse.first');assert.equal(await page.locator('.verse:not(.first)').count(),0)
  await page.waitForFunction(()=>here.data.mine&&levelsKnown);await steady('A chapter');await wide('A chapter');await shot('chapter-all-flagged')
@@ -214,7 +223,7 @@ async function editors(browser,width,scheme,done){
  await page.goto(origin+'/queue');await press('.trouble .primary');await signIn(it,'owner@example.test')
  // A response of the editor's own on an unflagged verse, so the filter has something to leave out.
  await page.waitForSelector('.verseCard')
- await page.evaluate(async()=>{const v=(await loadChapter('JHN',3)).passage.verses[15];await account.call('/api/review/feedback',{book:'JHN',ref:v.ref,hash:v.hash,kind:'issue',category:'unclear'})})
+ await page.evaluate(async()=>{const v=(await loadChapter('JHN',3)).passage.verses[0];await account.call('/api/review/feedback',{book:'JHN',ref:v.ref,hash:v.hash,kind:'issue',category:'unclear'})})
  await page.goto(origin+'/queue');await page.waitForSelector('.verseCard');await known(page)
  const cards=await page.locator('.verseCard').count(),marked=await page.locator('.verseCard .tag.first').count()
  assert.deepEqual([cards,marked],[3,2]);await wide('The queue');await shot('queue')
@@ -227,7 +236,7 @@ async function editors(browser,width,scheme,done){
  await choose('.queue .firstCard');await page.waitForSelector('.view-first .starts.known');await wait(200)
  assert.equal(await page.locator('.kindChips [aria-pressed=true]').getAttribute('data-kind'),'meaning')
  assert.equal(await page.locator('.view-first .resume small').textContent(),'កំពុងរង់ចាំ');await shot('editor-list')
- // Their own problem at John 3:16 is left to a colleague.
+ // Their own problem at John 3:1 is left to a colleague.
  await choose('.view-first .resume');await at(...done[1].split(' '));await page.waitForSelector('.deskHere .line');await wait(300)
  assert.equal(await page.locator('.verse.current.waits').count(),1);await wide('A waiting verse');await shot('editor-waiting')
  await page.locator('.deskHere .accept').first().press('Enter');await page.waitForFunction(()=>stateOfVerse(here.book+' '+here.ref)===2)
@@ -251,10 +260,10 @@ async function editors(browser,width,scheme,done){
  await other.page.goto(origin+'/first');await known(other.page);await other.press('#who');await other.page.locator('.account input[type=email]').waitFor();await signIn(other,mate)
  await page.evaluate(async mate=>{const {users}=await account.call('/api/auth/admin/list-users?limit=50');await account.call('/api/auth/admin/set-role',{userId:users.find(u=>u.email===mate).id,role:'editor'})},mate)
  await other.page.goto(origin+'/first');await other.page.waitForSelector('.view-first .starts.known');await wait(200)
- assert.deepEqual(await other.page.evaluate(keys=>[desk,keys.some(needs),needs('JHN 3:16')],finished),[true,false,true])
+ assert.deepEqual(await other.page.evaluate(keys=>[desk,keys.some(needs),needs('JHN 3:1')],finished),[true,false,true])
  // The first editor's own problem is what waits for a colleague.
- assert.equal(await other.page.locator('.view-first .resume b').textContent(),await page.evaluate(()=>addr('JHN','3:16')))
- await other.choose('.view-first .resume');await other.at('JHN','3:16')
+ assert.equal(await other.page.locator('.view-first .resume b').textContent(),await page.evaluate(()=>addr('JHN','3:1')))
+ await other.choose('.view-first .resume');await other.at('JHN','3:1')
  for(let i=0;i<4;i++){const now=await place(other.page);await other.choose(nextArrow);await other.page.waitForFunction(([code,ref])=>here.data&&here.ref&&(here.book!==code||here.ref!==ref),now);assert(!finished.includes((await place(other.page)).join(' ')))}
  assert.deepEqual(other.errors,[]);await other.context.close()
 
