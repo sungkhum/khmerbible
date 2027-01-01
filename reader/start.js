@@ -4,7 +4,7 @@ const mobile=matchMedia('(max-width:820px)'), num=x=>String(x).replace(/\d/g,c=>
 const isHebrew=book.language==='he',languageName=isHebrew?'ហេព្រើរ':'ក្រិក'
 const dictionaryTitle=isHebrew?'វចនានុក្រមព្រះគម្ពីរ និងពាក្យហេព្រើរ ›':'វចនានុក្រមព្រះគម្ពីរ និងពាក្យក្រិក ›'
 // The catalog keeps its stable export order. Read the Old Testament first.
-const oldTestament=['GEN','EXO','RUT','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
+const oldTestament=['GEN','EXO','RUT','LAM','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
 const codes=[...oldTestament,...Object.keys(book.catalog).filter(c=>!oldTestament.includes(c))],bookIndex=codes.indexOf(book.book)
 $('search').ariaLabel='ស្វែងរកខគម្ពីរ ឬពាក្យ'+languageName
 $('parallel').ariaLabel='អានអត្ថបទ'+languageName+'ស្របគ្នា'

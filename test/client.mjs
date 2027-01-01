@@ -66,7 +66,7 @@ export async function exercise(url,token){
     assert.equal((await call('study_word',{reference:'និក្ខមនំ ៣៥:៣៤',position:3})).word.grammar[0].marker,'គាត់')
     assert.equal((await call('explain_translation',{reference:'Exodus 40:38'})).citation.book,'EXO')
     assert.deepEqual((await call('compare_readings',{reference:'Ex 8:22'})).ulbClauses.map(x=>x.ref),['8:26','8:27'])
-    for(const [name,code] of Object.entries({Joel:'JOL',Obadiah:'OBA',Jonah:'JON',Nahum:'NAM',Habakkuk:'HAB',Zephaniah:'ZEP',Haggai:'HAG',Malachi:'MAL'})){
+    for(const [name,code] of Object.entries({'Lamentations':'LAM',Joel:'JOL',Obadiah:'OBA',Jonah:'JON',Nahum:'NAM',Habakkuk:'HAB',Zephaniah:'ZEP',Haggai:'HAG',Malachi:'MAL'})){
       assert.equal((await call('explain_translation',{reference:name+' 1:1'})).citation.book,code)
     }
     assert.equal((await call('compare_readings',{reference:'ម៉ាឡាគី ៣:២៤'})).citation.ulbRef,'4:6')

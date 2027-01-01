@@ -135,13 +135,13 @@ books[code]={data:hash(raw),html:hash(html)}
 put(code+'.html',html)
 writeFileSync(resolve(dir,code+'.json'),raw)
 }
-assert.equal(verses,11181);assert.equal(chapters,377)
+assert.equal(verses,11335);assert.equal(chapters,382)
 // Keep the full concordance out of individual book downloads.
 const d:Dictionary=JSON.parse(readFileSync(resolve(path,'../dictionary.json'),'utf8'))
 assert.deepEqual(Object.keys(d.books),codes)
 assert.equal(Object.keys(d.km).length,1046)
 assert.equal(Object.keys(d.greek).length,5460)
-assert.equal(Object.keys(d.hebrew).length,3035)
+assert.equal(Object.keys(d.hebrew).length,3167)
 const raw=JSON.stringify(d)+'\n'
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
 let page=asset('dictionary.html')

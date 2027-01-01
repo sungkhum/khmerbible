@@ -59,7 +59,7 @@ const session={
 }
 
 // The catalog keeps its export order. Read the Old Testament first.
-const oldOrder=['GEN','EXO','RUT','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
+const oldOrder=['GEN','EXO','RUT','LAM','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
 const books=[...SITE.books].sort((a,b)=>b.old-a.old||(a.old?oldOrder.indexOf(a.code)-oldOrder.indexOf(b.code):0))
 const bookOf=code=>books.find(b=>b.code===code)
 const addr=(code,ref)=>bookOf(code).title+' '+num(ref)

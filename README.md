@@ -4,7 +4,7 @@
 
 [Read Genesis](https://khmerbible.com/GEN) · [Read Exodus](https://khmerbible.com/EXO) · [Read Ruth](https://khmerbible.com/RUT) · [Read the New Testament](https://khmerbible.com/MAT) · [Explore John 1:34](https://khmerbible.com/#1:34/ask) · [MCP endpoint](https://khmerbible.com/mcp) · [Donate](https://www.actioninternational.org/fw/Nathan-and-Christiana-Wells)
 
-A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Genesis, Exodus, Ruth, Joel, Obadiah, Jonah, Nahum, Habakkuk, Zephaniah, Haggai, Malachi and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
+A Khmer-first reader and read-only Model Context Protocol server. The current public preview covers an AI-assisted draft of Genesis, Exodus, Ruth, Lamentations, Joel, Obadiah, Jonah, Nahum, Habakkuk, Zephaniah, Haggai, Malachi and all 27 New Testament books, Edition 8. Cambodian editorial and biblical-language review are pending. The Khmer adaptation of Khmer ULB 12.1 is under CC BY-SA 4.0. Open the reader's draft notice or read the MCP credits resource for full source attributions. The reader code and font files are separate from the edition data.
 
 ## Support the work
 
@@ -24,7 +24,7 @@ Right-click a verse or focus its number and press **Shift+F10**. On a phone, tap
 
 Open [Ruth 1:16](https://khmerbible.com/RUT#1:16/word/19) and select a Hebrew word to see its Khmer equivalent. The dashed underline on របស់ shows how the suffix on the Hebrew word expresses the relationship. The guide offers a question and answer for each of 18 passages. The source tab shows written and read forms separately, including additions and omissions.
 
-The 11 Old Testament books have 44,027 written positions grouped under 3,035 OSHB codes. Hebrew numbering differs from the Khmer ULB in Genesis 32, Exodus 7–8 and 21–22, Joel 3–4, Jonah 2, Nahum 2 and Malachi 3. [Zephaniah 2:5](https://khmerbible.com/ZEP#2:5/source/1) draws on parts of two Khmer ULB verses. The [source tab in Exodus 8:22](https://khmerbible.com/EXO#8:22/source/1) shows the corresponding Khmer ULB verses for both parts of the verse. The first form in the book identifies the group. Draft glosses give possible contextual senses. Search with or without Hebrew vowel points. [Ruth’s name](https://khmerbible.com/dictionary#hebrew/7327) is one example.
+The 12 Old Testament books have 45,569 written positions grouped under 3,167 OSHB codes. Hebrew numbering differs from the Khmer ULB in Genesis 32, Exodus 7–8 and 21–22, Joel 3–4, Jonah 2, Nahum 2 and Malachi 3. [Zephaniah 2:5](https://khmerbible.com/ZEP#2:5/source/1) draws on parts of two Khmer ULB verses. The [source tab in Exodus 8:22](https://khmerbible.com/EXO#8:22/source/1) shows the corresponding Khmer ULB verses for both parts of the verse. The first form in the book identifies the group. Draft glosses give possible contextual senses. Search with or without Hebrew vowel points. [Ruth’s name](https://khmerbible.com/dictionary#hebrew/7327) is one example.
 
 ## Greek word links
 
@@ -89,7 +89,7 @@ Suggested wording is offered under CC BY-SA 4.0, like the text. Reviewers are as
 
 ## Local development
 
-Use Node 24 or newer. The Docker image runs Node 26 LTS. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 11 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory. The build stops if any book has no recorded alternatives, because that means the export left them out.
+Use Node 24 or newer. The Docker image runs Node 26 LTS. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 12 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory. The build stops if any book has no recorded alternatives, because that means the export left them out.
 
 ```sh
 npm ci
@@ -100,7 +100,7 @@ npm start
 
 Open http://127.0.0.1:8080/ for the reader. Without an accounts database the HTTP MCP endpoint returns 503. For local OAuth testing use the three-site development server below. For a local stdio client use command `node` and the absolute path to `dist/stdio.js` as its single argument. No keys or AI providers are needed.
 
-Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 38 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 39 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v6 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Before a release, `npm run compress` writes a tightly packed copy beside each page, which makes pages smaller on the wire and startup faster. Use /healthz for readiness. The reader alone needs no database, account system or embedding service.
+Each book has a self-contained HTML page and matching JSON file in bundle/. Keep dictionary.html and the 39 book HTML files together for offline navigation. Use the HTTP server for shared URLs and consistent storage across books. Deploy the 39 pairs with bundle/manifest.json as a single snapshot. Mount that directory at /data/nt-v6 in the Docker container, set PUBLIC_ORIGIN to the exact HTTPS origin and route the proxy to container port 8080. Before a release, `npm run compress` writes a tightly packed copy beside each page, which makes pages smaller on the wire and startup faster. Use /healthz for readiness. The reader alone needs no database, account system or embedding service.
 
 Run `npm run dev` for the landing page, reader and review site together at http://khmerbible.localhost:8080, http://app.khmerbible.localhost:8080 and http://review.khmerbible.localhost:8080. It keeps a throwaway database in `.dev/`, prints sign-in codes in the terminal instead of sending mail and uses Cloudflare's always-pass test keys. Sign in as owner@example.test to try the editor and owner screens. `node --test test/accounts.test.mjs` covers hosts, sign-in, sync and review permissions, and `node test/account.cjs http://app.khmerbible.localhost:8080` covers the sign-in dialog in a browser. `node test/review-first.cjs` covers the flagged verses on the review site and starts its own server. See [accounts and the three sites](ARCHITECTURE.md#accounts-and-the-three-sites) for settings.
 

@@ -51,7 +51,7 @@ async function checkPicker(page){
   }
   return [codes.length,chapters,verses]
  },inventory)
- assert.deepEqual(totals,[38,377,11181])
+ assert.deepEqual(totals,[39,382,11335])
  console.log('Picker labels checked',totals)
 }
 async function check(browser,width,colorScheme){

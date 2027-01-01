@@ -84,7 +84,7 @@ async function first(browser,width,scheme){
  const run=await list(page,'meaning'),flagged=await list(page,'all'),total=run.length
  await known(page);await wait(100)
  assert.equal(await page.locator('.firstCard small').textContent(),km(flagged.length)+' ខ')
- assert.deepEqual(await page.locator('.reach .value').allTextContents(),Array(2).fill('០ ក្នុង ១១១៨១ ខ'))
+ assert.deepEqual(await page.locator('.reach .value').allTextContents(),Array(2).fill('០ ក្នុង ១១៣៣៥ ខ'))
  assert.equal(await page.locator('.view-home .unmarked').count(),1)
  await steady('The home page');await wide('The home page');await shot('home-signed-out')
  // The list opens on meaning, with every flagged verse one tap away.
@@ -98,7 +98,7 @@ async function first(browser,width,scheme){
  await choose('.kindChips [data-kind=all]');assert.equal(await pressed(),'all')
  assert.equal(await page.locator('.firstBooks .book').count(),new Set(flagged.map(f=>f[0])).size);await wait(300);await shot('list-all')
  await choose('.kindChips [data-kind=every]')
- assert.equal(await page.locator('.firstBooks .book').count(),38)
+ assert.equal(await page.locator('.firstBooks .book').count(),39)
  assert.equal(await page.locator('.view-first .unmarked').isVisible(),false);await wide('The whole text');await wait(300);await shot('list-whole')
  await page.goto(origin+'/first');await page.waitForSelector('.view-first .starts.known');await page.evaluate(()=>shifts.length=0)
  await choose('.firstBooks summary');await page.waitForSelector('.firstBooks .cell .firstCount.known')
@@ -162,7 +162,7 @@ async function first(browser,width,scheme){
  await choose(nextArrow);await at(...numbers[where+1]);await shot('verse-kind')
  // Home and the chapter grid carry the shared counts.
  await page.evaluate(()=>shifts.length=0);await page.goto(origin+'/');await known(page)
- await page.waitForFunction(text=>document.querySelector('.reach .value').textContent===text,'៥ ក្នុង ១១១៨១ ខ')
+ await page.waitForFunction(text=>document.querySelector('.reach .value').textContent===text,'៥ ក្នុង ១១៣៣៥ ខ')
  await choose('.book:has(.firstCount) summary');await page.waitForSelector('.book[open] .cell .firstCount.known')
  assert.match(await page.locator('.book[open] .cell').first().getAttribute('aria-label'),/បានពិនិត្យ ៤ ក្នុង ៣១ ខ/)
  await steady('The home page, signed in');await shot('home-in-progress')
@@ -275,7 +275,7 @@ async function editors(browser,width,scheme,done){
  assert.deepEqual(await page.evaluate(keys=>[levels.get(keys[2])||0,levels.get(keys[0]),desk],finished),[0,2,false])
  // A visitor sees both levels and nothing about who.
  const [read,edited]=await page.evaluate(()=>[levels.size,[...levels.values()].filter(v=>v===2).length])
- assert.deepEqual(await page.locator('.reach .value').allTextContents(),[read,edited].map(n=>km(n)+' ក្នុង ១១១៨១ ខ'));assert.equal(edited,finished.length-1)
+ assert.deepEqual(await page.locator('.reach .value').allTextContents(),[read,edited].map(n=>km(n)+' ក្នុង ១១៣៣៥ ខ'));assert.equal(edited,finished.length-1)
  await wide('Coverage');await steady('Coverage');await shot('home-coverage')
  assert.deepEqual(errors,[]);await it.context.close()
 }

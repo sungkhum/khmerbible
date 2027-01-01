@@ -16,7 +16,7 @@
         "supportURL": "https://khmerbible.com/support",
         "privacyPolicyURL": "https://khmerbible.com/privacy",
         "termsOfServiceURL": "https://khmerbible.com/terms",
-        "longDescription": "Ask questions in Khmer or English about the Khmer Bible. Read a verse in context, follow links between Khmer phrases and Hebrew or Greek words, compare readings, and look up dictionary entries and study notes. The current library covers the New Testament and 11 Old Testament books. Edition 8 is an AI-assisted draft awaiting human review.\n\nSign in with your KhmerBible.com account. All account types have the same read-only access. The plugin cannot access your personal notes, saved verses or review activity, or make changes. Send only the question or passage you need to study.\n\nThe Khmer text adapts Khmer ULB 12.1 under CC BY-SA 4.0. See KhmerBible.com for source credits and licensing.",
+        "longDescription": "Ask questions in Khmer or English about the Khmer Bible. Read a verse in context, follow links between Khmer phrases and Hebrew or Greek words, compare readings, and look up dictionary entries and study notes. The current library covers the New Testament and 12 Old Testament books. Edition 8 is an AI-assisted draft awaiting human review.\n\nSign in with your KhmerBible.com account. All account types have the same read-only access. The plugin cannot access your personal notes, saved verses or review activity, or make changes. Send only the question or passage you need to study.\n\nThe Khmer text adapts Khmer ULB 12.1 under CC BY-SA 4.0. See KhmerBible.com for source credits and licensing.",
         "logo": "./assets/logo.png",
         "logoDark": "./assets/logo-dark.png",
         "composerIcon": "./assets/icon.png",

@@ -170,9 +170,9 @@ test('Exodus preserves the reviewed text, grammar, Hebrew numbering and clause r
   assert.equal(study.explain('30:32').grammarContext[0].marker,'មិន')
 })
 
-test('the eight prophetic books preserve Hebrew numbering, source links and bilingual study',()=>{
+test('Lamentations and the eight prophetic books preserve Hebrew numbering, source links and bilingual study',()=>{
   const expected={
-    JOL:[4,73,957,23,1],OBA:[1,21,291,5,1],JON:[4,48,688,13,0],NAM:[3,47,558,11,4],
+    LAM:[5,154,1542,24,22],JOL:[4,73,957,23,1],OBA:[1,21,291,5,1],JON:[4,48,688,13,0],NAM:[3,47,558,11,4],
     HAB:[3,56,671,14,1],ZEP:[3,53,767,12,2],HAG:[2,38,600,7,1],MAL:[3,55,876,13,0]
   }
   const resolver=createStudy(load().book)

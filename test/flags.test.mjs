@@ -28,7 +28,7 @@ test('a variant beside a draft that keeps the base text is a note, not a flag',(
       if(i.follows!==undefined)assert.equal(i.follows,baseText[language],code+' '+ref)
     }
   }
-  assert.deepEqual(found,{he:[327,4],grc:[1170,66]})
+  assert.deepEqual(found,{he:[364,4],grc:[1170,66]})
   // Mark 1:14 has a variant note and nothing else. John 7:53 is printed from
   // another Greek text, and the draft of Joel 2:23 departs from the Hebrew.
   assert.equal(flags.MRK['1:14'],undefined)

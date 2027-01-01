@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url')
 const assert=require('node:assert/strict')
 const origin=process.argv[2]
 const url=(code,hash='')=>(origin?origin+'/'+code:pathToFileURL('bundle/'+code+'.html').href)+hash
-const ot=['GEN','EXO','RUT','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
+const ot=['GEN','EXO','RUT','LAM','JOL','OBA','JON','NAM','HAB','ZEP','HAG','MAL']
 
 async function check(browser,width,colorScheme){
  const mobile=width<821

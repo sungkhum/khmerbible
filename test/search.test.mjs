@@ -13,7 +13,7 @@ const refs=group=>group.hits.map(e=>e.ref)
 test('search keys join spellings that look alike and leave the verse text alone',()=>{
  for(const [a,b] of [['សេចក្តី','សេចក្ដី'],['ស្រលាញ់','ស្រឡាញ់'],['ឱ្យ','ឲ្យ'],['ព្រះ\u200bជា\u200bម្ចាស់','ព្រះជាម្ចាស់'],['ខ្ញំុ','ខ្ញុំ'],['ស្រ្តី','ស្ត្រី'],['២៣','23']])assert.equal(searchKey(a),searchKey(b),a)
  assert.notEqual(searchKey('កា'),searchKey('ក'))
- assert.equal(all.length,11181)
+ assert.equal(all.length,11335)
 })
 test('a Khmer word is not found inside another cluster',()=>{
  const old=find('ចាស់')[0]
