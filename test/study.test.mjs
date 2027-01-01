@@ -33,7 +33,8 @@ test('reference handling, missing evidence, Khmer, Greek and plain-language retr
   }
   assert.equal(s.ask('Why chosen instead of anointed?').refs[0],'1:34')
   assert.equal(s.ask('តើព្រះជាម្ចាស់បានជ្រើសរើសមានន័យថាព្រះអង្គជាព្រះគ្រីស្ទឬ?').refs[0],'1:34')
-  assert.equal(s.ask('What is the difference between agapao and phileo?').refs[0],'21:17')
+  // The record at 21:15 says how the draft treats the two verbs. 21:17 has the suggested question.
+  assert.deepEqual(s.ask('What is the difference between agapao and phileo?').refs.slice(0,2),['21:15','21:17'])
   assert.equal(s.ask('Why is logos translated that way?').refs[0],'1:1')
   assert.equal(s.ask('Where are unicorns in John 1:18?').matchingRecordFields.length,0)
   assert(s.ask('Why “ព្រះបុត្រា” in John 1:18?').matchedPositions.length)
@@ -43,6 +44,13 @@ test('reference handling, missing evidence, Khmer, Greek and plain-language retr
   for(const q of ['Proverbs 3:5','Luke 1:18','1 John 3:8','John 99:1'])assert.equal(s.ask(q).status,'outside')
   assert.equal(s.search('λογος').total,s.search('λόγος').total)
   assert.equal(s.reference('__proto__'),null)
+})
+test('a question finds the alternatives recorded on a New Testament verse, as it does in the Hebrew books',()=>{
+  const refs=(code,query,limit)=>createStudy(load(code).book).search(query,limit).hits.map(x=>x.ref)
+  assert.deepEqual(refs('GAL','ធាតុ'),['4:3'])
+  assert(refs('JHN','waiting for the water').includes('5:3'))
+  assert(refs('HEB','covenant or will',2).includes('9:17'))
+  assert(refs('MRK','accent').includes('14:70'))
 })
 test('stdio interoperability',()=>exercise())
 test('HTTP interoperability and request limits',{timeout:25000},async t=>{

@@ -64,6 +64,8 @@ assert.equal(Object.keys(book.rows).length,meta.verses)
 for(let c=1;c<=meta.chapters;c++)assert(book.rows[c+':1'])
 verses+=meta.verses;chapters+=meta.chapters
 const asset=(name:string)=>readFileSync(resolve(project,'reader',name),'utf8')
+// An export that leaves the records out would look complete. Every book has some.
+assert(Object.values(book.rows).some(v=>v.issues?.length),code+' has no records. Build its input with pilot/nt/reader_input.py')
 let html=asset('index.html').replaceAll('ដំណឹងល្អតាមយ៉ូហាន',code==='JHN'?'ដំណឹងល្អតាមយ៉ូហាន':meta.title)
 for(const [ref,v] of Object.entries(book.rows)){
   assert.equal(hash(v.km),v.hash,ref)

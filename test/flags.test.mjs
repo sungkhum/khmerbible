@@ -28,11 +28,13 @@ test('a variant beside a draft that keeps the base text is a note, not a flag',(
       if(i.follows!==undefined)assert.equal(i.follows,baseText[language],code+' '+ref)
     }
   }
-  assert.deepEqual(found,{he:[327,4],grc:[1170,51]})
+  assert.deepEqual(found,{he:[327,4],grc:[1170,66]})
   // Mark 1:14 has a variant note and nothing else. John 7:53 is printed from
   // another Greek text, and the draft of Joel 2:23 departs from the Hebrew.
   assert.equal(flags.MRK['1:14'],undefined)
   assert(flags.JHN['7:53'].includes('r')&&flags.JOL['2:23'].includes('r'))
+  // Every verse printed from a text the SBLGNT lacks says so.
+  for(const [code,refs] of [['JHN',['8:2','8:3','8:4','8:5','8:7','8:8']],['ROM',['16:25','16:26','16:27']]])for(const ref of refs)assert(flags[code][ref].includes('r'),code+' '+ref)
 })
 test('the released books list every verse with a record, in reading order',()=>{
   const flags=readFlags()

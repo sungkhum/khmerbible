@@ -29,6 +29,12 @@ test('NT coverage, named references, source citations and draft boundaries',()=>
   assert.equal(resolver.target('Genesis 1:1').code,'GEN')
 })
 
+test('verse notes explain the Khmer and never read as editing instructions',()=>{
+  const en=/^(Add|Change|Replace|Remove|Restore|Drop|Move|Avoid|Rephrase|Reword|Swap|Insert|Delete|Correct)(s|d|ed|es)?\b|\b(more natural(ly)?|sounds? (stiff|awkward|odd|foreign|unnatural|strange)|awkward|redundant|clumsy|stilted|wordy|calque|now reads|smoother|(is|are|was|were) (changed|replaced|dropped) )\b/i
+  const km=/^(ប្ដូរ|ប្តូរ|លុប|ជំនួស(ពាក្យ| «)|កែ(ពាក្យ| «)|ដក(ពាក្យ| «)|ដាក់(?!និងចារ)|ប្រើ( «|ពាក្យ)|បន្ថែម|រក្សា(ពាក្យ| «))/
+  for(const code of codes)for(const [ref,{note}] of Object.entries(load(code).book.rows))assert(!en.test(note.en)&&!km.test(note.km),code+' '+ref+' '+note.en)
+})
+
 test('word suggestions distinguish repeated names, compounds, and phrase-only evidence',()=>{
   const {book}=load('MAT'),s=createStudy(book)
   const opening=s.studyWord('1:1',8)

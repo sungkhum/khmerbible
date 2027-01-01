@@ -189,8 +189,8 @@ export function createStudy(book:Book) {
   function searchIndex(){return keys.map(ref=>{
     const v=rows[ref]
     const notes=[v.note,v.why,v.edit,v.decision,v.review,questions[ref]].filter(Boolean) as Pair[]
+    for(const item of v.issues||[])notes.push(item.alternative,item.reason)
     if(hebrew){
-      for(const item of v.issues||[])notes.push(item.alternative,item.reason)
       for(const item of v.senses||[])notes.push(item.sense)
       for(const item of [...v.supplied||[],...v.grammarContext||[]])notes.push(item.reason)
       notes.push(...Object.values(v.grammarNotes||{}))

@@ -89,7 +89,7 @@ Suggested wording is offered under CC BY-SA 4.0, like the text. Reviewers are as
 
 ## Local development
 
-Use Node 24 or newer. The Docker image runs Node 26 LTS. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 11 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory.
+Use Node 24 or newer. The Docker image runs Node 26 LTS. The reproducible build takes one JSON file per book as input. The manuscript, notes and generated files stay outside Git. Obtain the preview data with the opt-in command below or set STUDY_INPUT to a directory containing MAT.json through REV.json and a file for each of the 11 Old Testament books listed in [the catalog](src/artifacts.ts) with dictionary.json in its parent directory. The build stops if any book has no recorded alternatives, because that means the export left them out.
 
 ```sh
 npm ci
