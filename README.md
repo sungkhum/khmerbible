@@ -106,4 +106,15 @@ Run `npm run dev` for the landing page, reader and review site together at http:
 
 The browser tests use Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module and optionally CHROME_PATH to a browser executable. With the local server running, run `node test/navigation.cjs http://127.0.0.1:8080` and `node test/occurrences.cjs http://127.0.0.1:8080`. Run `node test/themes.cjs http://127.0.0.1:8080` for the color themes and saved preferences and `node test/search.cjs http://127.0.0.1:8080` for search. Run `node test/genesis.cjs http://127.0.0.1:8080` to verify the book picker and Genesis, `node test/exodus.cjs http://127.0.0.1:8080` for Exodus, `node test/ruth.cjs http://127.0.0.1:8080` for Ruth, `node test/prophets.cjs http://127.0.0.1:8080` for the eight prophetic books, `node test/variants.cjs http://127.0.0.1:8080` for the variant notes and `node test/dictionary.cjs http://127.0.0.1:8080` for the dictionary. Omit the URL to check the offline files.
 
-The fonts in reader/ are distributed under their accompanying SIL Open Font License notices. See [architecture and operations](ARCHITECTURE.md).
+See [architecture and operations](ARCHITECTURE.md).
+
+## License
+
+The code in this repository is available under the [MIT License](LICENSE), copyright ACTION Cambodia. You can use it to build a reader for another language.
+
+The MIT License covers the code only.
+
+- The Khmer Bible text, including the verses quoted in sample pages and tests, is adapted from Khmer ULB 12.1 and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The edition data stays outside this repository.
+- The Greek and Hebrew source texts, lexicons and study material keep their own licenses and credits. The reader's information panel and the MCP credits resource list them.
+- The fonts in `reader/` are distributed under their accompanying SIL Open Font License notices, and the icons under the ISC notice in `reader/lucide.license`.
+- The Khmer Bible name and the logo and artwork in `brand/` are not licensed for reuse. Use your own name and mark for a different project.
